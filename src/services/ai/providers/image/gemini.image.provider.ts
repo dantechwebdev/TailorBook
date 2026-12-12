@@ -48,7 +48,16 @@ export class GeminiImageProvider implements IImageProvider {
     // the requested count without overwhelming the API.
     for (let i = 0; i < count; i++) {
       try {
-        const result = await model.generateContent(request.prompt);
+        const referenceParts = (request.referenceImages ?? []).slice(0, 4).map((reference) => ({
+          inlineData: {
+            data: reference.base64,
+            mimeType: reference.mimeType,
+          },
+        }));
+        const result = await model.generateContent([
+          { text: request.prompt },
+          ...referenceParts,
+        ]);
         const parts = result.response.candidates?.[0]?.content?.parts ?? [];
 
         for (const part of parts) {
