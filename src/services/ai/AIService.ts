@@ -12,11 +12,9 @@
  *   - Every suggestion must be dismissible with one tap.
  *   - AI never makes changes — it proposes, the tailor decides.
  *
- * To activate a real provider:
- *   1. Install the provider package (see individual provider files)
- *   2. Set EXPO_PUBLIC_AI_PROVIDER in your .env
- *   3. Set the relevant API key
- *   4. The rest of the app requires zero changes.
+ * Real provider calls are sent through the authenticated TailorBook AI Gateway.
+ * Provider API keys and provider SDKs belong on the server, never in Expo.
+ * Connect the app's short-lived access-token provider with configureAIGatewayAuth().
  */
 
 import { AICompletionRequest, AICompletionResponse, AIProvider, AIMessage } from '../../types';
