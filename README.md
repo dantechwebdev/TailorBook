@@ -114,6 +114,22 @@ npx expo start
 - **Android emulator:** Press `a` in the terminal
 - **iOS simulator:** Press `i` in the terminal
 
+### AI TailorStudio image generation
+
+TailorStudio can use an outfit photo and a fabric photo as visual references. When a job/customer is active, saved measurements are also included as proportion guidance. The Gemini provider uses `gemini-2.5-flash-image`.
+
+For local development, configure these Expo environment variables before starting the app:
+
+```env
+EXPO_PUBLIC_GEMINI_API_KEY=your_gemini_api_key
+EXPO_PUBLIC_IMAGE_PROVIDER=gemini-image
+```
+
+If a Gemini key is available, the app selects Gemini automatically unless `EXPO_PUBLIC_IMAGE_PROVIDER` explicitly selects another provider. Without a configured image provider, the app runs in demo mode and displays sample fashion photos rather than generated designs.
+
+**Security:** `EXPO_PUBLIC_*` values are bundled into the client app and are not secret. This direct-key setup is for local testing only. Before distributing the app, route image-generation requests through a secured backend so the Gemini API key is never shipped to users. Reference photos and measurement values are sent to the configured image provider when generating a design.
+
+
 ---
 
 ## Building for Production
