@@ -308,7 +308,7 @@ export interface HealthItem {
 
 // ─── AI Types ─────────────────────────────────────────────────────────────────
 
-export type AIProvider = 'gemini' | 'openai' | 'claude' | 'mock';
+export type AIProvider = 'gateway' | 'gemini' | 'openai' | 'claude' | 'mock';
 
 export interface AIMessage {
   role: 'user' | 'assistant' | 'system';
@@ -466,7 +466,7 @@ export interface AIToolDefinition {
 
 // ─── Image Generation Types ────────────────────────────────────────────────────
 
-export type ImageProviderName = 'gemini-image' | 'openai-image' | 'mock-image';
+export type ImageProviderName = 'gateway-image' | 'gemini-image' | 'openai-image' | 'mock-image';
 
 export interface ImageGenerationReference {
   /** Base64-encoded image bytes. */
