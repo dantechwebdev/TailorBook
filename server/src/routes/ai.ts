@@ -1,9 +1,19 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import rateLimit from 'express-rate-limit';
+import { env } from '../config/env.js';
 import { requireAuth } from '../security/auth.js';
 import { runRelay } from '../ai/relay.js';
 
 const router = Router();
+router.use(requireAuth);
+router.use(rateLimit({
+  windowMs: env.AI_RATE_LIMIT_WINDOW_MS,
+  limit: env.AI_RATE_LIMIT_MAX,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.auth?.subject ?? 'missing-auth-subject'
+}));
 const imageSchema = z.object({
   base64: z.string().min(1).max(7_000_000),
   mimeType: z.string().regex(/^image\/(jpeg|png|webp)$/),
@@ -16,7 +26,7 @@ const requestSchema = z.object({
   referenceImages: z.array(imageSchema).max(4).optional()
 });
 
-router.post('/relay', requireAuth, async (req, res, next) => {
+router.post('/relay', async (req, res, next) => {
   const parsed = requestSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'The AI request is invalid.', details: parsed.error.flatten() } });
 
