@@ -1,7 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import pinoHttp from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import { env, corsOrigins } from './config/env.js';
@@ -20,12 +19,7 @@ app.use(express.json({ limit: env.AI_MAX_REQUEST_BYTES }));
 app.use(pinoHttp({ redact: ['req.headers.authorization', 'req.body.referenceImages'] }));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'tailorbook-ai-gateway' }));
-app.use('/v1/ai', rateLimit({
-  windowMs: env.AI_RATE_LIMIT_WINDOW_MS,
-  limit: env.AI_RATE_LIMIT_MAX,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false
-}), aiRoutes);
+app.use('/v1/ai', aiRoutes);
 
 app.use((error: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
   const err = error as Error & { status?: number; code?: string };
