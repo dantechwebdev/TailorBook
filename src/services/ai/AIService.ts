@@ -21,6 +21,7 @@
 
 import { AICompletionRequest, AICompletionResponse, AIProvider, AIMessage } from '../../types';
 import { createLogger } from '../../utils/logger';
+import { aiGatewayClient } from './gateway/AIGatewayClient';
 
 const log = createLogger('AIService');
 
@@ -83,32 +84,13 @@ class AIService {
   async initialize(): Promise<void> {
     if (this.initialized) return;
 
-    // Register providers in priority order
+    // Provider credentials are never loaded in Expo. Real requests go through
+    // the authenticated server-side gateway; the mock exists for local UI work.
     const { MockAIProvider } = await import('./providers/mock.provider');
     aiProviderRegistry.register(new MockAIProvider());
 
-    // Conditionally register real providers based on environment
-    // They self-report availability based on whether their API key exists
-    try {
-      const { GeminiProvider } = await import('./providers/gemini.provider');
-      aiProviderRegistry.register(new GeminiProvider());
-    } catch {
-      // Package not installed — skip silently
-    }
-
-    try {
-      const { OpenAIProvider } = await import('./providers/openai.provider');
-      aiProviderRegistry.register(new OpenAIProvider());
-    } catch {
-      // Package not installed — skip silently
-    }
-
-    // Set preferred from environment
-    const envProvider = process.env.EXPO_PUBLIC_AI_PROVIDER as AIProvider | undefined;
-    if (envProvider) aiProviderRegistry.setPreferred(envProvider);
-
     this.initialized = true;
-    log.info(`AI service initialized. Active provider: ${aiProviderRegistry.getActive().name}`);
+    log.info(`AI service initialized. Gateway configured: ${aiGatewayClient.isConfigured}`);
   }
 
   // ─── Core Completion ───────────────────────────────────────────────────
@@ -116,18 +98,26 @@ class AIService {
   async complete(request: AICompletionRequest): Promise<AICompletionResponse> {
     if (!this.initialized) await this.initialize();
 
-    const provider = aiProviderRegistry.getActive();
-    log.debug(`AI request via ${provider.name}`, { messageCount: request.messages.length });
-
-    try {
-      return await provider.complete(request);
-    } catch (err) {
-      log.warn('AI completion failed', err);
-      // Fall back to mock on provider error — never surface a crash to the user
-      const { MockAIProvider } = await import('./providers/mock.provider');
-      const mock = new MockAIProvider();
-      return mock.complete(request);
+    if (aiGatewayClient.isReady) {
+      const response = await aiGatewayClient.relay({
+        task: 'chat',
+        prompt: aiGatewayClient.formatCompletion(request),
+        context: request.context as unknown as Record<string, unknown> | undefined,
+      });
+      return {
+        content: response.output?.text ?? '',
+        provider: 'gateway',
+      };
     }
+
+    // Mock mode is intentionally limited to development. A configured gateway
+    // failure is surfaced to the caller and is never disguised as a mock answer.
+    if (!__DEV__) {
+      throw new Error('TailorBook AI Gateway authentication is not configured.');
+    }
+    const mock = aiProviderRegistry.getActive();
+    log.debug(`AI request via development provider ${mock.name}`, { messageCount: request.messages.length });
+    return mock.complete(request);
   }
 
   // ─── Context-aware Helpers ─────────────────────────────────────────────
@@ -240,13 +230,12 @@ class AIService {
 
   get activeProviderName(): AIProvider {
     if (!this.initialized) return 'mock';
-    return aiProviderRegistry.getActive().name;
+    return aiGatewayClient.isReady ? 'gateway' : aiProviderRegistry.getActive().name;
   }
 
   get isRealAIAvailable(): boolean {
     if (!this.initialized) return false;
-    const active = aiProviderRegistry.getActive();
-    return active.name !== 'mock';
+    return aiGatewayClient.isReady;
   }
 }
 
