@@ -9,7 +9,7 @@ const schema = z.object({
   AUTH_AUDIENCE: z.string().min(1),
   AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
-  AI_MAX_REQUEST_BYTES: z.coerce.number().int().positive().default(8_388_608),
+  AI_MAX_REQUEST_BYTES: z.coerce.number().int().positive().default(33_554_432),
   AI_STAGE_VISION_PROVIDER: z.string().optional(),
   AI_STAGE_VISION_MODEL: z.string().optional(),
   AI_STAGE_REASONING_PROVIDER: z.string().optional(),
