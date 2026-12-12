@@ -315,7 +315,7 @@ const TailorStudioScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             ))}
-            <Text style={styles.referenceHint}>Add one outfit photo and one fabric photo. These are used as visual guidance when image generation is enabled.</Text>
+            <Text style={styles.referenceHint}>Add one outfit photo and one fabric photo. With Gemini configured, these photos and the active customer's saved measurements are sent to Gemini as design guidance. Without Gemini configured, demo mode uses sample fashion photos instead of generating a design.</Text>
           </View>
 
           {/* Style mode selector */}
