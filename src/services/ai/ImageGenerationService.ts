@@ -1,14 +1,9 @@
 /**
  * ImageGenerationService
  *
- * Mirrors AIService's provider-agnostic architecture exactly, but for image
- * generation instead of text completion. The AI never generates images
- * itself — it invokes GenerateDesignPreviewTool, which calls this service,
- * which delegates to whichever provider is active (Mock/Gemini/OpenAI).
- *
- * Switching image providers requires zero changes to the tool or the AI
- * orchestrator — only a new provider file plus one registration line, same
- * as AIService's text-completion providers.
+ * Image generation is routed through the authenticated server-side AI gateway.
+ * The local mock provider is retained for development UI work only.
+ * Real image provider SDKs and credentials belong in server-side adapters.
  */
 
 import { ImageGenerationRequest, ImageGenerationResult, ImageProviderName } from '../../types';
