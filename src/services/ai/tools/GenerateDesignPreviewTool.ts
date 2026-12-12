@@ -24,6 +24,7 @@ const definition: AIToolDefinition = {
   params: {
     styleNotes: { type: 'string', description: 'Free-text style direction from the tailor (colors, embroidery, mood)', required: false },
     count: { type: 'number', description: 'How many variations to generate (1-4)', required: false },
+    referenceImages: { type: 'array', description: 'Optional outfit and fabric reference images supplied by TailorStudio', required: false },
     styleMode: {
       type: 'string',
       description: 'Overall aesthetic direction',
@@ -45,10 +46,22 @@ class GenerateDesignPreviewToolImpl implements IAITool {
     const styleNotes = typeof args.styleNotes === 'string' ? args.styleNotes.trim() : '';
     const styleMode = typeof args.styleMode === 'string' ? args.styleMode : undefined;
     const count = Math.min(Math.max(Number(args.count) || 3, 1), 4);
+    const referenceImages = Array.isArray(args.referenceImages)
+      ? args.referenceImages.filter((item): item is { base64: string; mimeType: string; role: 'outfit' | 'fabric' } => {
+          if (!item || typeof item !== 'object') return false;
+          const image = item as Record<string, unknown>;
+          return typeof image.base64 === 'string'
+            && image.base64.length > 0
+            && typeof image.mimeType === 'string'
+            && image.mimeType.startsWith('image/')
+            && (image.role === 'outfit' || image.role === 'fabric');
+        }).slice(0, 4)
+      : [];
+    const measurements = context.measurements ?? [];
 
-    const prompt = this.buildPrompt({ job, styleNotes, styleMode });
+    const prompt = this.buildPrompt({ job, styleNotes, styleMode, measurements });
 
-    const result = await imageGenerationService.generate({ prompt, count });
+    const result = await imageGenerationService.generate({ prompt, count, referenceImages });
 
     if (!result.success) {
       return { success: false, summary: 'Could not generate design concepts right now.', error: result.error };
@@ -66,8 +79,9 @@ class GenerateDesignPreviewToolImpl implements IAITool {
     job?: AIActiveContext['job'];
     styleNotes: string;
     styleMode?: string;
+    measurements: AIActiveContext['measurements'];
   }): string {
-    const { job, styleNotes, styleMode } = input;
+    const { job, styleNotes, styleMode, measurements } = input;
     const parts: string[] = [];
 
     parts.push('Professional fashion design concept illustration, front view');
@@ -83,7 +97,21 @@ class GenerateDesignPreviewToolImpl implements IAITool {
     if (styleNotes) parts.push(`— ${styleNotes}`);
     if (styleMode) parts.push(`, ${styleMode} aesthetic`);
 
-    parts.push(', clean studio background, high detail, fashion catalog quality');
+    if (measurements?.length) {
+      const relevant = job?.measurementId
+        ? measurements.filter((measurement) => measurement.id === job.measurementId)
+        : measurements.slice(0, 1);
+      const measurementDetails = relevant.flatMap((measurement) =>
+        Object.entries(measurement.data ?? {})
+          .filter(([, value]) => typeof value === 'string' && value.trim().length > 0)
+          .map(([name, value]) => `${name}: ${value}`)
+      );
+      if (measurementDetails.length) {
+        parts.push(`Use these recorded body measurements as proportion guidance only: ${measurementDetails.join('; ')}. Do not print measurement labels or numbers on the illustration.`);
+      }
+    }
+
+    parts.push('Use supplied outfit photos as design references and supplied fabric photos as material/texture references. Preserve the garment direction while adapting the design; do not copy unrelated backgrounds or people. Create a clean studio fashion concept illustration, high detail, catalog quality. This is a visual concept, not a cutting pattern.');
 
     return parts.join(' ');
   }
