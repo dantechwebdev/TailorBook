@@ -92,9 +92,12 @@ class ImageGenerationService {
     try {
       return await provider.generate(request);
     } catch (err) {
-      log.warn('Image generation failed, falling back to mock', err);
-      const { MockImageProvider } = await import('./providers/image/mock.image.provider');
-      return new MockImageProvider().generate(request);
+      log.warn('Image generation failed', err);
+      return {
+        success: false,
+        images: [],
+        error: err instanceof Error ? err.message : 'Image generation failed. Please check your provider configuration and try again.',
+      };
     }
   }
 
