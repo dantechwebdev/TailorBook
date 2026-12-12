@@ -2,7 +2,7 @@
  * Gemini Image Provider
  *
  * Generates garment design concept images using Google's
- * gemini-2.0-flash-exp-image-generation model. The model returns inline
+ * gemini-2.5-flash-image model. The model returns inline
  * base64 image data which we convert to data URIs for display in the app.
  *
  * Activated automatically when EXPO_PUBLIC_GEMINI_API_KEY is set and
