@@ -69,7 +69,9 @@ class ImageGenerationService {
 
     try {
       const { GeminiImageProvider } = await import('./providers/image/gemini.image.provider');
-      imageProviderRegistry.register(new GeminiImageProvider());
+      const geminiProvider = new GeminiImageProvider();
+      imageProviderRegistry.register(geminiProvider);
+      if (geminiProvider.isAvailable()) imageProviderRegistry.setPreferred('gemini-image');
     } catch {
       // Package/key not available — skip silently, mock remains the fallback
     }
