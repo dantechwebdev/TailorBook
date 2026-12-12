@@ -32,6 +32,8 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import { useNavigation, useRoute, DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, Radius, Shadow, ColorPalette, ShadowTokens } from '../../constants/theme';
@@ -42,9 +44,15 @@ import { Card } from '../../components/common/UI';
 import { aiOrchestrator } from '../../services/ai/AIOrchestrator';
 import { contextEngine, useAIContext } from '../../services/ai/context/ContextEngine';
 import * as db from '../../utils/database';
-import { StudioConcept, GeneratedImage } from '../../types';
+import { StudioConcept, GeneratedImage, ImageGenerationReference } from '../../types';
 
 type StyleMode = 'luxury' | 'minimalist' | 'traditional' | 'modern' | 'streetwear';
+type StudioReference = {
+  id: string;
+  uri: string;
+  label: string;
+  image: ImageGenerationReference;
+};
 
 const STYLE_MODES: { key: StyleMode; label: string; emoji: string }[] = [
   { key: 'modern', label: 'Modern', emoji: '✨' },
@@ -75,6 +83,7 @@ const TailorStudioScreen: React.FC = () => {
 
   const [styleNotes, setStyleNotes] = useState('');
   const [styleMode, setStyleMode] = useState<StyleMode>('modern');
+  const [references, setReferences] = useState<StudioReference[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [concepts, setConcepts] = useState<StudioConcept[]>([]);
   const [activeConceptId, setActiveConceptId] = useState<string | null>(null);
@@ -99,6 +108,42 @@ const TailorStudioScreen: React.FC = () => {
 
   const activeConcept = concepts.find((c) => c.id === activeConceptId) ?? null;
 
+  const handlePickReference = useCallback(async (role: 'outfit' | 'fabric') => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Photo access needed', 'Allow photo-library access to add design references.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.75,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+
+      const asset = result.assets[0];
+      const mimeType = asset.mimeType || 'image/jpeg';
+      if (!mimeType.startsWith('image/')) {
+        Alert.alert('Unsupported file', 'Please choose an image file.');
+        return;
+      }
+      const base64 = await FileSystem.readAsStringAsync(asset.uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const reference: StudioReference = {
+        id: `${role}_${Date.now()}`,
+        uri: asset.uri,
+        label: role === 'outfit' ? 'Outfit reference' : 'Fabric reference',
+        image: { base64, mimeType, role },
+      };
+      setReferences((current) => [...current.filter((item) => item.image.role !== role), reference]);
+    } catch (error) {
+      Alert.alert('Could not add photo', error instanceof Error ? error.message : 'Please try again.');
+    }
+  }, []);
+
   // ── Generate a new concept (fresh, not an iteration) ────────────────────
   const handleGenerate = useCallback(async () => {
     if (isGenerating) return;
@@ -108,6 +153,7 @@ const TailorStudioScreen: React.FC = () => {
         styleNotes: styleNotes.trim() || undefined,
         styleMode,
         count: 3,
+        referenceImages: references.map((reference) => reference.image),
       });
 
       const images = response.toolResult?.data?.images as GeneratedImage[] | undefined;
@@ -137,7 +183,7 @@ const TailorStudioScreen: React.FC = () => {
     } finally {
       setIsGenerating(false);
     }
-  }, [isGenerating, styleNotes, styleMode, jobId, customer, job]);
+  }, [isGenerating, styleNotes, styleMode, references, jobId, customer, job]);
 
   // ── Iterate on the active concept (versioned — creates a new concept
   //    linked via parentConceptId, original stays in history unchanged) ───
@@ -153,6 +199,7 @@ const TailorStudioScreen: React.FC = () => {
         styleNotes: iterationNotes,
         styleMode: activeConcept.styleMode ?? styleMode,
         count: 3,
+        referenceImages: references.map((reference) => reference.image),
       });
 
       const images = response.toolResult?.data?.images as GeneratedImage[] | undefined;
@@ -181,7 +228,7 @@ const TailorStudioScreen: React.FC = () => {
     } finally {
       setIsGenerating(false);
     }
-  }, [activeConcept, isGenerating, styleNotes, styleMode, jobId, customer]);
+  }, [activeConcept, isGenerating, styleNotes, styleMode, references, jobId, customer]);
 
   // ── Save a specific generated image into the job's Approved Designs ────
   const handleSaveToJob = useCallback(async (image: GeneratedImage, concept: StudioConcept) => {
@@ -236,6 +283,40 @@ const TailorStudioScreen: React.FC = () => {
             onChangeText={setStyleNotes}
             multiline
           />
+
+          <View style={styles.referenceSection}>
+            <Text style={styles.referenceHeading}>Visual references (optional)</Text>
+            <View style={styles.referenceActions}>
+              <TouchableOpacity
+                onPress={() => handlePickReference('outfit')}
+                style={[styles.referenceButton, { borderColor: colors.border }]}
+              >
+                <Ionicons name="shirt-outline" size={17} color={colors.primary} />
+                <Text style={[styles.referenceButtonText, { color: colors.textPrimary }]}>Add outfit photo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handlePickReference('fabric')}
+                style={[styles.referenceButton, { borderColor: colors.border }]}
+              >
+                <Ionicons name="color-palette-outline" size={17} color={colors.primary} />
+                <Text style={[styles.referenceButtonText, { color: colors.textPrimary }]}>Add fabric photo</Text>
+              </TouchableOpacity>
+            </View>
+            {references.map((reference) => (
+              <View key={reference.id} style={styles.referencePreview}>
+                <Image source={{ uri: reference.uri }} style={styles.referenceThumbnail} />
+                <Text style={[styles.referenceName, { color: colors.textSecondary }]}>{reference.label}</Text>
+                <TouchableOpacity
+                  onPress={() => setReferences((current) => current.filter((item) => item.id !== reference.id))}
+                  accessibilityLabel={`Remove ${reference.label}`}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close-circle" size={21} color={colors.textTertiary} />
+                </TouchableOpacity>
+              </View>
+            ))}
+            <Text style={styles.referenceHint}>Add one outfit photo and one fabric photo. These are used as visual guidance when image generation is enabled.</Text>
+          </View>
 
           {/* Style mode selector */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.styleModeRow}>
@@ -363,6 +444,15 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       padding: Spacing.md, fontSize: Typography.base, color: colors.textPrimary,
       minHeight: 72, textAlignVertical: 'top', marginBottom: Spacing.md,
     },
+    referenceSection: { marginBottom: Spacing.md },
+    referenceHeading: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textSecondary, marginBottom: Spacing.sm },
+    referenceActions: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
+    referenceButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs, borderWidth: 1, borderRadius: Radius.md },
+    referenceButtonText: { fontSize: Typography.xs, fontWeight: Typography.semibold },
+    referencePreview: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.xs },
+    referenceThumbnail: { width: 42, height: 48, borderRadius: Radius.sm },
+    referenceName: { flex: 1, fontSize: Typography.xs },
+    referenceHint: { fontSize: Typography.xs, color: colors.textTertiary, lineHeight: 16, marginTop: Spacing.xs },
     styleModeRow: { marginBottom: Spacing.md },
     styleModeChip: {
       flexDirection: 'row', alignItems: 'center', gap: 6,
