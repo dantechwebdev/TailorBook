@@ -27,7 +27,7 @@ export async function runRelay(input: RelayInput) {
       stage: stage.name,
       model: stage.model!,
       prompt: previousOutput,
-      context: { ...(input.context ?? {}), task: input.task, priorStages: results.map((item) => ({ stage: item.stage, text: item.result.text })) },
+      context: { ...(input.context ?? {}), task: input.task, priorStages: results.map((item) => ({ stage: item.stage, result: item.result })) },
       referenceImages: stage.name === 'vision' || stage.name === 'design' ? input.referenceImages : undefined
     });
     results.push({ stage: stage.name, provider: adapter.id, model: stage.model!, result });
