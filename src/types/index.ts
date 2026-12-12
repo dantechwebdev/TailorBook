@@ -468,9 +468,16 @@ export interface AIToolDefinition {
 
 export type ImageProviderName = 'gemini-image' | 'openai-image' | 'mock-image';
 
+export interface ImageGenerationReference {
+  /** Base64-encoded image bytes. */
+  base64: string;
+  mimeType: string;
+  role: 'outfit' | 'fabric';
+}
+
 export interface ImageGenerationRequest {
   prompt: string;
-  referenceImageUris?: string[];
+  referenceImages?: ImageGenerationReference[];
   count?: number;
   aspectRatio?: '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
 }
