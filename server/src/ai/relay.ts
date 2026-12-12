@@ -34,5 +34,13 @@ export async function runRelay(input: RelayInput) {
     previousOutput = result.text ?? previousOutput;
   }
 
-  return { output: results[results.length - 1]?.result, stages: results };
+  const finalResult = { ...(results[results.length - 1]?.result ?? {}) };
+  const designResult = results.find((item) => item.stage === 'design')?.result;
+  // A reviewer may return text only. Preserve the generated image as the
+  // final artifact while still allowing the review stage to add its verdict.
+  if (!finalResult.imageData && designResult?.imageData) {
+    finalResult.imageData = designResult.imageData;
+    finalResult.mimeType = designResult.mimeType;
+  }
+  return { output: finalResult, stages: results };
 }
