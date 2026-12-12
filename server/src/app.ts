@@ -30,7 +30,7 @@ app.use('/v1/ai', rateLimit({
 app.use((error: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
   const err = error as Error & { status?: number; code?: string };
   const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
-  req.log?.error({ err, requestId: req.id }, 'Request failed');
+  console.error('AI gateway request failed', { requestId: req.id, status, code: err.code });
   res.status(status).json({
     error: {
       code: err.code ?? 'INTERNAL_ERROR',
