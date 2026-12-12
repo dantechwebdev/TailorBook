@@ -60,3 +60,11 @@ class AIGatewayClient {
 }
 
 export const aiGatewayClient = new AIGatewayClient();
+
+/**
+ * Connect this to the app's authenticated session once sign-in is implemented.
+ * The callback must return a short-lived user access token, never a provider API key.
+ */
+export function configureAIGatewayAuth(provider: TokenProvider) {
+  aiGatewayClient.configureAuth(provider);
+}
