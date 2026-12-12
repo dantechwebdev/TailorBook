@@ -13,6 +13,7 @@
 
 import { ImageGenerationRequest, ImageGenerationResult, ImageProviderName } from '../../types';
 import { createLogger } from '../../utils/logger';
+import { aiGatewayClient } from './gateway/AIGatewayClient';
 
 const log = createLogger('ImageGenerationService');
 
@@ -64,46 +65,58 @@ class ImageGenerationService {
   async initialize(): Promise<void> {
     if (this.initialized) return;
 
+    // Expo never loads image-provider credentials. Real generation is delegated
+    // to the authenticated server gateway; mock images are development-only.
     const { MockImageProvider } = await import('./providers/image/mock.image.provider');
     imageProviderRegistry.register(new MockImageProvider());
 
-    try {
-      const { GeminiImageProvider } = await import('./providers/image/gemini.image.provider');
-      const geminiProvider = new GeminiImageProvider();
-      imageProviderRegistry.register(geminiProvider);
-      if (geminiProvider.isAvailable()) imageProviderRegistry.setPreferred('gemini-image');
-    } catch {
-      // Package/key not available — skip silently, mock remains the fallback
-    }
-
-    const envProvider = process.env.EXPO_PUBLIC_IMAGE_PROVIDER as ImageProviderName | undefined;
-    if (envProvider) imageProviderRegistry.setPreferred(envProvider);
-
     this.initialized = true;
-    log.info(`Image generation initialized. Active provider: ${imageProviderRegistry.getActive().name}`);
+    log.info(`Image generation initialized. Gateway configured: ${aiGatewayClient.isConfigured}`);
   }
 
   async generate(request: ImageGenerationRequest): Promise<ImageGenerationResult> {
     if (!this.initialized) await this.initialize();
 
-    const provider = imageProviderRegistry.getActive();
-    log.debug(`Image generation via ${provider.name}`, { prompt: request.prompt });
-
-    try {
-      return await provider.generate(request);
-    } catch (err) {
-      log.warn('Image generation failed', err);
-      return {
-        success: false,
-        images: [],
-        error: err instanceof Error ? err.message : 'Image generation failed. Please check your provider configuration and try again.',
-      };
+    if (aiGatewayClient.isReady) {
+      try {
+        const response = await aiGatewayClient.relay({
+          task: 'design',
+          prompt: request.prompt,
+          referenceImages: request.referenceImages,
+        });
+        const imageData = response.output?.imageData;
+        if (!imageData) {
+          return { success: false, images: [], error: 'The AI gateway did not return an image. Check that the design-stage provider supports image generation.' };
+        }
+        const mimeType = response.output?.mimeType ?? 'image/png';
+        return {
+          success: true,
+          images: [{
+            id: `gateway_${Date.now()}`,
+            uri: `data:${mimeType};base64,${imageData}`,
+            prompt: request.prompt,
+            provider: 'gateway-image',
+            createdAt: new Date().toISOString(),
+          }],
+        };
+      } catch (err) {
+        log.warn('AI gateway image generation failed', err);
+        return { success: false, images: [], error: err instanceof Error ? err.message : 'AI gateway image generation failed.' };
+      }
     }
+
+    if (!__DEV__) {
+      return { success: false, images: [], error: 'TailorBook AI Gateway authentication is not configured.' };
+    }
+
+    const provider = imageProviderRegistry.getActive();
+    log.debug(`Image generation via development provider ${provider.name}`, { prompt: request.prompt });
+    return provider.generate(request);
   }
 
   get isRealProviderAvailable(): boolean {
     if (!this.initialized) return false;
-    return imageProviderRegistry.getActive().name !== 'mock-image';
+    return aiGatewayClient.isReady;
   }
 }
 
