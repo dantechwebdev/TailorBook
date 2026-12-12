@@ -114,20 +114,30 @@ npx expo start
 - **Android emulator:** Press `a` in the terminal
 - **iOS simulator:** Press `i` in the terminal
 
-### AI TailorStudio image generation
+### AI architecture and TailorStudio
 
-TailorStudio can use an outfit photo and a fabric photo as visual references. When a job/customer is active, saved measurements are also included as proportion guidance. The Gemini provider uses `gemini-2.5-flash-image`.
+The Expo app is the client only. It does not contain provider API keys or call model vendors directly. AI requests are designed to pass through the separate Node.js service in `server/`.
 
-For local development, configure these Expo environment variables before starting the app:
+The gateway has four configurable relay stages:
+
+1. **Vision:** interprets outfit and fabric reference photos.
+2. **Reasoning:** converts the visual findings, tailor instructions and available measurement context into a structured brief.
+3. **Design:** generates the garment concept.
+4. **Review:** checks the result against the brief and returns the final output.
+
+Each stage has a provider/model setting and uses a server-side adapter contract. This lets us swap providers without changing Expo screens. The gateway currently contains the secure service skeleton and relay contract; live provider adapters, provider credentials and deployment are not yet configured.
+
+The only Expo AI environment value should be the public gateway URL:
 
 ```env
-EXPO_PUBLIC_GEMINI_API_KEY=your_gemini_api_key
-EXPO_PUBLIC_IMAGE_PROVIDER=gemini-image
+EXPO_PUBLIC_AI_GATEWAY_URL=https://your-ai-gateway.example.com
 ```
 
-If a Gemini key is available, the app selects Gemini automatically unless `EXPO_PUBLIC_IMAGE_PROVIDER` explicitly selects another provider. Without a configured image provider, the app runs in demo mode and displays sample fashion photos rather than generated designs.
+The mobile gateway client exposes `configureAIGatewayAuth()`. Connect this to the app's future sign-in session so it supplies a short-lived user access token. Do not pass provider API keys to this function. TailorBook's current local SQLite app does not yet have a completed sign-in flow, so authenticated gateway calls remain disabled until that integration is completed.
 
-**Security:** `EXPO_PUBLIC_*` values are bundled into the client app and are not secret. This direct-key setup is for local testing only. Before distributing the app, route image-generation requests through a secured backend so the Gemini API key is never shipped to users. Reference photos and measurement values are sent to the configured image provider when generating a design.
+See [server/README.md](server/README.md) for backend setup, authentication requirements, relay configuration and deployment guidance. Keep provider keys in the backend host's secret manager or server-side `.env`, never in Expo `EXPO_PUBLIC_*` variables.
+
+**Important:** Reference images and relevant customer/job context are sent to the configured AI gateway when a generation request is made. Obtain appropriate consent and configure data retention with each provider before production use.
 
 
 ---
