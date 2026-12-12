@@ -113,7 +113,10 @@ export function useAIContext(input: {
     customerId: customer?.id,
     jobId: job?.id,
     jobUpdatedAt: job?.updatedAt,
-    measurementCount: measurements?.length,
+    measurements: measurements?.map((measurement) => ({
+      id: measurement.id,
+      updatedAt: measurement.updatedAt,
+    })),
     selectedItems,
     extra,
   });
