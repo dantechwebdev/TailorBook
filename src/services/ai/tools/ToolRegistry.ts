@@ -97,7 +97,14 @@ class ToolRegistry {
       };
     }
     try {
-      log.debug(`Executing tool: ${toolName}`, args);
+      const safeArgs = { ...args };
+      if (Array.isArray(safeArgs.referenceImages)) {
+        safeArgs.referenceImages = safeArgs.referenceImages.map((item) => {
+          if (!item || typeof item !== 'object') return item;
+          return { ...(item as Record<string, unknown>), base64: '[image data omitted from logs]' };
+        });
+      }
+      log.debug(`Executing tool: ${toolName}`, safeArgs);
       return await tool.execute(args, context);
     } catch (err) {
       log.warn(`Tool ${toolName} threw`, err);
