@@ -26,7 +26,7 @@ export interface MoneyTotals {
 }
 
 export function sumJobMoney(
-  jobs: Array<{ price: number; balance: number }>
+  jobs: { price: number; balance: number }[]
 ): MoneyTotals {
   let totalValue = 0;
   let collected = 0;

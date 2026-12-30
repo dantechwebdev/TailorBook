@@ -117,7 +117,8 @@ function validateRow(table: BackupTable, row: unknown, index: number): BackupRow
   }
   for (const field of REQUIRED_FIELDS[table] ?? []) {
     const v = clean[field];
-    if (v === undefined || v === null || v === '') {
+    // Empty string is a legitimate settings value (e.g. no profile photo).
+    if (v === undefined || v === null || (v === '' && !(table === 'settings' && field === 'value'))) {
       fail(`Backup is damaged: a ${table} record is missing its "${field}".`);
     }
   }

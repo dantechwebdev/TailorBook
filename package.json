@@ -11,7 +11,8 @@
     "serve:web": "npx serve web-build -l 5000 -s",
     "start:web": "npm run build:web && npm run serve:web",
     "lint": "eslint src --ext .ts,.tsx",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test 'test/*.test.mjs'"
   },
   "dependencies": {
     "@expo/webpack-config": "^19.0.1",
@@ -51,6 +52,7 @@
     "@typescript-eslint/parser": "^7.0.0",
     "babel-plugin-module-resolver": "^5.0.3",
     "eslint": "^8.57.0",
+    "eslint-config-expo": "~7.0.0",
     "serve": "^14.2.6",
     "typescript": "~5.3.3"
   },
