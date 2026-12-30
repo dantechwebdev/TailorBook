@@ -2,7 +2,7 @@
   "expo": {
     "name": "TailorBook",
     "slug": "tailorbook",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -21,18 +21,19 @@
         "backgroundColor": "#4B3FA0"
       },
       "package": "com.tailorbook.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ]
     },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.tailorbook.app",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSCameraUsageDescription": "TailorBook needs camera access to photograph outfit samples.",
         "NSPhotoLibraryUsageDescription": "TailorBook needs photo library access to select outfit sample images.",

@@ -1,73 +1,146 @@
 import { Platform } from 'react-native';
-import { Job, JobReminder } from '../types';
+import { Job, JobReminder, ScratchNote } from '../types';
 import { ALL_PRESETS, DEFAULT_REMINDER_HOUR } from './notifications/presets';
-import type { ScheduleReminderInput, ScheduleReminderResult } from './notifications/reminderEngine';
+import { DEFAULT_REMINDER_MINUTES } from './notifications/reminderLogic';
+import type {
+  ScheduleReminderInput,
+  ScheduleReminderResult,
+  ReconcileReport,
+} from './notifications/reminderEngine';
+import type {
+  NotificationPermissionState,
+  NotificationStatus,
+  ScheduleOutcome,
+} from './notifications/scheduler';
 
 export const REMINDER_PRESETS = ALL_PRESETS;
 export { DEFAULT_REMINDER_HOUR };
+export type {
+  ScheduleReminderInput,
+  ScheduleReminderResult,
+  ReconcileReport,
+  NotificationPermissionState,
+  NotificationStatus,
+  ScheduleOutcome,
+};
+
+const isWeb = Platform.OS === 'web';
+const scheduler = () => require('./notifications/scheduler');
+const engine = () => require('./notifications/reminderEngine');
 
 export function getDefaultReminderMinutes(): number[] {
-  return [24 * 60, 0];
+  return [...DEFAULT_REMINDER_MINUTES];
 }
 
 export async function requestNotificationPermissions(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  const mod = require('./notifications/scheduler');
-  return mod.requestNotificationPermissions();
+  if (isWeb) return false;
+  return scheduler().requestNotificationPermissions();
+}
+
+export async function requestNotificationPermissionState(): Promise<NotificationPermissionState> {
+  if (isWeb) {
+    return { status: 'unsupported', granted: false, canAskAgain: false, androidImportance: null };
+  }
+  return scheduler().requestNotificationPermissionState();
+}
+
+export async function getNotificationStatus(): Promise<NotificationStatus> {
+  if (isWeb) {
+    return {
+      status: 'unsupported',
+      granted: false,
+      canAskAgain: false,
+      androidImportance: null,
+      channelImportance: null,
+      channelMuted: false,
+      channelSound: null,
+      scheduledCount: 0,
+      exactAlarmNote: null,
+    };
+  }
+  return scheduler().getNotificationStatus();
+}
+
+export async function sendTestNotification(): Promise<ScheduleOutcome & { fireAt: Date }> {
+  if (isWeb) {
+    return { identifier: null, status: 'unsupported', fireAt: new Date(Date.now() + 10000) };
+  }
+  return scheduler().sendTestNotification();
+}
+
+export async function openNotificationSettings(): Promise<void> {
+  if (isWeb) return;
+  return scheduler().openNotificationSettings();
+}
+
+export async function openExactAlarmSettings(): Promise<void> {
+  if (isWeb) return;
+  return scheduler().openExactAlarmSettings();
+}
+
+export async function cancelAllTailorBookNotifications(): Promise<void> {
+  if (isWeb) return;
+  return scheduler().cancelAllTailorBookNotifications();
 }
 
 export function addNotificationResponseListener(
   handler: (jobId: string) => void
 ): { remove: () => void } {
-  if (Platform.OS === 'web') return { remove: () => {} };
-  const mod = require('./notifications/scheduler');
-  return mod.addNotificationResponseListener(handler);
+  if (isWeb) return { remove: () => {} };
+  return scheduler().addNotificationResponseListener(handler);
 }
 
 export async function scheduleJobReminder(
   input: ScheduleReminderInput
 ): Promise<ScheduleReminderResult> {
-  if (Platform.OS === 'web') {
-    return { scheduledAt: input.specificDate ?? new Date(), identifier: null };
+  if (isWeb) {
+    return {
+      scheduledAt: input.specificDate ?? new Date(),
+      identifier: null,
+      status: 'unsupported',
+      catchUp: false,
+    };
   }
-  const mod = require('./notifications/reminderEngine');
-  return mod.scheduleJobReminder(input);
+  return engine().scheduleJobReminder(input);
 }
 
 export async function cancelJobReminder(reminder: JobReminder): Promise<void> {
-  if (Platform.OS === 'web') return;
-  const mod = require('./notifications/reminderEngine');
-  return mod.cancelJobReminder(reminder);
+  if (isWeb) return;
+  return engine().cancelJobReminder(reminder);
+}
+
+export async function cancelAllJobNotifications(jobId: string): Promise<void> {
+  if (isWeb) return;
+  return engine().cancelAllJobNotifications(jobId);
 }
 
 export async function rescheduleJobReminder(
   reminder: JobReminder,
   job: Job
 ): Promise<ScheduleReminderResult | null> {
-  if (Platform.OS === 'web') return null;
-  const mod = require('./notifications/reminderEngine');
-  return mod.rescheduleJobReminder(reminder, job);
+  if (isWeb) return null;
+  return engine().rescheduleJobReminder(reminder, job);
 }
 
-export async function startOrExtendRecurringOverdue(job: Job): Promise<void> {
-  if (Platform.OS === 'web') return;
-  const mod = require('./notifications/reminderEngine');
-  return mod.startOrExtendRecurringOverdue(job);
+export async function startOrExtendRecurringOverdue(job: Job): Promise<number> {
+  if (isWeb) return 0;
+  return engine().startOrExtendRecurringOverdue(job);
 }
 
 export async function stopRecurringOverdue(jobId: string): Promise<void> {
-  if (Platform.OS === 'web') return;
-  const mod = require('./notifications/reminderEngine');
-  return mod.stopRecurringOverdue(jobId);
+  if (isWeb) return;
+  return engine().stopRecurringOverdue(jobId);
 }
 
 export async function reconcileReminders(
   jobs: Job[],
-  reminders: JobReminder[]
-): Promise<void> {
-  if (Platform.OS === 'web') return;
-  const mod = require('./notifications/reminderEngine');
-  return mod.reconcileReminders(jobs, reminders);
+  reminders: JobReminder[],
+  scratchNotes: ScratchNote[] = []
+): Promise<ReconcileReport> {
+  if (isWeb) {
+    return { scheduled: 0, alreadyScheduled: 0, orphansCancelled: 0, failed: 0, permissionDenied: false };
+  }
+  return engine().reconcileReminders(jobs, reminders, scratchNotes);
 }
 
 export async function scheduleScratchReminder(
@@ -75,27 +148,33 @@ export async function scheduleScratchReminder(
   scheduledAt: Date,
   text: string
 ): Promise<string | null> {
-  if (Platform.OS === 'web') return null;
+  if (isWeb) return null;
   const mod = require('./notifications/scratchReminders');
   return mod.scheduleScratchReminder(noteId, scheduledAt, text);
 }
 
+export async function scheduleScratchReminderDetailed(
+  noteId: string,
+  scheduledAt: Date,
+  text: string
+): Promise<ScheduleOutcome> {
+  if (isWeb) return { identifier: null, status: 'unsupported' };
+  const mod = require('./notifications/scratchReminders');
+  return mod.scheduleScratchReminderDetailed(noteId, scheduledAt, text);
+}
+
 export async function cancelScratchReminder(identifier: string): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (isWeb) return;
   const mod = require('./notifications/scratchReminders');
   return mod.cancelScratchReminder(identifier);
 }
 
 export async function getLastNotificationResponse(): Promise<string | null> {
-  if (Platform.OS === 'web') return null;
-  const mod = require('./notifications/scheduler');
-  return mod.getLastNotificationResponse();
+  if (isWeb) return null;
+  return scheduler().getLastNotificationResponse();
 }
 
 export async function clearBadge(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    const Notifications = require('expo-notifications');
-    await Notifications.setBadgeCountAsync(0);
-  } catch {}
+  if (isWeb) return;
+  return scheduler().clearBadge();
 }

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Modal, KeyboardAvoidingView, Platform, Pressable,
+  TextInput, Modal, KeyboardAvoidingView, Platform, Pressable, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
@@ -236,7 +236,13 @@ const ScratchPadScreen: React.FC = () => {
           selectedPreset ? reminderDate : undefined
         );
       } else {
-        await addScratchNote(text, reminderDate);
+        const { reminderScheduled } = await addScratchNote(text, reminderDate);
+        if (reminderDate && !reminderScheduled) {
+          Alert.alert(
+            'Note saved, reminder not scheduled',
+            'Notifications may be blocked or turned off. Check Account → Notifications — the reminder will be scheduled automatically once they are allowed.'
+          );
+        }
       }
       closeModal();
     } finally {

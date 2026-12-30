@@ -7,14 +7,21 @@ import { seedDemoDataIfEmpty } from '../utils/seedData';
 import {
   scheduleJobReminder,
   cancelJobReminder,
+  cancelAllJobNotifications,
+  cancelAllTailorBookNotifications,
   rescheduleJobReminder,
   startOrExtendRecurringOverdue,
   stopRecurringOverdue,
   reconcileReminders,
-  getDefaultReminderMinutes,
-  scheduleScratchReminder,
+  scheduleScratchReminderDetailed,
   cancelScratchReminder,
+  ScheduleReminderResult,
 } from '../utils/notifications';
+import {
+  planDefaultReminders,
+  parseDeliveryDate,
+  scratchIdentifier,
+} from '../utils/notifications/reminderLogic';
 
 // ─── Store Interface ──────────────────────────────────────────────────────────
 
@@ -39,6 +46,7 @@ interface TailorBookState {
   isInitialized: boolean;
 
   initialize: () => Promise<void>;
+  reconcileNotifications: () => Promise<void>;
   refreshJobs: () => Promise<void>;
   refreshCustomers: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
@@ -67,7 +75,7 @@ interface TailorBookState {
   addNotification: (n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) => Promise<void>;
 
   // ── Per-job custom reminders ──────────────────────────────────────────────
-  addJobReminder: (jobId: string, scheduledAt: Date, label: string, minutesBeforeDelivery?: number) => Promise<void>;
+  addJobReminder: (jobId: string, scheduledAt: Date, label: string, minutesBeforeDelivery?: number) => Promise<ScheduleReminderResult | null>;
   removeJobReminder: (reminderId: string) => Promise<void>;
   getJobReminders: (jobId: string) => JobReminder[];
   hasRecurringOverdueReminder: (jobId: string) => boolean;
@@ -75,7 +83,7 @@ interface TailorBookState {
 
   // ── Scratch notes ─────────────────────────────────────────────────────────
   scratchNotes: ScratchNote[];
-  addScratchNote: (text: string, reminderAt?: Date) => Promise<void>;
+  addScratchNote: (text: string, reminderAt?: Date) => Promise<{ reminderScheduled: boolean }>;
   updateScratchNote: (note: ScratchNote, newReminderAt?: Date | null) => Promise<void>;
   toggleScratchNote: (id: string) => Promise<void>;
   deleteScratchNote: (id: string) => Promise<void>;
@@ -150,10 +158,6 @@ export const useStore = create<TailorBookState>((set, get) => ({
         db.getUnreadNotificationCount(),
       ]);
 
-      reconcileReminders(jobs, jobReminders).catch((e) =>
-        console.warn('Failed to reconcile notification reminders:', e)
-      );
-
       set({
         customers, jobs, measurements, notifications, jobReminders, scratchNotes,
         dueToday, overdueJobs, pendingJobs, recentJobs, readyJobs,
@@ -161,6 +165,12 @@ export const useStore = create<TailorBookState>((set, get) => ({
         unreadNotificationCount, settings,
         isLoading: false, isInitialized: true,
       });
+
+      // Repair the OS schedule against the record book (missing/orphan/
+      // stale reminders, permission granted since last launch, reboot).
+      get().reconcileNotifications().catch((e) =>
+        console.warn('Failed to reconcile notification reminders:', e)
+      );
     } catch (error) {
       console.error('Failed to initialize store:', error);
       set({ isLoading: false, isInitialized: true });
@@ -197,14 +207,63 @@ export const useStore = create<TailorBookState>((set, get) => ({
     set({ notifications, unreadNotificationCount });
   },
 
+  reconcileNotifications: async () => {
+    const { jobs, jobReminders, scratchNotes, settings } = get();
+    if (settings.notificationsEnabled === '0') {
+      await cancelAllTailorBookNotifications();
+      return;
+    }
+    // Backfill default reminders (7d/3d/1d/delivery-day) for active jobs
+    // created before they existed or while permission was denied. Rows are
+    // the desired state; reconcile below makes the OS match them.
+    const created: JobReminder[] = [];
+    for (const job of jobs) {
+      if (job.status === 'Delivered') continue;
+      const existingMinutes = new Set(
+        jobReminders.filter((r) => r.jobId === job.id).map((r) => r.minutesBeforeDelivery)
+      );
+      for (const planned of planDefaultReminders(parseDeliveryDate(job.deliveryDate), new Date())) {
+        if (existingMinutes.has(planned.minutesBefore)) continue;
+        const reminder: JobReminder = {
+          id: generateId(), jobId: job.id,
+          scheduledAt: planned.fireAt.toISOString(),
+          label: defaultReminderLabel(planned.minutesBefore),
+          minutesBeforeDelivery: planned.minutesBefore,
+          createdAt: new Date().toISOString(),
+        };
+        await db.addJobReminderRecord(reminder);
+        created.push(reminder);
+      }
+      if (!jobReminders.some((r) => r.jobId === job.id && r.isRecurringOverdue)) {
+        const overdue: JobReminder = {
+          id: generateId(), jobId: job.id, scheduledAt: job.deliveryDate,
+          label: 'Daily reminder while overdue', isRecurringOverdue: true,
+          notifIdentifier: `job:${job.id}:overdue:`, createdAt: new Date().toISOString(),
+        };
+        await db.addJobReminderRecord(overdue);
+        created.push(overdue);
+      }
+    }
+    const allReminders = created.length > 0 ? [...jobReminders, ...created] : jobReminders;
+    if (created.length > 0) set({ jobReminders: allReminders });
+    await reconcileReminders(jobs, allReminders, scratchNotes);
+  },
+
   loadSettings: async () => {
     const settings = await db.getSettings();
     set({ settings });
   },
 
   saveSettings: async (settings) => {
+    const wasEnabled = get().settings.notificationsEnabled !== '0';
     await db.saveSettings(settings);
     set({ settings });
+    const isEnabled = settings.notificationsEnabled !== '0';
+    if (wasEnabled && !isEnabled) {
+      await cancelAllTailorBookNotifications();
+    } else if (!wasEnabled && isEnabled) {
+      await get().reconcileNotifications();
+    }
   },
 
   addCustomer: async (customerData) => {
@@ -224,6 +283,8 @@ export const useStore = create<TailorBookState>((set, get) => ({
   },
 
   deleteCustomer: async (id) => {
+    const customerJobs = get().jobs.filter((j) => j.customerId === id);
+    await Promise.all(customerJobs.map((j) => cancelAllJobNotifications(j.id)));
     await db.deleteCustomer(id);
     set((state) => ({
       customers: state.customers.filter((c) => c.id !== id),
@@ -249,8 +310,12 @@ export const useStore = create<TailorBookState>((set, get) => ({
 
     set((state) => ({ jobs: [...state.jobs, job] }));
 
-    // Seed default reminders
-    const seededReminders = await seedDefaultReminders(job);
+    // Seed default reminders (rows always recorded; OS scheduling inside
+    // reports its real status and reconcile repairs it later if needed)
+    const seededReminders = await seedDefaultReminders(
+      job,
+      get().settings.notificationsEnabled !== '0'
+    );
     if (seededReminders.length > 0) {
       set((state) => ({ jobReminders: [...state.jobReminders, ...seededReminders] }));
     }
@@ -300,7 +365,10 @@ export const useStore = create<TailorBookState>((set, get) => ({
       }
     }
 
-    if (status === 'Ready' || status === 'Delivered') {
+    if (status === 'Delivered') {
+      await cancelAllJobNotifications(jobId);
+      await stopRecurringOverdueForJob(jobId, get, set);
+    } else if (status === 'Ready') {
       await stopRecurringOverdueForJob(jobId, get, set);
     }
 
@@ -376,23 +444,27 @@ export const useStore = create<TailorBookState>((set, get) => ({
 
   addJobReminder: async (jobId, scheduledAt, label, minutesBeforeDelivery) => {
     const job = get().jobs.find((j) => j.id === jobId);
-    if (!job) return;
+    if (!job) return null;
     const id = generateId();
-    const { identifier } = await scheduleJobReminder({
-      reminderId: id,
-      job,
-      label,
-      minutesBeforeDelivery,
-      specificDate: minutesBeforeDelivery !== undefined ? undefined : scheduledAt,
-    });
+    const enabled = get().settings.notificationsEnabled !== '0';
+    const result: ScheduleReminderResult = enabled
+      ? await scheduleJobReminder({
+          reminderId: id,
+          job,
+          label,
+          minutesBeforeDelivery,
+          specificDate: minutesBeforeDelivery !== undefined ? undefined : scheduledAt,
+        })
+      : { scheduledAt, identifier: null, status: 'disabled', catchUp: false };
     const reminder: JobReminder = {
-      id, jobId, scheduledAt: scheduledAt.toISOString(), label,
+      id, jobId, scheduledAt: result.scheduledAt.toISOString(), label,
       minutesBeforeDelivery,
-      notifIdentifier: identifier || undefined,
+      notifIdentifier: result.identifier || undefined,
       createdAt: new Date().toISOString(),
     };
     await db.addJobReminderRecord(reminder);
     set((state) => ({ jobReminders: [...state.jobReminders, reminder] }));
+    return result;
   },
 
   removeJobReminder: async (reminderId) => {
@@ -436,9 +508,11 @@ export const useStore = create<TailorBookState>((set, get) => ({
     const now = new Date().toISOString();
     const id = generateId();
     let notifIdentifier: string | undefined;
-    if (reminderAt) {
-      const identifier = await scheduleScratchReminder(id, reminderAt, text);
-      notifIdentifier = identifier ?? undefined;
+    let reminderScheduled = false;
+    if (reminderAt && get().settings.notificationsEnabled !== '0') {
+      const outcome = await scheduleScratchReminderDetailed(id, reminderAt, text);
+      notifIdentifier = outcome.identifier ?? undefined;
+      reminderScheduled = outcome.status === 'scheduled';
     }
     const note: ScratchNote = {
       id, text,
@@ -449,6 +523,7 @@ export const useStore = create<TailorBookState>((set, get) => ({
     };
     await db.createScratchNote(note);
     set((state) => ({ scratchNotes: [note, ...state.scratchNotes] }));
+    return { reminderScheduled };
   },
 
   updateScratchNote: async (note, newReminderAt) => {
@@ -456,15 +531,17 @@ export const useStore = create<TailorBookState>((set, get) => ({
     let updated = { ...note, updatedAt: now };
 
     if (newReminderAt !== undefined) {
-      if (note.notifIdentifier) await cancelScratchReminder(note.notifIdentifier);
+      await cancelScratchReminder(note.notifIdentifier ?? scratchIdentifier(note.id));
       if (newReminderAt === null) {
         updated = { ...updated, reminderAt: undefined, notifIdentifier: undefined };
       } else {
-        const identifier = await scheduleScratchReminder(note.id, newReminderAt, note.text);
+        const outcome = get().settings.notificationsEnabled !== '0'
+          ? await scheduleScratchReminderDetailed(note.id, newReminderAt, note.text)
+          : { identifier: null, status: 'disabled' as const };
         updated = {
           ...updated,
           reminderAt: newReminderAt.toISOString(),
-          notifIdentifier: identifier ?? undefined,
+          notifIdentifier: outcome.identifier ?? undefined,
         };
       }
     }
@@ -479,8 +556,8 @@ export const useStore = create<TailorBookState>((set, get) => ({
     const note = get().scratchNotes.find((n) => n.id === id);
     if (!note) return;
     const updated = { ...note, isDone: !note.isDone, updatedAt: new Date().toISOString() };
-    if (updated.isDone && note.notifIdentifier) {
-      await cancelScratchReminder(note.notifIdentifier);
+    if (updated.isDone) {
+      await cancelScratchReminder(note.notifIdentifier ?? scratchIdentifier(note.id));
       updated.notifIdentifier = undefined;
       updated.reminderAt = undefined;
     }
@@ -492,7 +569,7 @@ export const useStore = create<TailorBookState>((set, get) => ({
 
   deleteScratchNote: async (id) => {
     const note = get().scratchNotes.find((n) => n.id === id);
-    if (note?.notifIdentifier) await cancelScratchReminder(note.notifIdentifier);
+    if (note) await cancelScratchReminder(note.notifIdentifier ?? scratchIdentifier(note.id));
     await db.deleteScratchNote(id);
     set((state) => ({ scratchNotes: state.scratchNotes.filter((n) => n.id !== id) }));
   },
@@ -511,26 +588,36 @@ type Set = (fn: (state: TailorBookState) => Partial<TailorBookState>) => void;
 
 // ─── Helper Functions ─────────────────────────────────────────────────────────
 
-async function seedDefaultReminders(job: Job): Promise<JobReminder[]> {
-  const minutesList = getDefaultReminderMinutes();
+function defaultReminderLabel(minutesBefore: number): string {
+  if (minutesBefore === 0) return 'On delivery day';
+  if (minutesBefore === 24 * 60) return '1 day before delivery';
+  if (minutesBefore === 3 * 24 * 60) return '3 days before delivery';
+  if (minutesBefore === 7 * 24 * 60) return '7 days before delivery';
+  return `${minutesBefore} min before`;
+}
+
+async function seedDefaultReminders(job: Job, enabled: boolean): Promise<JobReminder[]> {
   const created: JobReminder[] = [];
-  for (const minutesBefore of minutesList) {
+  for (const planned of planDefaultReminders(parseDeliveryDate(job.deliveryDate), new Date())) {
     const id = generateId();
-    const label = minutesBefore === 0 ? 'On delivery day' : minutesBefore === 24 * 60 ? '1 day before delivery' : `${minutesBefore} min before`;
-    const { scheduledAt, identifier } = await scheduleJobReminder({
-      reminderId: id, job, label, minutesBeforeDelivery: minutesBefore,
-    });
+    const label = defaultReminderLabel(planned.minutesBefore);
+    const result: ScheduleReminderResult = enabled
+      ? await scheduleJobReminder({
+          reminderId: id, job, label,
+          minutesBeforeDelivery: planned.minutesBefore,
+          specificDate: planned.fireAt,
+        })
+      : { scheduledAt: planned.fireAt, identifier: null, status: 'disabled', catchUp: planned.catchUp };
     const reminder: JobReminder = {
-      id, jobId: job.id, scheduledAt: scheduledAt.toISOString(),
-      label, minutesBeforeDelivery: minutesBefore,
-      notifIdentifier: identifier || undefined,
+      id, jobId: job.id, scheduledAt: result.scheduledAt.toISOString(),
+      label, minutesBeforeDelivery: planned.minutesBefore,
+      notifIdentifier: result.identifier || undefined,
       createdAt: new Date().toISOString(),
     };
     await db.addJobReminderRecord(reminder);
     created.push(reminder);
   }
-  // Also seed a recurring overdue reminder
-  await startOrExtendRecurringOverdue(job);
+  if (enabled) await startOrExtendRecurringOverdue(job);
   const overdueReminder: JobReminder = {
     id: generateId(), jobId: job.id, scheduledAt: job.deliveryDate,
     label: 'Daily reminder while overdue', isRecurringOverdue: true,

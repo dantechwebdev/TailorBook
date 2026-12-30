@@ -17,7 +17,9 @@ Working today:
 - **Measurements** — templates (Senator, Agbada, Suit, Gown, Shirt, Trouser),
   copy-from-previous
 - **Financials** — revenue, collected, outstanding balances
-- **Schedule + local reminders** — delivery reminders on-device
+- **Schedule + local reminders** — delivery reminders on-device at 8:00 AM
+  (7d/3d/1d before + delivery day, daily 9:00 AM while overdue), with a
+  notification health check + 10-second test in Account → Notifications
 - **Scratch pad** — quick notes with reminders
 - **Backup & restore** — export the full record book (customers, jobs,
   measurements, notes, settings **and photos**) to one file you keep
@@ -54,7 +56,7 @@ the web preview for UI work.)
 ```bash
 npm ci               # clean install from the public npm registry
 npm run typecheck    # TypeScript, app
-npm test             # money, job-status and backup-format tests
+npm test             # money, job-status, backup-format and notification-logic tests
 npx expo start       # dev server
 ```
 
@@ -91,7 +93,13 @@ Real-device pilot checklist:
 
 1. Install the APK, finish onboarding.
 2. Add a customer, create a job with a photo and a delivery date tomorrow.
-3. Confirm the reminder notification fires (and after a phone reboot).
+3. Account → Notifications: permission shows **allowed**, tap
+   **Send test notification**, lock the phone — it must arrive in ~10s
+   with sound. On Android also tap **Allow exact timing
+   (Alarms & reminders)** and allow it, or Android may deliver reminders
+   late. Then confirm a real job reminder fires, reboot the phone, and
+   confirm reminders still fire (the app re-checks its schedule on every
+   launch and when returning from system settings).
 4. Home → **Back up now**, save the file to Drive/WhatsApp-to-self.
 5. Uninstall, reinstall, finish onboarding, then
    Account → Backup & Restore → **Restore from backup**, pick the file.

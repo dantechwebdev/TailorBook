@@ -24,7 +24,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will I get reminders about delivery dates?',
-    a: 'Yes! TailorBook sends local notifications 7 days, 3 days, 1 day before, and on the delivery date itself — all at 8:00 AM.',
+    a: 'Yes! TailorBook sends local notifications 7 days, 3 days, 1 day before, and on the delivery date itself — all at 8:00 AM — then daily at 9:00 AM while a job is overdue. If reminders are not firing, open Account → Notifications: check permission is allowed, allow exact timing (Alarms & reminders), and tap "Send test notification" to verify on your phone.',
   },
   {
     q: 'Can I reuse a customer\'s measurements?',

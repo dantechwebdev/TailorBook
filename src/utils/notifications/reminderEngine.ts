@@ -1,23 +1,23 @@
-import { parseISO, differenceInCalendarDays } from 'date-fns';
-import { Job, JobReminder } from '../../types';
-import { scheduleAt, cancel, cancelByPrefix } from './scheduler';
+import { differenceInCalendarDays } from 'date-fns';
+import { Job, JobReminder, ScratchNote } from '../../types';
+import { scheduleAt, cancel, cancelByPrefix, getAllScheduled, ScheduleStatus } from './scheduler';
 import { getFirstName } from '../helpers';
+import { ALL_PRESETS, DEFAULT_REMINDER_HOUR } from './presets';
 import {
-  ALL_PRESETS,
-  DEFAULT_REMINDER_HOUR,
-  OVERDUE_REMINDER_HOUR,
-  RECURRING_OVERDUE_WINDOW_DAYS,
+  DEFAULT_REMINDER_MINUTES,
+  adjustReminderTime,
   computeReminderDate,
-} from './presets';
+  overdueIdentifier,
+  overduePrefix,
+  parseDeliveryDate,
+  planOverdueDates,
+  planReconcile,
+  reminderIdentifier,
+  scratchIdentifier,
+} from './reminderLogic';
 
-const reminderIdentifier = (jobId: string, reminderId: string) => `job:${jobId}:reminder:${reminderId}`;
-const overduePrefix = (jobId: string) => `job:${jobId}:overdue:`;
-
-// Turns "due in N days" into how a tailor would actually say it out loud.
-// This is what separates "Reminder: Senator" from "John's senator outfit is
-// due tomorrow" — the same underlying fact, said the way a person would.
 function relativeDueText(deliveryDateIso: string): string {
-  const days = differenceInCalendarDays(parseISO(deliveryDateIso), new Date());
+  const days = differenceInCalendarDays(parseDeliveryDate(deliveryDateIso), new Date());
   if (days < 0) return `was due ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ago`;
   if (days === 0) return 'is due today';
   if (days === 1) return 'is due tomorrow';
@@ -30,7 +30,6 @@ function jobReminderContent(job: Job, label: string) {
   const body = label
     ? `${name}'s ${job.outfitType.toLowerCase()} ${due} — ${label}`
     : `${name}'s ${job.outfitType.toLowerCase()} ${due}.`;
-
   return {
     title: `${name}'s ${job.outfitType}`,
     body,
@@ -38,8 +37,20 @@ function jobReminderContent(job: Job, label: string) {
   };
 }
 
+function overdueContent(job: Job) {
+  const name = getFirstName(job.customerName);
+  return {
+    title: `${name}'s ${job.outfitType} is overdue`,
+    body:
+      job.status === 'Ready'
+        ? `${name} hasn't collected their ${job.outfitType.toLowerCase()} yet. Worth a follow-up message.`
+        : `Still in progress and past its delivery date. Update the status once it's ready.`,
+    data: { jobId: job.id, type: 'overdue' },
+  };
+}
+
 export function getDefaultReminderMinutes(): number[] {
-  return [24 * 60, 0];
+  return [...DEFAULT_REMINDER_MINUTES];
 }
 
 export interface ScheduleReminderInput {
@@ -51,16 +62,34 @@ export interface ScheduleReminderInput {
 }
 
 export interface ScheduleReminderResult {
+  /** Actual fire time the OS was asked for (catch-up adjusted). */
   scheduledAt: Date;
   identifier: string | null;
+  status: ScheduleStatus;
+  catchUp: boolean;
+  error?: string;
 }
 
-export async function scheduleJobReminder(input: ScheduleReminderInput): Promise<ScheduleReminderResult> {
+export async function scheduleJobReminder(
+  input: ScheduleReminderInput
+): Promise<ScheduleReminderResult> {
   const { reminderId, job, label, minutesBeforeDelivery, specificDate } = input;
   const identifier = reminderIdentifier(job.id, reminderId);
-  const scheduledAt = specificDate ?? computeReminderDate(parseISO(job.deliveryDate), minutesBeforeDelivery ?? 0);
-  const result = await scheduleAt(identifier, jobReminderContent(job, label), scheduledAt);
-  return { scheduledAt, identifier: result };
+  const delivery = parseDeliveryDate(job.deliveryDate);
+  const wanted =
+    specificDate ?? computeReminderDate(delivery, minutesBeforeDelivery ?? 0);
+  const adjusted = adjustReminderTime(wanted, delivery, new Date());
+  if (!adjusted) {
+    return { scheduledAt: wanted, identifier: null, status: 'past', catchUp: false };
+  }
+  const outcome = await scheduleAt(identifier, jobReminderContent(job, label), adjusted.fireAt);
+  return {
+    scheduledAt: adjusted.fireAt,
+    identifier: outcome.identifier,
+    status: outcome.status,
+    catchUp: adjusted.catchUp,
+    error: outcome.error,
+  };
 }
 
 export async function cancelJobReminder(reminder: JobReminder): Promise<void> {
@@ -71,12 +100,17 @@ export async function cancelJobReminder(reminder: JobReminder): Promise<void> {
   await cancel(reminderIdentifier(reminder.jobId, reminder.id));
 }
 
+export async function cancelAllJobNotifications(jobId: string): Promise<void> {
+  await cancelByPrefix(`job:${jobId}:`);
+}
+
 export async function rescheduleJobReminder(
   reminder: JobReminder,
   job: Job
 ): Promise<ScheduleReminderResult | null> {
   if (reminder.minutesBeforeDelivery === undefined) return null;
-  await cancel(reminderIdentifier(job.id, reminder.id));
+  // Same identifier: scheduling replaces the OS copy, no cancel-first gap
+  // where a crash would leave the reminder unscheduled.
   return scheduleJobReminder({
     reminderId: reminder.id,
     job,
@@ -85,64 +119,108 @@ export async function rescheduleJobReminder(
   });
 }
 
-export async function startOrExtendRecurringOverdue(job: Job): Promise<void> {
+export async function startOrExtendRecurringOverdue(job: Job): Promise<number> {
   const prefix = overduePrefix(job.id);
   await cancelByPrefix(prefix);
-  const deliveryDate = parseISO(job.deliveryDate);
-  const now = new Date();
-  const firstOverdueDay = new Date(Math.max(deliveryDate.getTime(), now.getTime()));
-  firstOverdueDay.setDate(firstOverdueDay.getDate() + 1);
-  firstOverdueDay.setHours(OVERDUE_REMINDER_HOUR, 0, 0, 0);
-  const dayOffsets = Array.from({ length: RECURRING_OVERDUE_WINDOW_DAYS }, (_, i) => i);
-  await Promise.all(
-    dayOffsets.map((dayOffset) => {
-      const date = new Date(firstOverdueDay);
-      date.setDate(date.getDate() + dayOffset);
-      return scheduleAt(
-        `${prefix}${dayOffset}`,
-        {
-          title: `${getFirstName(job.customerName)}'s ${job.outfitType} is overdue`,
-          body: job.status === 'Ready'
-            ? `${getFirstName(job.customerName)} hasn't collected their ${job.outfitType.toLowerCase()} yet. Worth a follow-up message.`
-            : `Still in progress and past its delivery date. Update the status once it's ready.`,
-          data: { jobId: job.id, type: 'overdue' },
-        },
-        date
-      );
-    })
+  const dates = planOverdueDates(parseDeliveryDate(job.deliveryDate), new Date());
+  const outcomes = await Promise.all(
+    dates.map((date, i) => scheduleAt(overdueIdentifier(job.id, i), overdueContent(job), date))
   );
+  return outcomes.filter((o) => o.status === 'scheduled').length;
 }
 
 export async function stopRecurringOverdue(jobId: string): Promise<void> {
   await cancelByPrefix(overduePrefix(jobId));
 }
 
-export async function reconcileReminders(jobs: Job[], reminders: JobReminder[]): Promise<void> {
+export interface ReconcileReport {
+  scheduled: number;
+  alreadyScheduled: number;
+  orphansCancelled: number;
+  failed: number;
+  permissionDenied: boolean;
+}
+
+interface DesiredEntry {
+  identifier: string;
+  fireAt: Date;
+  content: { title: string; body: string; data?: Record<string, unknown> };
+}
+
+/**
+ * Repair the OS schedule so it matches the record book: schedule missing
+ * reminders, reschedule stale times, cancel orphans (delivered/deleted
+ * jobs, removed reminders). Runs on launch and every foreground return,
+ * so granting permission in system settings self-heals on return.
+ */
+export async function reconcileReminders(
+  jobs: Job[],
+  reminders: JobReminder[],
+  scratchNotes: ScratchNote[] = []
+): Promise<ReconcileReport> {
+  const now = new Date();
   const jobsById = new Map(jobs.map((j) => [j.id, j]));
-  await Promise.all(
-    reminders.map(async (reminder) => {
-      const job = jobsById.get(reminder.jobId);
-      if (!job || reminder.isRecurringOverdue) return;
-      const scheduledAt = new Date(reminder.scheduledAt);
-      if (scheduledAt.getTime() <= Date.now()) return;
-      await scheduleAt(
-        reminderIdentifier(job.id, reminder.id),
-        jobReminderContent(job, reminder.label),
-        scheduledAt
-      );
+  const desired: DesiredEntry[] = [];
+
+  for (const reminder of reminders) {
+    const job = jobsById.get(reminder.jobId);
+    if (!job || job.status === 'Delivered') continue;
+    if (reminder.isRecurringOverdue) {
+      if (job.status === 'Ready') continue;
+      planOverdueDates(parseDeliveryDate(job.deliveryDate), now).forEach((date, i) => {
+        desired.push({
+          identifier: overdueIdentifier(job.id, i),
+          fireAt: date,
+          content: overdueContent(job),
+        });
+      });
+      continue;
+    }
+    const wanted = new Date(reminder.scheduledAt);
+    if (Number.isNaN(wanted.getTime())) continue;
+    const adjusted = adjustReminderTime(wanted, parseDeliveryDate(job.deliveryDate), now);
+    if (!adjusted) continue;
+    desired.push({
+      identifier: reminderIdentifier(job.id, reminder.id),
+      fireAt: adjusted.fireAt,
+      content: jobReminderContent(job, reminder.label),
+    });
+  }
+
+  for (const note of scratchNotes) {
+    if (note.isDone || !note.reminderAt) continue;
+    const fireAt = new Date(note.reminderAt);
+    if (Number.isNaN(fireAt.getTime()) || fireAt.getTime() <= now.getTime()) continue;
+    desired.push({
+      identifier: scratchIdentifier(note.id),
+      fireAt,
+      content: {
+        title: '📝 Scratch Pad Reminder',
+        body: note.text.length > 80 ? note.text.slice(0, 77) + '…' : note.text,
+        data: { noteId: note.id, type: 'scratch' },
+      },
+    });
+  }
+
+  const scheduled = await getAllScheduled();
+  const plan = planReconcile(desired, scheduled);
+  const desiredById = new Map(desired.map((d) => [d.identifier, d]));
+
+  await Promise.all(plan.toCancel.map((id) => cancel(id)));
+  const outcomes = await Promise.all(
+    plan.toSchedule.map((entry) => {
+      const full = desiredById.get(entry.identifier)!;
+      return scheduleAt(entry.identifier, full.content, entry.fireAt);
     })
   );
-  const activeRecurringJobIds = new Set(
-    reminders.filter((r) => r.isRecurringOverdue).map((r) => r.jobId)
-  );
-  await Promise.all(
-    Array.from(activeRecurringJobIds).map(async (jobId) => {
-      const job = jobsById.get(jobId);
-      if (job && job.status !== 'Ready' && job.status !== 'Delivered') {
-        await startOrExtendRecurringOverdue(job);
-      }
-    })
-  );
+
+  return {
+    scheduled: outcomes.filter((o) => o.status === 'scheduled').length,
+    alreadyScheduled: plan.alreadyScheduled.length,
+    orphansCancelled: plan.toCancel.length,
+    failed: outcomes.filter((o) => o.status !== 'scheduled').length,
+    permissionDenied: outcomes.some((o) => o.status === 'permission-denied'),
+  };
 }
 
 export { ALL_PRESETS as REMINDER_PRESETS, DEFAULT_REMINDER_HOUR };

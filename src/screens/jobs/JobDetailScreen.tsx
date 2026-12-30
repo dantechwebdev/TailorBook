@@ -55,6 +55,11 @@ import { useAIContext } from '../../services/ai/context/ContextEngine';
 let Haptics: any = null;
 try { Haptics = require('expo-haptics'); } catch {}
 const hapticLight = () => { try { Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light); } catch {} };
+function reminderStatusMessage(status: string): string {
+  if (status === 'permission-denied') return 'Notifications are blocked for TailorBook on this phone. Allow them in Account → Notifications, and this reminder will be scheduled automatically.';
+  if (status === 'disabled') return 'Job reminders are turned off in Account → Notifications. Turn them on and this reminder will be scheduled automatically.';
+  return 'The phone did not accept this reminder. Open Account → Notifications and tap "Re-check & repair reminders".';
+}
 const hapticSuccess = () => { try { Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType?.Success); } catch {} };
 
 // ─── Improvement #12 — outfit type emoji map ──────────────────────────────────
@@ -66,12 +71,6 @@ const OUTFIT_EMOJI: Record<string, string> = {
 
 // ─── Auto-reminder schedule (derived from delivery date) ──────────────────────
 
-const AUTO_REMINDER_DAYS = [
-  { days: 7, label: '7 days before delivery' },
-  { days: 3, label: '3 days before delivery' },
-  { days: 1, label: '1 day before delivery' },
-  { days: 0, label: 'On delivery day' },
-];
 
 // ─── Next Step Config ─────────────────────────────────────────────────────────
 
@@ -130,7 +129,9 @@ const JobDetailScreen: React.FC = () => {
   const job = getJob(jobId);
   const customer = job ? getCustomer(job.customerId) : null;
   const currency = settings?.currency || '₦';
-  const customReminders = job ? getJobReminders(jobId) : [];
+  const customReminders = (job ? getJobReminders(jobId) : [])
+    .filter((r) => !r.isRecurringOverdue)
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
 
   // ── AI Context Engine registration ──────────────────────────────────────
   // Every tool the assistant can run on this screen (estimate fabric, send
@@ -338,7 +339,10 @@ const JobDetailScreen: React.FC = () => {
           return;
         }
         const label = reminderLabel || selectedPreset.label;
-        await addJobReminder(job.id, date, label, selectedPreset.minutesBefore);
+        const result = await addJobReminder(job.id, date, label, selectedPreset.minutesBefore);
+        if (result && result.status !== 'scheduled') {
+          Alert.alert('Reminder saved, but not scheduled', reminderStatusMessage(result.status));
+        }
       } else {
         // Specific date
         if (!specificDate) {
@@ -355,7 +359,10 @@ const JobDetailScreen: React.FC = () => {
           Alert.alert('Date has passed', 'Please choose a future date and time.');
           return;
         }
-        await addJobReminder(job.id, date, reminderLabel);
+        const result = await addJobReminder(job.id, date, reminderLabel);
+        if (result && result.status !== 'scheduled') {
+          Alert.alert('Reminder saved, but not scheduled', reminderStatusMessage(result.status));
+        }
       }
 
       // Reset modal
@@ -557,38 +564,6 @@ const JobDetailScreen: React.FC = () => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Reminders</Text>
           <Card padding={0}>
-            {/* Auto-scheduled reminders (from delivery date) */}
-            {AUTO_REMINDER_DAYS.map(({ days, label }, idx) => {
-              const triggerDate = subDays(parseISO(job.deliveryDate), days);
-              triggerDate.setHours(8, 0, 0, 0);
-              const isPast = isBefore(triggerDate, new Date());
-              return (
-                <View key={days}>
-                  <View style={[styles.reminderRow, isPast && styles.reminderRowPast]}>
-                    <View style={[styles.reminderIconWrap, { backgroundColor: isPast ? Colors.borderLight : Colors.cuttingLight }]}>
-                      <Ionicons
-                        name={isPast ? 'checkmark' : 'time-outline'}
-                        size={14}
-                        color={isPast ? Colors.textTertiary : Colors.primary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.reminderLabel, isPast && { color: Colors.textTertiary }]}>{label}</Text>
-                      <Text style={styles.reminderDate}>
-                        {format(triggerDate, 'EEE d MMM')} at 8:00 AM
-                      </Text>
-                    </View>
-                    <View style={styles.reminderAutoTag}>
-                      <Text style={styles.reminderAutoText}>Auto</Text>
-                    </View>
-                  </View>
-                  {(idx < AUTO_REMINDER_DAYS.length - 1 || customReminders.length > 0) && (
-                    <View style={styles.waDivider} />
-                  )}
-                </View>
-              );
-            })}
-
             {/* Custom reminders */}
             {customReminders.map((r, idx) => {
               const date = new Date(r.scheduledAt);
@@ -611,6 +586,11 @@ const JobDetailScreen: React.FC = () => {
                         {format(date, 'EEE d MMM')} at {format(date, 'h:mm a')}
                       </Text>
                     </View>
+                    {[0, 24 * 60, 3 * 24 * 60, 7 * 24 * 60].includes(r.minutesBeforeDelivery ?? -1) && (
+                      <View style={styles.reminderAutoTag}>
+                        <Text style={styles.reminderAutoText}>Auto</Text>
+                      </View>
+                    )}
                     <TouchableOpacity onPress={() => handleDeleteReminder(r.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                       <Ionicons name="trash-outline" size={16} color={Colors.overdue} />
                     </TouchableOpacity>

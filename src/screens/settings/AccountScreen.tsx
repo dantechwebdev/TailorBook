@@ -25,6 +25,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBackupActions } from '../../components/backup/useBackupActions';
 import { getLastBackupAt } from '../../services/backup/BackupService';
 import { persistPhoto } from '../../utils/photoStorage';
+import NotificationSettingsCard from '../../components/notifications/NotificationSettingsCard';
 import { ActivityIndicator } from 'react-native';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -286,7 +287,10 @@ const AccountScreen: React.FC = () => {
 
   const handleSaveProfile = async () => {
     const updated: TailorSettings = {
+      ...settings,
       ...form,
+      notificationsEnabled: settings?.notificationsEnabled,
+      lastBackupAt: settings?.lastBackupAt,
       workDays: JSON.stringify(formWorkDays),
     };
     await saveSettings(updated);
@@ -394,6 +398,12 @@ const AccountScreen: React.FC = () => {
             />
           </Card>
         </View>
+        {/* ─── Notifications ─── */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Notifications</Text>
+          <NotificationSettingsCard />
+        </View>
+
         {/* ─── Backup & Restore ─── */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Backup & Restore</Text>
@@ -426,7 +436,7 @@ const AccountScreen: React.FC = () => {
           </Card>
         </View>
 
-        <Text style={styles.versionText}>TailorBook v1.0.0 · Made for African tailors</Text>
+        <Text style={styles.versionText}>TailorBook v1.0.1 · Made for African tailors</Text>
         <View style={{ height: Spacing.xxxl }} />
       </ScrollView>
 

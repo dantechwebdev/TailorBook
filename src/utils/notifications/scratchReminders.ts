@@ -1,12 +1,11 @@
-import { scheduleAt, cancel } from './scheduler';
+import { scheduleAt, cancel, ScheduleOutcome } from './scheduler';
+import { scratchIdentifier } from './reminderLogic';
 
-const scratchIdentifier = (noteId: string) => `scratch:${noteId}`;
-
-export async function scheduleScratchReminder(
+export async function scheduleScratchReminderDetailed(
   noteId: string,
   scheduledAt: Date,
   text: string
-): Promise<string | null> {
+): Promise<ScheduleOutcome> {
   return scheduleAt(
     scratchIdentifier(noteId),
     {
@@ -16,6 +15,14 @@ export async function scheduleScratchReminder(
     },
     scheduledAt
   );
+}
+
+export async function scheduleScratchReminder(
+  noteId: string,
+  scheduledAt: Date,
+  text: string
+): Promise<string | null> {
+  return (await scheduleScratchReminderDetailed(noteId, scheduledAt, text)).identifier;
 }
 
 export async function cancelScratchReminder(identifier: string): Promise<void> {

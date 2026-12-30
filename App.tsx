@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useRef } from 'react';
-import { StatusBar, View, Text, StyleSheet } from 'react-native';
+import { StatusBar, View, Text, StyleSheet, AppState } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -97,7 +97,7 @@ function navigateToJob(navRef: ReturnType<typeof useNavigationContainerRef>, job
 // ─── App Content (inside ThemeProvider) ───────────────────────────────────────
 
 function AppContent() {
-  const { initialize, isInitialized, settings } = useStore();
+  const { initialize, isInitialized, settings, reconcileNotifications } = useStore();
   const { colors, isDark } = useTheme();
   const [showSplash, setShowSplash] = useState(true);
   const [appReady, setAppReady] = useState(false);
@@ -111,7 +111,6 @@ function AppContent() {
     const boot = async () => {
       try {
         await initialize();
-        await requestNotificationPermissions();
         await clearBadge();
         // Cold start: the app was fully closed and opened by tapping a
         // reminder. The live response listener below never fires for this
@@ -127,6 +126,31 @@ function AppContent() {
       }
     };
     boot();
+  }, []);
+
+  // Ask for notification permission only once onboarding is done (a cold
+  // boot prompt before the tailor knows the app gets reflexively denied,
+  // and Android 13+ then never shows it again). Existing users who already
+  // finished onboarding get the prompt here on first launch of this build.
+  const onboardingComplete = settings.onboardingComplete === '1';
+  useEffect(() => {
+    if (appReady && onboardingComplete) {
+      requestNotificationPermissions().then(() => reconcileNotifications()).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appReady, onboardingComplete]);
+
+  // Returning from system settings (permission / exact-alarm grant) or
+  // simply reopening the app: re-check and repair the OS schedule.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        clearBadge();
+        reconcileNotifications().catch(() => {});
+      }
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Foreground / background tap: fires immediately since the app is already
