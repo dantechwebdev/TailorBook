@@ -41,17 +41,7 @@ const DEFAULT_SETTINGS: TailorSettings = {
 export async function getSettings(): Promise<TailorSettings> {
   const db = load();
   const s = db.settings || {};
-  return {
-    tailorName: s['tailorName'] ?? DEFAULT_SETTINGS.tailorName,
-    shopName: s['shopName'] ?? DEFAULT_SETTINGS.shopName,
-    phone: s['phone'] ?? DEFAULT_SETTINGS.phone,
-    location: s['location'] ?? DEFAULT_SETTINGS.location,
-    currency: s['currency'] ?? DEFAULT_SETTINGS.currency,
-    workDays: s['workDays'] ?? DEFAULT_SETTINGS.workDays,
-    defaultApparel: s['defaultApparel'] ?? DEFAULT_SETTINGS.defaultApparel,
-    onboardingComplete: s['onboardingComplete'] ?? DEFAULT_SETTINGS.onboardingComplete,
-    profilePhotoUri: s['profilePhotoUri'] ?? '',
-  };
+  return { ...DEFAULT_SETTINGS, ...s } as TailorSettings;
 }
 
 export async function saveSettings(settings: TailorSettings): Promise<void> {

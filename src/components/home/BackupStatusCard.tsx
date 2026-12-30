@@ -63,7 +63,7 @@ const BackupStatusCard: React.FC<{ onOpenAccount: () => void }> = ({ onOpenAccou
       paddingVertical: Spacing.sm + 2,
       alignItems: 'center',
     },
-    btnText: { color: '#fff', fontSize: Typography.sm, fontWeight: Typography.semibold },
+    btnText: { color: C.onPrimary, fontSize: Typography.sm, fontWeight: Typography.semibold },
   }), [C, shadow]);
 
   const never = loaded && !lastBackupAt;
@@ -92,7 +92,7 @@ const BackupStatusCard: React.FC<{ onOpenAccount: () => void }> = ({ onOpenAccou
       </TouchableOpacity>
       <TouchableOpacity style={styles.btn} onPress={doExport} activeOpacity={0.85} disabled={busy !== null}>
         {busy === 'export'
-          ? <ActivityIndicator color="#fff" size="small" />
+          ? <ActivityIndicator color={C.onPrimary} size="small" />
           : <Text style={styles.btnText}>Back up now</Text>}
       </TouchableOpacity>
     </View>

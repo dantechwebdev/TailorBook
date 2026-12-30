@@ -74,7 +74,7 @@ const FinancialsScreen: React.FC = () => {
       fontWeight: Typography.medium,
     },
     periodTabTextActive: {
-      color: Colors.white,
+      color: Colors.onPrimary,
       fontWeight: Typography.semibold,
     },
     scroll: {

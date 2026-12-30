@@ -72,11 +72,11 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
       width: 22,
       height: 22,
       borderRadius: 11,
-      backgroundColor: 'rgba(0,0,0,0.6)',
+      backgroundColor: Colors.overlay,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    removeBtnText: { color: Colors.white, fontSize: 11, fontWeight: Typography.bold },
+    removeBtnText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     addMoreCard: {
       width: '31%',
       aspectRatio: 3 / 4,
@@ -127,7 +127,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
     addBtnLabel: {
       fontSize: Typography.base,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
     },
     footer: {
       padding: Spacing.base,
@@ -142,7 +142,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
     },
     nextBtnText: {
       fontSize: Typography.base,
-      color: Colors.white,
+      color: Colors.onPrimary,
       fontWeight: Typography.bold,
     },
   }), [Colors, shadow]);

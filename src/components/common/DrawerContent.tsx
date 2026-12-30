@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Switch,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, Image,
 } from 'react-native';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { Typography, Spacing, Radius } from '../../constants/theme';
@@ -10,12 +10,13 @@ import {
 } from '../common/Icons';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
+import { AppearanceSelector } from './AppearanceSelector';
 import { getInitials, getAvatarColor } from '../../utils/helpers';
 
 const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
   const { navigation, state } = props;
   const { unreadNotificationCount, overdueJobs, dueToday, settings } = useStore();
-  const { colors: C, isDark, toggleTheme } = useTheme();
+  const { colors: C } = useTheme();
   const styles = useMemo(() => makeStyles(C), [C]);
 
   const shopName   = settings?.shopName   || 'My Shop';
@@ -40,7 +41,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
       {/* ─── Header ─── */}
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <Logo size={22} variant="white" />
+          <Logo size={26} variant="white" style={{ marginHorizontal: 4 }} />
           <Text style={styles.brandText}>TailorBook</Text>
         </View>
         <View style={styles.headerDivider} />
@@ -84,16 +85,11 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
 
       {/* ─── Footer ─── */}
       <View style={styles.footer}>
-        <View style={styles.themeRow}>
-          <Text style={styles.themeLabel}>Dark Mode</Text>
-          <Switch
-            value={isDark}
-            onValueChange={toggleTheme}
-            trackColor={{ false: '#3A3568', true: C.primaryLight }}
-            thumbColor={C.white}
-          />
+        <Text style={styles.themeLabel}>Theme</Text>
+        <View style={{ marginBottom: Spacing.md }}>
+          <AppearanceSelector onDrawer />
         </View>
-        <Text style={styles.footerText}>TailorBook v1.0.0</Text>
+        <Text style={styles.footerText}>TailorBook v1.0.2</Text>
         <Text style={styles.footerSub}>Your digital workshop companion</Text>
       </View>
     </View>
@@ -105,7 +101,7 @@ const DrawerAvatar: React.FC<{ name: string; size: number; C: any }> = ({ name, 
   const bg = getAvatarColor(name);
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: C.white, fontSize: size * 0.36, fontWeight: Typography.bold }}>{initials}</Text>
+      <Text style={{ color: C.onPrimary, fontSize: size * 0.36, fontWeight: Typography.bold }}>{initials}</Text>
     </View>
   );
 };
@@ -116,17 +112,17 @@ function makeStyles(C: any) {
     header: {
       paddingTop: 60, paddingBottom: Spacing.xl, paddingHorizontal: Spacing.base,
       flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
-      borderBottomWidth: 1, borderBottomColor: '#FFFFFF15',
+      borderBottomWidth: 1, borderBottomColor: C.drawerDivider,
     },
     brandRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-    brandText: { color: '#FFF', fontSize: Typography.base, fontWeight: Typography.bold, letterSpacing: 0.5 },
-    headerDivider: { width: 1, height: 32, backgroundColor: '#FFFFFF20', marginHorizontal: 4 },
+    brandText: { color: C.drawerText, fontSize: Typography.base, fontWeight: Typography.bold, letterSpacing: 0.5 },
+    headerDivider: { width: 1, height: 32, backgroundColor: C.drawerDivider, marginHorizontal: 4 },
     avatarWrap: { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
     avatarPhoto: { width: 44, height: 44 },
     headerText: { flex: 1 },
     shopName: { color: C.drawerText, fontSize: Typography.md, fontWeight: Typography.bold },
     shopRole: { color: C.drawerTextMuted, fontSize: Typography.sm, marginTop: 2 },
-    attentionText: { color: '#FFB347', fontSize: Typography.xs, fontWeight: Typography.semibold, marginTop: 2 },
+    attentionText: { color: C.drawerAttention, fontSize: Typography.xs, fontWeight: Typography.semibold, marginTop: 2 },
     navList: { paddingVertical: Spacing.md, paddingHorizontal: Spacing.md },
     navItem: {
       flexDirection: 'row', alignItems: 'center', paddingVertical: 13,
@@ -138,10 +134,10 @@ function makeStyles(C: any) {
     navBadgeOutline: { borderWidth: 1, borderColor: C.primaryLight, borderRadius: Radius.full, paddingHorizontal: 6, paddingVertical: 1 },
     navBadgeOutlineText: { color: C.primaryLight, fontSize: 10, fontWeight: Typography.bold },
     themeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
-    themeLabel: { color: C.drawerText, fontSize: Typography.base, fontWeight: Typography.medium },
-    footer: { padding: Spacing.base, borderTopWidth: 1, borderTopColor: '#FFFFFF10', paddingBottom: 32 },
+    themeLabel: { color: C.drawerText, fontSize: Typography.base, fontWeight: Typography.medium, marginBottom: Spacing.sm },
+    footer: { padding: Spacing.base, borderTopWidth: 1, borderTopColor: C.drawerDivider, paddingBottom: 32 },
     footerText: { color: C.drawerTextMuted, fontSize: Typography.xs, fontWeight: Typography.medium },
-    footerSub: { color: '#FFFFFF30', fontSize: 10, marginTop: 2 },
+    footerSub: { color: C.drawerMutedFaint, fontSize: 10, marginTop: 2 },
   });
 }
 

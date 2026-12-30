@@ -79,7 +79,7 @@ function formatTimeAgo(iso: string): string {
 const ScratchPadScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { scratchNotes, addScratchNote, updateScratchNote, toggleScratchNote, deleteScratchNote } = useStore();
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingNote, setEditingNote] = useState<ScratchNote | null>(null);
@@ -154,7 +154,7 @@ const ScratchPadScreen: React.FC = () => {
     } as any,
 
     // ── Modal / Sheet ──
-    overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+    overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlay },
     sheetWrap: { position: 'absolute', bottom: 0, left: 0, right: 0 },
     sheet: {
       backgroundColor: Colors.surface,
@@ -200,7 +200,7 @@ const ScratchPadScreen: React.FC = () => {
       paddingVertical: Spacing.md + 2, alignItems: 'center', marginTop: Spacing.sm,
     },
     saveBtnDisabled: { opacity: 0.4 },
-    saveBtnText: { color: Colors.white, fontSize: Typography.base, fontWeight: Typography.bold },
+    saveBtnText: { color: Colors.onPrimary, fontSize: Typography.base, fontWeight: Typography.bold },
   }), [Colors, shadow]);
 
   const openAdd = () => {
@@ -335,7 +335,7 @@ const ScratchPadScreen: React.FC = () => {
 
       {/* ─── FAB ─── */}
       <TouchableOpacity style={styles.fab} onPress={openAdd} activeOpacity={0.85}>
-        <PlusIcon size={26} color={Colors.white} />
+        <PlusIcon size={26} color={Colors.onPrimary} />
       </TouchableOpacity>
 
       {/* ─── Add / Edit Modal ─── */}
@@ -361,6 +361,8 @@ const ScratchPadScreen: React.FC = () => {
 
             {/* Text input */}
             <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
               style={styles.textInput}
               multiline
               placeholder="Write something…"
@@ -443,7 +445,7 @@ const NoteCard: React.FC<{
   <TouchableOpacity style={[styles.card, done && styles.cardDone]} onPress={onEdit} activeOpacity={0.85}>
     <TouchableOpacity onPress={onToggle} style={styles.checkBtn} activeOpacity={0.8}>
       <View style={[styles.checkCircle, done && styles.checkCircleDone]}>
-        {done && <CheckIcon size={12} color={Colors.white} />}
+        {done && <CheckIcon size={12} color={Colors.onPrimary} />}
       </View>
     </TouchableOpacity>
     <View style={styles.cardBody}>

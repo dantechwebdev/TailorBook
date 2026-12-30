@@ -17,7 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 const CustomerListScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { customers, refreshCustomers, getJobsByCustomer } = useStore();
-  const { colors: C, shadow} = useTheme();
+  const { colors: C, shadow, isDark } = useTheme();
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [searchResults, setSearchResults] = useState<Customer[] | null>(null);
@@ -90,13 +90,15 @@ const CustomerListScreen: React.FC = () => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Customers</Text>
         <TouchableOpacity onPress={() => navigation.navigate('CustomerCreate')} style={styles.addBtn}>
-          <PlusIcon size={18} color={C.white} />
+          <PlusIcon size={18} color={C.onPrimary} />
         </TouchableOpacity>
       </View>
 
       <View style={styles.searchWrap}>
         <SearchIcon size={18} color={C.textTertiary} />
         <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={C.primary}
           value={search} onChangeText={handleSearch}
           placeholder="Search by name or phone..." placeholderTextColor={C.textTertiary}
           style={styles.searchInput} autoCapitalize="words"

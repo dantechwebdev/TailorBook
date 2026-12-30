@@ -162,7 +162,7 @@ function makeStyles(C: any, shadow: any) {
       paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md,
       gap: Spacing.sm, ...shadow.sm, overflow: 'hidden',
     },
-    cardUnread: { backgroundColor: C.white },
+    cardUnread: { backgroundColor: C.onPrimary },
     unreadBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
     iconPill: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
     content: { flex: 1 },

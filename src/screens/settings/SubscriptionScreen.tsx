@@ -90,7 +90,7 @@ const SubscriptionScreen: React.FC = () => {
     proTitle: {
       fontSize: Typography.lg,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
     },
     proSubtitle: {
       fontSize: Typography.sm,
@@ -106,7 +106,7 @@ const SubscriptionScreen: React.FC = () => {
     proPrice: {
       fontSize: 36,
       fontWeight: Typography.extrabold,
-      color: Colors.white,
+      color: Colors.onPrimary,
     },
     proPricePer: {
       fontSize: Typography.base,
@@ -118,7 +118,7 @@ const SubscriptionScreen: React.FC = () => {
       marginBottom: Spacing.lg,
     },
     upgradeBtn: {
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.onPrimary,
       borderRadius: Radius.lg,
       paddingVertical: 14,
       alignItems: 'center',
@@ -254,7 +254,7 @@ const SubscriptionScreen: React.FC = () => {
         <View style={styles.proCard}>
           <View style={styles.proCardTop}>
             <View style={styles.proIconWrap}>
-              <SubscriptionIcon size={28} color={Colors.white} />
+              <SubscriptionIcon size={28} color={Colors.onPrimary} />
             </View>
             <View>
               <Text style={styles.proTitle}>TailorBook Pro</Text>

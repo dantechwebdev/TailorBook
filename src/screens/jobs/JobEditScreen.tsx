@@ -52,7 +52,7 @@ const JobEditScreen: React.FC = () => {
 
   const { getJob, updateJob, customers, getMeasurementsByCustomer } = useStore();
   const job = getJob(jobId);
-  const { colors: Colors } = useTheme();
+  const { colors: Colors, isDark } = useTheme();
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
@@ -285,6 +285,8 @@ const JobEditScreen: React.FC = () => {
               <View style={styles.customOutfitWrap}>
                 <Text style={styles.customOutfitLabel}>Garment name</Text>
                 <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                   style={styles.customOutfitInput}
                   placeholder="e.g. Babariga, Jumpsuit, Corset..."
                   placeholderTextColor={Colors.textTertiary}

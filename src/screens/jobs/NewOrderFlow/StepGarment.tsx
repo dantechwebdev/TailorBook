@@ -55,7 +55,7 @@ const GARMENT_OPTIONS: GarmentOption[] = [
 const KNOWN_TYPES = GARMENT_OPTIONS.map((o) => o.type);
 
 const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
   const [style, setStyle] = useState(draft.style);
   const [fabric, setFabric] = useState(draft.fabric);
 
@@ -131,7 +131,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tickText: { color: Colors.white, fontSize: 11, fontWeight: Typography.bold },
+    tickText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     customInputBlock: {
       marginTop: Spacing.lg,
       marginHorizontal: Spacing.base,
@@ -202,7 +202,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     nextBtnDisabled: { backgroundColor: Colors.border },
     nextBtnText: {
       fontSize: Typography.base,
-      color: Colors.white,
+      color: Colors.onPrimary,
       fontWeight: Typography.bold,
     },
   }), [Colors, shadow]);
@@ -292,6 +292,8 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
         <View style={styles.customInputBlock}>
           <Text style={styles.customInputLabel}>Garment name</Text>
           <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
             ref={customInputRef}
             style={styles.customInput}
             placeholder="e.g. Babariga, Jumpsuit, Corset..."
@@ -314,6 +316,8 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
         <View style={styles.inputGroup}>
           <Text style={styles.inputLabel}>Style / Cut</Text>
           <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
             style={styles.input}
             placeholder="e.g. Slim fit, V-neck, Three-piece..."
             placeholderTextColor={Colors.textTertiary}
@@ -325,6 +329,8 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
         <View style={styles.inputGroup}>
           <Text style={styles.inputLabel}>Fabric / Material</Text>
           <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
             style={styles.input}
             placeholder="e.g. Ankara, Cashmere, Lace, Silk..."
             placeholderTextColor={Colors.textTertiary}

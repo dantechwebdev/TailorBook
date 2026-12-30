@@ -241,7 +241,7 @@ const createStyles = (Colors: any, shadow: any) =>
     signUpText: {
       fontSize: Typography.sm,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
     },
 
     // Authenticated

@@ -187,6 +187,9 @@ const DEFAULT_SETTINGS: TailorSettings = {
   profilePhotoUri: '',
 };
 
+// Returns EVERY stored key over the defaults. The previous hand-listed
+// return silently dropped appearance / notificationsEnabled / lastBackupAt
+// on every restart — the theme selection never survived relaunch.
 export async function getSettings(): Promise<TailorSettings> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<{ key: string; value: string }>(
@@ -194,22 +197,13 @@ export async function getSettings(): Promise<TailorSettings> {
   );
   const map: Record<string, string> = {};
   rows.forEach((r) => { map[r.key] = r.value; });
-  return {
-    tailorName: map['tailorName'] ?? DEFAULT_SETTINGS.tailorName,
-    shopName: map['shopName'] ?? DEFAULT_SETTINGS.shopName,
-    phone: map['phone'] ?? DEFAULT_SETTINGS.phone,
-    location: map['location'] ?? DEFAULT_SETTINGS.location,
-    currency: map['currency'] ?? DEFAULT_SETTINGS.currency,
-    workDays: map['workDays'] ?? DEFAULT_SETTINGS.workDays,
-    defaultApparel: map['defaultApparel'] ?? DEFAULT_SETTINGS.defaultApparel,
-    onboardingComplete: map['onboardingComplete'] ?? DEFAULT_SETTINGS.onboardingComplete,
-    profilePhotoUri: map['profilePhotoUri'] ?? '',
-  };
+  return { ...DEFAULT_SETTINGS, ...map } as TailorSettings;
 }
 
 export async function saveSettings(settings: TailorSettings): Promise<void> {
   const database = await getDatabase();
   for (const [key, value] of Object.entries(settings)) {
+    if (value === undefined) continue; // never persist the string "undefined"
     await database.runAsync(
       'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
       [key, String(value)]

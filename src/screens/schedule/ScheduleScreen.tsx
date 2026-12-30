@@ -108,7 +108,7 @@ const WeekStrip: React.FC<{
                 {format(day, 'd')}
               </Text>
               {hasDot && (
-                <View style={[styles.dayDot, { backgroundColor: hasOverdue ? C.overdue : isSelected ? C.white : C.primary }]} />
+                <View style={[styles.dayDot, { backgroundColor: hasOverdue ? C.overdue : isSelected ? C.onPrimary : C.primary }]} />
               )}
             </TouchableOpacity>
           );
@@ -248,9 +248,9 @@ function makeStyles(C: any, shadow: any) {
     dayCellSelected: { backgroundColor: C.primary, borderColor: C.primary },
     dayCellToday: { borderColor: C.primary },
     dayLabel: { fontSize: 9, fontWeight: Typography.bold, color: C.textTertiary, letterSpacing: 0.5 },
-    dayLabelSelected: { color: 'rgba(255,255,255,0.8)' },
+    dayLabelSelected: { color: C.onPrimary },
     dayNum: { fontSize: Typography.base, fontWeight: Typography.semibold, color: C.textPrimary, marginTop: 2 },
-    dayNumSelected: { color: C.white, fontWeight: Typography.bold },
+    dayNumSelected: { color: C.onPrimary, fontWeight: Typography.bold },
     dayDot: { width: 5, height: 5, borderRadius: 3, marginTop: 3 },
 
     // Section headers

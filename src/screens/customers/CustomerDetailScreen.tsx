@@ -93,7 +93,7 @@ const CustomerDetailScreen: React.FC = () => {
     },
     waBtnText: {
       fontSize: Typography.xs,
-      color: '#25D366', // fixed WhatsApp brand green
+      color: Colors.whatsapp,
       fontWeight: Typography.semibold,
     },
     notesText: {
@@ -277,7 +277,7 @@ const CustomerDetailScreen: React.FC = () => {
                 <Text style={styles.phoneText}>{formatPhone(customer.phone)}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleWhatsApp} style={styles.waBtn}>
-                <Ionicons name="logo-whatsapp" size={13} color="#25D366" />
+                <Ionicons name="logo-whatsapp" size={13} color={Colors.whatsapp} />
                 <Text style={styles.waBtnText}>WhatsApp</Text>
               </TouchableOpacity>
             </View>
@@ -306,7 +306,7 @@ const CustomerDetailScreen: React.FC = () => {
               params: { customerId },
             })}
             variant="primary"
-            icon={<BriefcasePlusIcon size={16} color={Colors.white} />}
+            icon={<BriefcasePlusIcon size={16} color={Colors.onPrimary} />}
             style={{ flex: 1 }}
           />
           <Button

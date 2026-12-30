@@ -78,14 +78,14 @@ const NotificationSettingsCard: React.FC = () => {
           backgroundColor: Colors.primary,
         },
         btnSecondary: { backgroundColor: Colors.primaryFaint },
-        btnText: { color: '#fff', fontSize: Typography.sm, fontWeight: Typography.semibold },
+        btnText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.semibold },
         btnTextSecondary: { color: Colors.primary },
       }),
     [Colors]
   );
 
   const toggleEnabled = async (value: boolean) => {
-    await saveSettings({ ...settings, notificationsEnabled: value ? '1' : '0' });
+    await saveSettings({ notificationsEnabled: value ? '1' : '0' });
     if (value) {
       const perm = await requestNotificationPermissionState();
       if (!perm.granted && !perm.canAskAgain) {
@@ -173,7 +173,7 @@ const NotificationSettingsCard: React.FC = () => {
 
       <View style={styles.row}>
         <Text style={styles.rowLabel}>Job reminders</Text>
-        <Switch value={enabled} onValueChange={toggleEnabled} accessibilityLabel="Toggle job reminders" />
+        <Switch value={enabled} onValueChange={toggleEnabled} accessibilityLabel="Toggle job reminders" trackColor={{ false: Colors.switchTrackOff, true: Colors.primary }} thumbColor={Colors.onPrimary} />
       </View>
 
       <TouchableOpacity
@@ -183,10 +183,10 @@ const NotificationSettingsCard: React.FC = () => {
         disabled={busy !== null || !enabled}
       >
         {busy === 'test' ? (
-          <ActivityIndicator color="#fff" size="small" />
+          <ActivityIndicator color={Colors.onPrimary} size="small" />
         ) : (
           <Text style={styles.btnText}>
-            <Ionicons name="notifications-outline" size={14} color="#fff" /> Send test notification (10s)
+            <Ionicons name="notifications-outline" size={14} color={Colors.onPrimary} /> Send test notification (10s)
           </Text>
         )}
       </TouchableOpacity>

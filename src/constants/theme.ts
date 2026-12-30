@@ -52,11 +52,30 @@ export const LightColors = {
   drawerActive: '#2D2468',
   drawerText: '#FFFFFF',
   drawerTextMuted: '#A5A3C2',
+  // Foreground on filled brand/status surfaces + scrims + inputs
+  onPrimary: '#FFFFFF',
+  onAccent: '#1A1A2E',
+  onBrand: '#FFFFFF',
+  onBrandMuted: 'rgba(255,255,255,0.75)',
+  onBrandFaint: 'rgba(255,255,255,0.15)',
+  overlay: 'rgba(10,8,30,0.45)',
+  inputBackground: '#FFFFFF',
+  switchTrackOff: '#D8DCE8',
+  whatsapp: '#25D366',
+  whatsappSurface: '#E8FFF1',
+  whatsappSurfaceAlt: '#F0FFF7',
+  whatsappBorder: 'rgba(37,211,102,0.25)',
+  whatsappText: '#14713A',
+  whatsappTextMuted: 'rgba(20,113,58,0.65)',
+  drawerDivider: 'rgba(255,255,255,0.10)',
+  drawerMutedFaint: 'rgba(255,255,255,0.35)',
+  drawerAttention: '#FFB347',
+  drawerSwitchTrackOff: '#3A3568',
 } as const;
 
 export const DarkColors = {
   // Primary
-  primary: '#7B6DC5',
+  primary: '#6A5BB5', // darkened from #7B6DC5 so white onPrimary text passes 4.5:1
   primaryLight: '#9585D4',
   primaryDark: '#5C50A8',
   primaryFaint: '#1E1B40',
@@ -105,6 +124,24 @@ export const DarkColors = {
   drawerActive: '#1E1B40',
   drawerText: '#FFFFFF',
   drawerTextMuted: '#A5A3C2',
+  onPrimary: '#FFFFFF',
+  onAccent: '#1A1A2E',
+  onBrand: '#FFFFFF',
+  onBrandMuted: 'rgba(255,255,255,0.75)',
+  onBrandFaint: 'rgba(255,255,255,0.15)',
+  overlay: 'rgba(0,0,0,0.62)',
+  inputBackground: '#221F3A',
+  switchTrackOff: '#3A3568',
+  whatsapp: '#25D366',
+  whatsappSurface: '#123321',
+  whatsappSurfaceAlt: '#0F2A1C',
+  whatsappBorder: 'rgba(37,211,102,0.25)',
+  whatsappText: '#6FE39B',
+  whatsappTextMuted: 'rgba(111,227,155,0.65)',
+  drawerDivider: 'rgba(255,255,255,0.10)',
+  drawerMutedFaint: 'rgba(255,255,255,0.35)',
+  drawerAttention: '#FFB347',
+  drawerSwitchTrackOff: '#3A3568',
 } as const;
 
 export type ColorPalette = { [K in keyof typeof LightColors]: string };

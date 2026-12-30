@@ -52,7 +52,7 @@ function sortJobs(jobs: Job[], key: SortKey): Job[] {
 const JobListScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { jobs } = useStore();
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
@@ -173,7 +173,7 @@ const JobListScreen: React.FC = () => {
     },
     modalOverlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      backgroundColor: Colors.overlay,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: Spacing.xl,
@@ -292,7 +292,7 @@ const JobListScreen: React.FC = () => {
           onPress={() => navigation.navigate('NewOrderFlow', {})}
           style={styles.addBtn}
         >
-          <PlusIcon size={18} color={Colors.white} />
+          <PlusIcon size={18} color={Colors.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -300,6 +300,8 @@ const JobListScreen: React.FC = () => {
       <View style={styles.searchWrap}>
         <SearchIcon size={18} color={Colors.textTertiary} />
         <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
           value={search}
           onChangeText={setSearch}
           placeholder="Search by name, garment, fabric..."

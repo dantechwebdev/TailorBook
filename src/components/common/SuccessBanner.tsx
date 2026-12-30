@@ -44,7 +44,7 @@ export const SuccessBanner: React.FC<SuccessBannerProps> = ({ message, subtitle,
       accessibilityLabel={subtitle ? `${message}. ${subtitle}` : message}
     >
       <View style={[styles.iconWrap, { backgroundColor: colors.ready }]}>
-        <Ionicons name="checkmark" size={IconSize.md} color={colors.white} />
+        <Ionicons name="checkmark" size={IconSize.md} color={colors.onPrimary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.message, { color: colors.textPrimary }]}>{message}</Text>

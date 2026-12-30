@@ -177,7 +177,7 @@ const HomeScreen: React.FC = () => {
       paddingHorizontal: 4,
       borderWidth: 2, borderColor: Colors.background,
     },
-    badgeText: { color: Colors.white, fontSize: 10, fontWeight: Typography.bold },
+    badgeText: { color: Colors.onPrimary, fontSize: 10, fontWeight: Typography.bold },
     scroll: { paddingBottom: Spacing.xxl },
 
     greetingBlock: {
@@ -260,14 +260,14 @@ const HomeScreen: React.FC = () => {
     newOrderPlus: {
       fontSize: 28,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
       lineHeight: 30,
       marginTop: -2,
     },
     newOrderLabel: {
       fontSize: Typography.lg,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
       letterSpacing: 0.2,
     },
 
@@ -301,7 +301,7 @@ const HomeScreen: React.FC = () => {
       alignItems: 'center', justifyContent: 'center',
       paddingHorizontal: 6,
     },
-    taskCountText: { color: Colors.white, fontSize: 11, fontWeight: Typography.bold },
+    taskCountText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
 
     taskList: {
       backgroundColor: Colors.surface,
@@ -382,14 +382,14 @@ const HomeScreen: React.FC = () => {
       paddingHorizontal: 8, paddingVertical: 3,
       borderRadius: Radius.full,
     },
-    recentStatusText: { color: Colors.white, fontSize: 11, fontWeight: Typography.bold },
+    recentStatusText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     photoCountBadge: {
       position: 'absolute', bottom: Spacing.sm, right: Spacing.sm,
       flexDirection: 'row', alignItems: 'center', gap: 3,
-      backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: Radius.full,
+      backgroundColor: Colors.overlay, borderRadius: Radius.full,
       paddingHorizontal: 7, paddingVertical: 3,
     },
-    photoCountText: { color: Colors.white, fontSize: 11, fontWeight: Typography.bold },
+    photoCountText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     recentCardInfo: { padding: Spacing.md },
     recentCardName: {
       fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary,
@@ -420,20 +420,20 @@ const HomeScreen: React.FC = () => {
     },
     balanceWaBtn: {
       width: 36, height: 36, borderRadius: 18,
-      // WhatsApp-tinted pill — adapts light/dark, brand green (#25D366) stays fixed
-      backgroundColor: isDark ? '#123321' : '#E8FFF1',
+      // WhatsApp-tinted pill — adapts light/dark, brand green  stays fixed
+      backgroundColor: Colors.whatsappSurface,
       alignItems: 'center', justifyContent: 'center',
       marginLeft: Spacing.sm,
     },
 
     // Improvement #6 — WhatsApp Digest: branded green pill icon, stronger identity.
-    // Background/border/text tints adapt per theme; #25D366 is the fixed WhatsApp brand color.
+    // Background/border/text tints adapt per theme; the whatsapp token.
     digestCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: isDark ? '#0F2A1C' : '#F0FFF7',
+      backgroundColor: Colors.whatsappSurfaceAlt,
       borderWidth: 1.5,
-      borderColor: '#25D36640',
+      borderColor: Colors.whatsappBorder,
       borderRadius: Radius.lg,
       paddingHorizontal: Spacing.base,
       paddingVertical: Spacing.md,
@@ -441,7 +441,7 @@ const HomeScreen: React.FC = () => {
       marginBottom: Spacing.xl,
       gap: Spacing.md,
       // Subtle green shadow — brand color, theme-independent
-      shadowColor: '#25D366',
+      shadowColor: Colors.whatsapp,
       shadowOffset: { width: 0, height: 3 },
       shadowOpacity: 0.12,
       shadowRadius: 8,
@@ -449,7 +449,7 @@ const HomeScreen: React.FC = () => {
     },
     digestIconWrap: {
       width: 40, height: 40, borderRadius: 20,
-      backgroundColor: '#25D366', // fixed WhatsApp brand green
+      backgroundColor: Colors.whatsapp,
       alignItems: 'center', justifyContent: 'center',
       flexShrink: 0,
     },
@@ -462,11 +462,11 @@ const HomeScreen: React.FC = () => {
     digestTitle: {
       fontSize: Typography.base,
       fontWeight: Typography.bold,
-      color: isDark ? '#6FE39B' : '#1a7a3f',
+      color: Colors.whatsappText,
     },
     digestSub: {
       fontSize: Typography.xs,
-      color: isDark ? '#6FE39B99' : '#1a7a3f99',
+      color: Colors.whatsappTextMuted,
       marginTop: 2,
       lineHeight: 16,
     },
@@ -517,13 +517,13 @@ const HomeScreen: React.FC = () => {
     fabPlus: {
       fontSize: 22,
       fontWeight: Typography.extrabold,
-      color: Colors.white,
+      color: Colors.onPrimary,
       lineHeight: 24,
     },
     fabLabel: {
       fontSize: Typography.base,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
       letterSpacing: 0.3,
     },
   }), [Colors, isDark, shadow]);
@@ -901,7 +901,7 @@ const HomeScreen: React.FC = () => {
                       style={styles.balanceWaBtn}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Ionicons name="logo-whatsapp" size={20} color="#25D366" />
+                      <Ionicons name="logo-whatsapp" size={20} color={Colors.whatsapp} />
                     </TouchableOpacity>
                   </View>
                 );
@@ -917,7 +917,7 @@ const HomeScreen: React.FC = () => {
           style={styles.digestCard}
         >
           <View style={styles.digestIconWrap}>
-            <Ionicons name="logo-whatsapp" size={24} color="#FFFFFF" />
+            <Ionicons name="logo-whatsapp" size={24} color={Colors.onPrimary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.digestTitle}>Send Daily Digest</Text>
@@ -934,7 +934,7 @@ const HomeScreen: React.FC = () => {
               })()}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color="#25D366" />
+          <Ionicons name="chevron-forward" size={18} color={Colors.whatsapp} />
         </TouchableOpacity>
 
         {/* ─── Quick Links — Improvement #14: add ScratchPad ─── */}
@@ -1063,7 +1063,7 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
           {/* Photo count */}
           {photos.length > 1 && (
             <View style={styles.photoCountBadge}>
-              <Ionicons name="camera" size={11} color={Colors.white} />
+              <Ionicons name="camera" size={11} color={Colors.onPrimary} />
               <Text style={styles.photoCountText}>{photos.length}</Text>
             </View>
           )}

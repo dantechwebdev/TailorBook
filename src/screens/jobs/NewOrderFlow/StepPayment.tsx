@@ -33,7 +33,7 @@ function formatNaira(n: number): string {
 }
 
 const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
   const [priceStr, setPriceStr] = useState(draft.price || '');
   const [depositStr, setDepositStr] = useState(draft.deposit || '');
   const [notes, setNotes] = useState(draft.notes || '');
@@ -204,7 +204,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       alignItems: 'center',
     },
     nextBtnDisabled: { backgroundColor: Colors.border },
-    nextBtnText: { fontSize: Typography.base, color: Colors.white, fontWeight: Typography.bold },
+    nextBtnText: { fontSize: Typography.base, color: Colors.onPrimary, fontWeight: Typography.bold },
   }), [Colors, shadow]);
 
   const price = parseFloat(priceStr.replace(/,/g, '')) || 0;
@@ -268,6 +268,8 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
           <View style={styles.nairaInputWrap}>
             <Text style={styles.nairaSign}>₦</Text>
             <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
               style={styles.nairaInput}
               placeholder="0"
               placeholderTextColor={Colors.textTertiary}
@@ -312,6 +314,8 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
               <View style={styles.nairaInputWrap}>
                 <Text style={styles.nairaSign}>₦</Text>
                 <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                   style={styles.nairaInput}
                   placeholder="0"
                   placeholderTextColor={Colors.textTertiary}
@@ -353,6 +357,8 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
         <View style={styles.inputGroup}>
           <Text style={styles.inputLabel}>Order notes (optional)</Text>
           <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
             style={[styles.nairaInput, styles.notesInput]}
             placeholder="Any special instructions, color, style notes..."
             placeholderTextColor={Colors.textTertiary}

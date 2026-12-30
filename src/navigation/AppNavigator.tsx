@@ -6,7 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { useStore } from '../context/store';
-import { Typography, Spacing, Radius, Shadow } from '../constants/theme';
+import { Typography, Spacing, Radius } from '../constants/theme';
 
 // ─── Screens ──────────────────────────────────────────────────────────────────
 import HomeScreen from '../screens/home/HomeScreen';
@@ -44,13 +44,13 @@ const ScheduleStack = createStackNavigator();
 // ─── Stack Navigators ──────────────────────────────────────────────────────────
 
 const HomeStackNav = () => (
-  <HomeStack.Navigator screenOptions={{ headerShown: false }}>
+  <HomeStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
     <HomeStack.Screen name="Home" component={HomeScreen} />
   </HomeStack.Navigator>
 );
 
 const CustomerStackNav = () => (
-  <CustomerStack.Navigator screenOptions={{ headerShown: false }}>
+  <CustomerStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
     <CustomerStack.Screen name="CustomerList" component={CustomerListScreen} />
     <CustomerStack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
     <CustomerStack.Screen name="CustomerCreate" component={CustomerCreateScreen} />
@@ -62,7 +62,7 @@ const CustomerStackNav = () => (
 );
 
 const JobStackNav = () => (
-  <JobStack.Navigator screenOptions={{ headerShown: false }}>
+  <JobStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
     <JobStack.Screen name="JobList" component={JobListScreen} />
     <JobStack.Screen name="JobDetail" component={JobDetailScreen} />
     <JobStack.Screen name="NewOrderFlow" component={NewOrderFlow} />
@@ -73,7 +73,7 @@ const JobStackNav = () => (
 );
 
 const ScheduleStackNav = () => (
-  <ScheduleStack.Navigator screenOptions={{ headerShown: false }}>
+  <ScheduleStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
     <ScheduleStack.Screen name="Schedule" component={ScheduleScreen} />
     <ScheduleStack.Screen name="JobDetail" component={JobDetailScreen} />
   </ScheduleStack.Navigator>
@@ -132,7 +132,7 @@ const TabBar: React.FC<any> = ({ state, descriptors, navigation }) => {
               </Text>
               {hasNotifBadge && (
                 <View style={[tabStyles.badge, { backgroundColor: C.overdue }]}>
-                  <Text style={tabStyles.badgeText}>
+                  <Text style={[tabStyles.badgeText, { color: C.onPrimary }]}>
                     {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
                   </Text>
                 </View>
@@ -195,7 +195,6 @@ const tabStyles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: '#fff',
     fontSize: 9,
     fontWeight: Typography.bold,
   },
@@ -222,14 +221,17 @@ const MainTabs: React.FC = () => (
 // repo but are intentionally NOT registered — no dead ends in the app.
 // The four primary screens live in the tab bar.
 
-const AppNavigator: React.FC = () => (
+const AppNavigator: React.FC = () => {
+  const { colors: C } = useTheme();
+  return (
   <Drawer.Navigator
     drawerContent={(props) => <DrawerContent {...props} />}
     screenOptions={{
       headerShown: false,
       drawerType: 'slide',
-      drawerStyle: { width: 280 },
-      overlayColor: 'rgba(0,0,0,0.4)',
+      drawerStyle: { width: 280, backgroundColor: C.drawerBg },
+      overlayColor: C.overlay,
+      sceneContainerStyle: { backgroundColor: C.background },
       swipeEdgeWidth: 40,
     }}
   >
@@ -242,6 +244,7 @@ const AppNavigator: React.FC = () => (
     <Drawer.Screen name="HelpScreen"        component={HelpScreen} />
     <Drawer.Screen name="PrivacyScreen"     component={PrivacyScreen} />
   </Drawer.Navigator>
-);
+  );
+};
 
 export default AppNavigator;

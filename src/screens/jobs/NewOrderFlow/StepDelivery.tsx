@@ -65,7 +65,7 @@ function parseCustomDate(input: string): string | null {
 }
 
 const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
   const [address, setAddress] = useState(draft.deliveryAddress);
   const [customDateInput, setCustomDateInput] = useState('');
   const [customDateError, setCustomDateError] = useState('');
@@ -229,7 +229,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       alignItems: 'center',
     },
     nextBtnDisabled: { backgroundColor: Colors.border },
-    nextBtnText: { fontSize: Typography.base, color: Colors.white, fontWeight: Typography.bold },
+    nextBtnText: { fontSize: Typography.base, color: Colors.onPrimary, fontWeight: Typography.bold },
   }), [Colors, shadow]);
 
   const selectedDate = draft.deliveryDate;
@@ -303,6 +303,8 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       <View style={styles.customDateBlock}>
         <Text style={styles.inputLabel}>Or enter a specific date</Text>
         <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
           style={[styles.customDateInput, customDateError ? styles.customDateInputError : null]}
           placeholder="DD/MM/YYYY  e.g. 25/12/2025"
           placeholderTextColor={Colors.textTertiary}
@@ -366,6 +368,8 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
         <View style={styles.addressBlock}>
           <Text style={styles.inputLabel}>Delivery destination *</Text>
           <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
             style={styles.input}
             placeholder="e.g. Port Harcourt, Abuja, Lagos..."
             placeholderTextColor={Colors.textTertiary}

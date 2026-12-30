@@ -131,7 +131,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
     createBtnText: {
       fontSize: Typography.lg,
       fontWeight: Typography.bold,
-      color: Colors.white,
+      color: Colors.onPrimary,
       letterSpacing: 0.3,
     },
     footerHint: {
@@ -348,7 +348,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
           style={[styles.createBtn, isCreating && styles.createBtnLoading]}
         >
           {isCreating ? (
-            <ActivityIndicator color={Colors.white} />
+            <ActivityIndicator color={Colors.onPrimary} />
           ) : (
             <Text style={styles.createBtnText}>Create Order</Text>
           )}

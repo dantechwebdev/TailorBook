@@ -44,7 +44,7 @@ const ICONS: Record<ToastType, keyof typeof Ionicons.glyphMap> = {
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { colors } = useTheme();
+  const { colors, shadow } = useTheme();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastState | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
@@ -88,7 +88,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
         >
-          <View style={[styles.pill, { backgroundColor: colors.surfaceElevated, borderColor: typeColor + '30' }]}>
+          <View style={[styles.pill, { backgroundColor: colors.surfaceElevated, borderColor: typeColor + '30', ...shadow.md }]}>
             <Ionicons name={ICONS[toast.type]} size={IconSize.md} color={typeColor} />
             <Text style={[styles.text, { color: colors.textPrimary }]} numberOfLines={2}>
               {toast.message}
@@ -117,11 +117,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     borderWidth: 1,
     maxWidth: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 6,
   },
   text: {
     fontSize: Typography.sm,

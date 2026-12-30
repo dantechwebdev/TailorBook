@@ -1,1 +1,19 @@
-{"compilerOptions": {"esModuleInterop": true, "module": "CommonJS", "moduleResolution": "node", "outDir": "test-dist", "rootDir": ".", "skipLibCheck": true, "strict": true, "target": "ES2022"}, "include": ["src/utils/money.ts", "src/utils/jobStatus.ts", "src/services/backup/backupFormat.ts", "src/utils/notifications/reminderLogic.ts"]}
+{
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "outDir": "test-dist",
+    "rootDir": ".",
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2022"
+  },
+  "include": [
+    "src/utils/money.ts",
+    "src/utils/jobStatus.ts",
+    "src/services/backup/backupFormat.ts",
+    "src/utils/notifications/reminderLogic.ts",
+    "src/utils/themeLogic.ts"
+  ]
+}

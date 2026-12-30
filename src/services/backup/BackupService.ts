@@ -24,7 +24,7 @@ import {
 // (photos embedded), restore it on any phone. No account, no cloud — the
 // tailor keeps the file wherever they trust (WhatsApp to self, Drive...).
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.2';
 export const LAST_BACKUP_KEY = 'lastBackupAt';
 
 function assertNative() {
@@ -188,6 +188,19 @@ export async function restoreBackup(backup: TailorBookBackup): Promise<BackupSum
 
   // 2) Swap the data atomically.
   const db = await getDatabase();
+  // Device preferences: if the backup predates appearance/notifications
+  // settings, keep this phone's current choices instead of silently
+  // resetting the theme on restore.
+  const backupSettingKeys = new Set(tables.settings.map((r) => String(r.key)));
+  const preservedPrefs: { key: string; value: string }[] = [];
+  for (const key of ['appearance', 'notificationsEnabled']) {
+    if (!backupSettingKeys.has(key)) {
+      const row = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM settings WHERE key = ?', [key]
+      );
+      if (row) preservedPrefs.push({ key, value: row.value });
+    }
+  }
   await db.withTransactionAsync(async () => {
     for (const table of [...BACKUP_TABLES].reverse()) {
       await db.runAsync(`DELETE FROM ${table}`);
@@ -201,6 +214,11 @@ export async function restoreBackup(backup: TailorBookBackup): Promise<BackupSum
           columns.map((c) => row[c] ?? null)
         );
       }
+    }
+    for (const pref of preservedPrefs) {
+      await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [
+        pref.key, pref.value,
+      ]);
     }
   });
 

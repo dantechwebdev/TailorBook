@@ -36,7 +36,7 @@ const MeasurementFormScreen: React.FC = () => {
   const { customerId, jobId, existingMeasurementId } = route.params || {};
 
   const { addMeasurement, updateMeasurement, getMeasurementsByCustomer, getCustomer } = useStore();
-  const { colors: Colors } = useTheme();
+  const { colors: Colors, isDark } = useTheme();
   const customer = getCustomer(customerId);
   const existingMeasurements = getMeasurementsByCustomer(customerId);
 
@@ -292,6 +292,8 @@ const MeasurementFormScreen: React.FC = () => {
                   <Text style={styles.fieldLabel}>{field.label}</Text>
                   <View style={styles.fieldInputWrap}>
                     <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                       value={data[field.key] || ''}
                       onChangeText={(val) =>
                         setData((prev) => ({ ...prev, [field.key]: val }))
@@ -314,6 +316,8 @@ const MeasurementFormScreen: React.FC = () => {
             <Text style={styles.sectionTitle}>Label (optional)</Text>
             <View style={styles.labelInput}>
               <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                 value={label}
                 onChangeText={setLabel}
                 placeholder={`e.g. ${TEMPLATE_LABELS[template]} — ${format(new Date(), 'MMM yyyy')}`}

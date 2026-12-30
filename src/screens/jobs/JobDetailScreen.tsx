@@ -413,7 +413,7 @@ const JobDetailScreen: React.FC = () => {
         {job.status === 'Ready' && (
           <TouchableOpacity onPress={() => handleWhatsApp(primaryWaType)} activeOpacity={0.88} style={styles.notifyBanner}>
             <View style={styles.notifyBannerLeft}>
-              <Ionicons name="logo-whatsapp" size={22} color="#25D366" />
+              <Ionicons name="logo-whatsapp" size={22} color={Colors.whatsapp} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.notifyBannerTitle}>
                   Notify {getFirstName(job.customerName)} — order is ready!
@@ -423,7 +423,7 @@ const JobDetailScreen: React.FC = () => {
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#25D366" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.whatsapp} />
           </TouchableOpacity>
         )}
 
@@ -619,7 +619,7 @@ const JobDetailScreen: React.FC = () => {
                 onValueChange={handleToggleOverdueReminder}
                 disabled={overdueToggleLoading}
                 trackColor={{ false: Colors.border, true: Colors.primary }}
-                thumbColor={Colors.white}
+                thumbColor={Colors.onPrimary}
               />
             </View>
           )}
@@ -696,12 +696,12 @@ const JobDetailScreen: React.FC = () => {
             activeOpacity={0.88}
             style={[styles.nextStepBtn, statusLoading && { opacity: 0.7 }]}
           >
-            <Ionicons name={nextStep.icon as any} size={18} color={Colors.white} />
+            <Ionicons name={nextStep.icon as any} size={18} color={Colors.onPrimary} />
             <Text style={styles.nextStepText}>{nextStep.label}</Text>
           </TouchableOpacity>
         ) : (
           <View style={[styles.nextStepBtn, { backgroundColor: Colors.delivered }]}>
-            <Ionicons name="checkmark-done" size={18} color={Colors.white} />
+            <Ionicons name="checkmark-done" size={18} color={Colors.onPrimary} />
             <Text style={styles.nextStepText}>Delivered</Text>
           </View>
         )}
@@ -717,7 +717,7 @@ const JobDetailScreen: React.FC = () => {
             <View style={[styles.modalSheet, styles.previewSheet]}>
               <View style={styles.modalHandle} />
               <View style={styles.previewHeader}>
-                <Ionicons name="logo-whatsapp" size={28} color="#25D366" />
+                <Ionicons name="logo-whatsapp" size={28} color={Colors.whatsapp} />
                 <View style={{ flex: 1, marginLeft: Spacing.md }}>
                   <Text style={styles.previewTitle}>Preview message</Text>
                   <Text style={styles.previewRecipient}>To: {waPreview.recipientName} · {waPreview.phone}</Text>
@@ -731,7 +731,7 @@ const JobDetailScreen: React.FC = () => {
                 </ScrollView>
               </View>
               <TouchableOpacity onPress={handleConfirmSend} style={styles.sendWaBtn} activeOpacity={0.85}>
-                <Ionicons name="logo-whatsapp" size={18} color={Colors.white} />
+                <Ionicons name="logo-whatsapp" size={18} color={Colors.onPrimary} />
                 <Text style={styles.sendWaBtnText}>Open in WhatsApp</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setWaPreview(null)} style={styles.cancelPreviewBtn}>
@@ -790,6 +790,8 @@ const JobDetailScreen: React.FC = () => {
               <>
                 <Text style={styles.reminderSubTitle}>Date (YYYY-MM-DD)</Text>
                 <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                   style={styles.reminderInput}
                   value={specificDate}
                   onChangeText={setSpecificDate}
@@ -826,6 +828,8 @@ const JobDetailScreen: React.FC = () => {
 
             <Text style={styles.reminderSubTitle}>Label (optional)</Text>
             <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
               style={styles.reminderInput}
               value={reminderLabel}
               onChangeText={setReminderLabel}
@@ -839,7 +843,7 @@ const JobDetailScreen: React.FC = () => {
               disabled={addingReminder}
               style={[styles.addReminderSaveBtn, addingReminder && { opacity: 0.7 }]}
             >
-              <Ionicons name="notifications-outline" size={16} color={Colors.white} />
+              <Ionicons name="notifications-outline" size={16} color={Colors.onPrimary} />
               <Text style={styles.addReminderSaveBtnText}>
                 {addingReminder ? 'Saving…' : 'Add Reminder'}
               </Text>
@@ -995,9 +999,9 @@ const StatusRail: React.FC<{
                   isFuture  && { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
-                {isPast && <CheckIcon size={8} color={colors.white} strokeWidth={3} />}
+                {isPast && <CheckIcon size={8} color={colors.onPrimary} strokeWidth={3} />}
                 {isCurrent && (
-                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white }} />
+                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.onPrimary }} />
                 )}
               </Animated.View>
 
@@ -1038,7 +1042,7 @@ const StatusPipeline: React.FC<{
               isPast    && { backgroundColor: colors.ready, borderColor: colors.ready },
               isCurrent && { backgroundColor: config.color, borderColor: config.color, width: 16, height: 16 },
             ]}>
-              {isPast && <CheckIcon size={8} color={colors.white} strokeWidth={3} />}
+              {isPast && <CheckIcon size={8} color={colors.onPrimary} strokeWidth={3} />}
             </View>
             {idx < STATUS_PIPELINE.length - 1 && (
               <View style={[styles.pipelineLine, isPast && { backgroundColor: colors.ready }]} />
@@ -1086,15 +1090,15 @@ const WhatsAppRow: React.FC<{
     activeOpacity={disabled ? 1 : 0.8}
     disabled={disabled}
   >
-    {/* #25D366 is the fixed WhatsApp brand green — intentionally theme-independent */}
-    <View style={[styles.waIcon, highlight && { backgroundColor: '#25D366' }]}>
-      <Ionicons name={iconName as any} size={20} color={highlight ? colors.white : '#25D366'} />
+    {/* WhatsApp brand green via theme token */}
+    <View style={[styles.waIcon, highlight && { backgroundColor: colors.whatsapp }]}>
+      <Ionicons name={iconName as any} size={20} color={highlight ? colors.onPrimary : colors.whatsapp} />
     </View>
     <View style={{ flex: 1 }}>
       <Text style={[styles.waLabel, disabled && { color: colors.textTertiary }]}>{label}</Text>
       {subtitle ? <Text style={[styles.waSubLabel, disabled && { color: colors.borderLight }]}>{subtitle}</Text> : null}
     </View>
-    <Ionicons name="chevron-forward" size={16} color={disabled ? colors.borderLight : highlight ? '#25D366' : colors.textTertiary} />
+    <Ionicons name="chevron-forward" size={16} color={disabled ? colors.borderLight : highlight ? colors.whatsapp : colors.textTertiary} />
   </TouchableOpacity>
 );
 
@@ -1119,7 +1123,7 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   scroll: { paddingHorizontal: Spacing.base, paddingBottom: Spacing.xxxl },
 
   // WhatsApp-tinted notify banner — background/text adapt per theme; brand green stays fixed
-  notifyBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.readyLight, borderWidth: 1.5, borderColor: '#25D36640', borderRadius: Radius.lg, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, marginBottom: Spacing.md, gap: Spacing.md },
+  notifyBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.readyLight, borderWidth: 1.5, borderColor: Colors.whatsappBorder, borderRadius: Radius.lg, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, marginBottom: Spacing.md, gap: Spacing.md },
   notifyBannerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   notifyBannerTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.ready },
   notifyBannerSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
@@ -1209,7 +1213,7 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
 
   pipeline: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginBottom: Spacing.md },
   pipelineStep: { flex: 1, alignItems: 'center' },
-  pipelineDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: Colors.border, backgroundColor: Colors.white, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  pipelineDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: Colors.border, backgroundColor: Colors.onPrimary, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   pipelineLine: { position: 'absolute', top: 6, left: '50%', right: '-50%', height: 2, backgroundColor: Colors.border, zIndex: 0 },
   pipelineLabel: { fontSize: 9, fontWeight: Typography.medium, color: Colors.textSecondary, marginTop: 6, textAlign: 'center' },
   changeStatusBtn: { paddingVertical: Spacing.sm, alignItems: 'center' },
@@ -1251,7 +1255,7 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   waRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md + 2, gap: Spacing.md },
   waRowHighlight: { backgroundColor: Colors.readyLight },
   waRowDisabled: { opacity: 0.5 },
-  // #E8FFF1/#25D366 → mint tint adapts per theme; icon itself stays WhatsApp brand green when highlighted
+  // WhatsApp mint tints via theme tokens
   waIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.readyLight, alignItems: 'center', justifyContent: 'center' },
   waLabel: { fontSize: Typography.base, color: Colors.textPrimary, fontWeight: Typography.medium },
   waSubLabel: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
@@ -1260,15 +1264,15 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   growthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, backgroundColor: Colors.cuttingLight, borderTopWidth: 1, borderTopColor: Colors.borderLight },
   growthText: { flex: 1, fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semibold, marginRight: Spacing.sm },
   growthBtn: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.md },
-  growthBtnText: { color: Colors.white, fontSize: Typography.sm, fontWeight: Typography.bold },
+  growthBtnText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.bold },
 
   bottomBar: { flexDirection: 'row', paddingHorizontal: Spacing.base, paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.base, paddingTop: Spacing.sm, backgroundColor: Colors.background, borderTopWidth: 1, borderTopColor: Colors.borderLight, gap: Spacing.md },
   nextStepBtn: { flex: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primary, paddingVertical: Spacing.md, borderRadius: Radius.lg, gap: Spacing.sm },
-  nextStepText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.white },
+  nextStepText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.onPrimary },
   summaryBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.md, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.border },
   summaryBtnText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  modalOverlay: { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: Colors.background, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.base, paddingBottom: 32 },
   modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.border, alignSelf: 'center', marginBottom: Spacing.lg },
   modalTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textPrimary, marginBottom: Spacing.lg },
@@ -1279,9 +1283,9 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   previewRecipient: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
   previewBubbleWrap: { maxHeight: 220, marginBottom: Spacing.lg },
   previewBubble: { backgroundColor: Colors.readyLight, borderRadius: Radius.lg, borderTopLeftRadius: 4, padding: Spacing.base },
-  previewBubbleText: { fontSize: Typography.base, color: isDark ? '#6FE39B' : '#1a4a2e', lineHeight: 22 },
-  sendWaBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#25D366', borderRadius: Radius.lg, paddingVertical: Spacing.md + 2, gap: Spacing.sm, marginBottom: Spacing.md },
-  sendWaBtnText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.white },
+  previewBubbleText: { fontSize: Typography.base, color: Colors.whatsappText, lineHeight: 22 },
+  sendWaBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.whatsapp, borderRadius: Radius.lg, paddingVertical: Spacing.md + 2, gap: Spacing.sm, marginBottom: Spacing.md },
+  sendWaBtnText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.onPrimary },
   cancelPreviewBtn: { alignItems: 'center', paddingVertical: Spacing.sm },
   cancelPreviewText: { fontSize: Typography.base, color: Colors.textSecondary },
 
@@ -1297,12 +1301,12 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   chip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
-  chipTextActive: { color: Colors.white, fontWeight: Typography.bold },
+  chipTextActive: { color: Colors.onPrimary, fontWeight: Typography.bold },
   reminderPreviewBox: { marginTop: Spacing.md, backgroundColor: Colors.primaryFaint, borderRadius: Radius.md, padding: Spacing.md },
   reminderPreviewText: { fontSize: Typography.sm, color: Colors.primary, lineHeight: 20 },
   reminderInput: { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, paddingHorizontal: Spacing.md, paddingVertical: Platform.OS === 'ios' ? Spacing.md : Spacing.sm, fontSize: Typography.base, color: Colors.textPrimary, backgroundColor: Colors.surface },
   addReminderSaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primary, borderRadius: Radius.lg, paddingVertical: Spacing.md + 2, gap: Spacing.sm, marginTop: Spacing.lg },
-  addReminderSaveBtnText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.white },
+  addReminderSaveBtnText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.onPrimary },
 
   statusOption: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md, paddingHorizontal: Spacing.base, borderRadius: Radius.md, marginBottom: 4, gap: Spacing.md },
   statusDot: { width: 10, height: 10, borderRadius: 5 },

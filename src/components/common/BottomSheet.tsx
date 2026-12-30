@@ -64,7 +64,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={StyleSheet.absoluteFill}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity: overlayOpacity }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity: overlayOpacity, backgroundColor: colors.overlay }]}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
         </Animated.View>
         <Animated.View
@@ -90,9 +90,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
+  overlay: {},
   sheet: {
     position: 'absolute',
     left: 0,

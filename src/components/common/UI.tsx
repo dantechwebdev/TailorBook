@@ -81,7 +81,7 @@ export const Button: React.FC<ButtonProps> = ({
       fontWeight: Typography.semibold,
       letterSpacing: 0.2,
     },
-    btnText_primary: { color: Colors.white },
+    btnText_primary: { color: Colors.onPrimary },
     btnText_secondary: { color: Colors.primary },
     btnText_ghost: { color: Colors.primary },
     btnText_danger: { color: Colors.overdue },
@@ -111,7 +111,7 @@ export const Button: React.FC<ButtonProps> = ({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'primary' ? Colors.white : Colors.primary}
+          color={variant === 'primary' ? Colors.onPrimary : Colors.primary}
         />
       ) : (
         <>
@@ -173,7 +173,7 @@ export const Avatar: React.FC<AvatarProps> = ({ name, size = 44, photoUri, style
     >
       <Text
         style={{
-          color: Colors.white,
+          color: Colors.onPrimary,
           fontSize: size * 0.38,
           fontWeight: Typography.bold,
           letterSpacing: 0.5,
@@ -332,7 +332,7 @@ export const InputField: React.FC<InputProps> = ({
   maxLength,
   autoCapitalize = 'words',
 }) => {
-  const { colors: Colors } = useTheme();
+  const { colors: Colors, isDark } = useTheme();
   return (
     <View style={[{ marginBottom: Spacing.md }, style]}>
       {label && (
@@ -353,7 +353,7 @@ export const InputField: React.FC<InputProps> = ({
         style={{
           flexDirection: 'row',
           alignItems: multiline ? 'flex-start' : 'center',
-          backgroundColor: Colors.surface,
+          backgroundColor: Colors.inputBackground,
           borderRadius: Radius.md,
           borderWidth: 1.5,
           borderColor: error ? Colors.overdue : Colors.border,
@@ -368,6 +368,8 @@ export const InputField: React.FC<InputProps> = ({
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={Colors.textTertiary}
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
           keyboardType={keyboardType}
           multiline={multiline}
           numberOfLines={multiline ? numberOfLines : undefined}

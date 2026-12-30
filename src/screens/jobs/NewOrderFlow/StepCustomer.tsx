@@ -26,7 +26,7 @@ interface Props {
 
 const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCustomerId }) => {
   const { customers, getCustomer } = useStore();
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
   const [mode, setMode] = useState<'choose' | 'existing' | 'new'>(
     draft.customer ? 'existing' : 'choose'
   );
@@ -109,7 +109,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
       backgroundColor: Colors.primary,
       alignItems: 'center', justifyContent: 'center',
     },
-    checkMark: { color: Colors.white, fontSize: 14, fontWeight: Typography.bold },
+    checkMark: { color: Colors.onPrimary, fontSize: 14, fontWeight: Typography.bold },
     emptySearch: { padding: Spacing.xxl, alignItems: 'center' },
     emptySearchText: { fontSize: Typography.base, color: Colors.textSecondary },
     labelRow: {
@@ -159,7 +159,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
       justifyContent: 'center',
     },
     nextBtnDisabled: { backgroundColor: Colors.border },
-    nextBtnText: { fontSize: Typography.base, color: Colors.white, fontWeight: Typography.bold },
+    nextBtnText: { fontSize: Typography.base, color: Colors.onPrimary, fontWeight: Typography.bold },
   }), [Colors, shadow]);
 
   useEffect(() => {
@@ -243,6 +243,8 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
 
         <View style={styles.searchBox}>
           <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
             style={styles.searchInput}
             placeholder="Search by name or phone..."
             placeholderTextColor={Colors.textTertiary}
@@ -275,7 +277,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
                 </View>
                 {selected && (
                   <View style={styles.checkCircle}>
-                    <Ionicons name="checkmark" size={14} color={Colors.white} />
+                    <Ionicons name="checkmark" size={14} color={Colors.onPrimary} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -323,6 +325,8 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
       <View style={styles.inputGroup}>
         <Text style={styles.inputLabel}>Full Name *</Text>
         <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
           style={styles.input}
           placeholder="e.g. Amaka Obi"
           placeholderTextColor={Colors.textTertiary}
@@ -344,6 +348,8 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
           />
         </View>
         <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
           style={styles.input}
           placeholder="e.g. 0811 234 5678"
           placeholderTextColor={Colors.textTertiary}

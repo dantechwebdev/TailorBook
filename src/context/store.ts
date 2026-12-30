@@ -3,6 +3,7 @@ import { Customer, Job, Measurements, AppNotification, JobStatus, TailorSettings
 import * as db from '../utils/database';
 import { generateId } from '../utils/helpers';
 import { isJobStatus } from '../utils/jobStatus';
+import { mergeSettings } from '../utils/themeLogic';
 import { seedDemoDataIfEmpty } from '../utils/seedData';
 import {
   scheduleJobReminder,
@@ -52,7 +53,8 @@ interface TailorBookState {
   refreshNotifications: () => Promise<void>;
 
   loadSettings: () => Promise<void>;
-  saveSettings: (settings: TailorSettings) => Promise<void>;
+  saveSettings: (settings: Partial<TailorSettings>) => Promise<void>;
+  updateSettings: (patch: Partial<TailorSettings>) => Promise<void>;
 
   addCustomer: (customer: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Customer>;
   updateCustomer: (customer: Customer) => Promise<void>;
@@ -128,6 +130,10 @@ export const useStore = create<TailorBookState>((set, get) => ({
     set({ isLoading: true });
     try {
       await db.getDatabase();
+      // Settings first, alone: appearance must be hydrated before any
+      // themed surface paints, or the selected theme flashes wrong.
+      const earlySettings = await db.getSettings();
+      set({ settings: earlySettings });
       await seedDemoDataIfEmpty();
 
       const [customers, jobs, notifications, settings, jobReminders, scratchNotes] = await Promise.all([
@@ -254,10 +260,15 @@ export const useStore = create<TailorBookState>((set, get) => ({
     set({ settings });
   },
 
-  saveSettings: async (settings) => {
+  // Partial-merge semantics: a caller updating one key (currency, profile,
+  // notifications) can never drop appearance or any other stored key, and
+  // a stale spread from render time can't resurrect an old theme because
+  // callers now pass only the keys they changed.
+  saveSettings: async (patch) => {
     const wasEnabled = get().settings.notificationsEnabled !== '0';
-    await db.saveSettings(settings);
+    const settings = mergeSettings(get().settings as unknown as Record<string, unknown>, patch as Record<string, unknown>) as unknown as TailorSettings;
     set({ settings });
+    await db.saveSettings(settings);
     const isEnabled = settings.notificationsEnabled !== '0';
     if (wasEnabled && !isEnabled) {
       await cancelAllTailorBookNotifications();
@@ -265,6 +276,8 @@ export const useStore = create<TailorBookState>((set, get) => ({
       await get().reconcileNotifications();
     }
   },
+
+  updateSettings: async (patch) => { await get().saveSettings(patch); },
 
   addCustomer: async (customerData) => {
     const now = new Date().toISOString();

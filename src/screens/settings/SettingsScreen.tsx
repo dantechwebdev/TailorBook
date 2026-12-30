@@ -18,7 +18,7 @@ import { MenuIcon } from '../../components/common/Icons';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.2';
 
 // ─── SettingsScreen ────────────────────────────────────────────────────────────
 
@@ -35,11 +35,11 @@ const SettingsScreen: React.FC = () => {
   const notificationsEnabled = settings?.notificationsEnabled !== '0';
 
   const setAppearance = async (mode: AppearanceMode) => {
-    await saveSettings({ ...settings!, appearance: mode });
+    await saveSettings({ appearance: mode });
   };
 
   const toggleNotifications = async (value: boolean) => {
-    await saveSettings({ ...settings!, notificationsEnabled: value ? '1' : '0' });
+    await saveSettings({ notificationsEnabled: value ? '1' : '0' });
   };
 
   const APPEARANCE_OPTIONS: { label: string; value: AppearanceMode; icon: string }[] = [
@@ -116,7 +116,7 @@ const SettingsScreen: React.FC = () => {
                 value={notificationsEnabled}
                 onValueChange={toggleNotifications}
                 trackColor={{ false: colors.border, true: colors.primaryLight }}
-                thumbColor={colors.white}
+                thumbColor={colors.onPrimary}
                 accessibilityLabel="Toggle job reminders"
               />
             }

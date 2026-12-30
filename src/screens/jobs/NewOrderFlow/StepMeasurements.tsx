@@ -34,7 +34,7 @@ type Mode = 'select' | 'inline';
 
 const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
   const { getMeasurementsByCustomer } = useStore();
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
 
   const customerId = draft.customer?.id || '';
   const existingMeasurements = customerId ? getMeasurementsByCustomer(customerId) : [];
@@ -81,7 +81,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       borderRadius: Radius.full,
       alignItems: 'center',
     },
-    modeBtnActive: { backgroundColor: Colors.white, ...shadow.sm },
+    modeBtnActive: { backgroundColor: Colors.surfaceElevated, ...shadow.sm },
     modeBtnText: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.textSecondary },
     modeBtnTextActive: { color: Colors.primary, fontWeight: Typography.semibold },
 
@@ -202,7 +202,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       justifyContent: 'center',
     },
     nextBtnSecondary: { backgroundColor: Colors.primaryLight },
-    nextBtnText: { fontSize: Typography.base, color: Colors.white, fontWeight: Typography.bold },
+    nextBtnText: { fontSize: Typography.base, color: Colors.onPrimary, fontWeight: Typography.bold },
   }), [Colors, shadow]);
 
   const selectedId = draft.measurementId;
@@ -303,7 +303,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
                 </View>
                 {isSelected && (
                   <View style={styles.checkCircle}>
-                    <CheckIcon size={14} color={Colors.white} />
+                    <CheckIcon size={14} color={Colors.onPrimary} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -339,6 +339,8 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
                 <Text style={styles.fieldLabel}>{field.label}</Text>
                 <View style={styles.fieldInputWrap}>
                   <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                     value={inlineData[field.key] || ''}
                     onChangeText={(val) =>
                       setInlineData((prev) => ({ ...prev, [field.key]: val }))
@@ -366,6 +368,8 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
                     <Text style={styles.fieldLabel}>{field.label}</Text>
                     <View style={styles.fieldInputWrap}>
                       <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                         value={inlineData[field.key] || ''}
                         onChangeText={(val) =>
                           setInlineData((prev) => ({ ...prev, [field.key]: val }))

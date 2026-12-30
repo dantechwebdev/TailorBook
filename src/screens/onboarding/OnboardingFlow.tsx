@@ -77,7 +77,7 @@ interface Props {
 
 const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
   const { settings, saveSettings } = useStore();
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
 
   const [step, setStep] = useState(0);
   const [tailorName, setTailorName] = useState('');
@@ -196,7 +196,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       backgroundColor: Colors.primary,
       alignItems: 'center', justifyContent: 'center',
     },
-    apparelBadgeText: { color: Colors.white, fontSize: 10, fontWeight: Typography.bold },
+    apparelBadgeText: { color: Colors.onPrimary, fontSize: 10, fontWeight: Typography.bold },
     apparelName: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: Colors.textSecondary },
     defaultHint: {
       textAlign: 'center',
@@ -246,7 +246,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       ...shadow.md,
     },
     nextBtnDisabled: { backgroundColor: Colors.border },
-    nextBtnText: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.white },
+    nextBtnText: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.onPrimary },
     skipText: { fontSize: Typography.sm, color: Colors.textTertiary },
     backText: { fontSize: Typography.sm, color: Colors.textSecondary },
 
@@ -275,9 +275,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
     completionBtnPrimary: { backgroundColor: Colors.primary },
     completionBtnPrimaryLabel: {
       fontSize: Typography.md, fontWeight: Typography.bold,
-      color: Colors.white, marginBottom: 4,
+      color: Colors.onPrimary, marginBottom: 4,
     },
-    completionBtnSub: { fontSize: Typography.sm, color: 'rgba(255,255,255,0.8)' },
+    completionBtnSub: { fontSize: Typography.sm, color: Colors.onBrandMuted },
 
     // Auth upgrade section (below Open My Workshop)
     authDivider: {
@@ -350,7 +350,6 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
   const handleFinish = async () => {
     const defaultApparel = selectedApparels[0] || '';
     await saveSettings({
-      ...settings,
       tailorName: tailorName.trim(),
       shopName: shopName.trim(),
       phone: phone.trim(),
@@ -396,7 +395,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               onPress={handleFinish}
               activeOpacity={0.85}
             >
-              <Ionicons name="storefront-outline" size={32} color={Colors.white} style={{ marginBottom: Spacing.sm }} />
+              <Ionicons name="storefront-outline" size={32} color={Colors.onPrimary} style={{ marginBottom: Spacing.sm }} />
               <Text style={styles.completionBtnPrimaryLabel}>Open My Workshop</Text>
               <Text style={styles.completionBtnSub}>Your data stays on this device</Text>
             </TouchableOpacity>
@@ -438,6 +437,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Your Name *</Text>
                 <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                   style={styles.input}
                   placeholder="e.g. Emeka Johnson"
                   placeholderTextColor={Colors.textTertiary}
@@ -450,6 +451,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Shop / Business Name</Text>
                 <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                   style={styles.input}
                   placeholder="e.g. EJ Fashion House"
                   placeholderTextColor={Colors.textTertiary}
@@ -461,6 +464,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Phone Number</Text>
                 <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
                   style={styles.input}
                   placeholder="e.g. 0803 123 4567"
                   placeholderTextColor={Colors.textTertiary}

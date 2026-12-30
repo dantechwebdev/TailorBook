@@ -26,6 +26,7 @@ import { useBackupActions } from '../../components/backup/useBackupActions';
 import { getLastBackupAt } from '../../services/backup/BackupService';
 import { persistPhoto } from '../../utils/photoStorage';
 import NotificationSettingsCard from '../../components/notifications/NotificationSettingsCard';
+import { AppearanceSelector } from '../../components/common/AppearanceSelector';
 import { ActivityIndicator } from 'react-native';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -46,7 +47,7 @@ const CURRENCIES = [
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { jobs, customers, settings, loadSettings, saveSettings } = useStore();
-  const { colors: Colors, shadow} = useTheme();
+  const { colors: Colors, shadow, isDark } = useTheme();
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
   const refreshBackup = React.useCallback(() => { getLastBackupAt().then(setLastBackupAt); }, []);
   const { busy: backupBusy, doExport, doRestore } = useBackupActions(refreshBackup);
@@ -134,7 +135,7 @@ const AccountScreen: React.FC = () => {
       backgroundColor: Colors.primary, borderRadius: Radius.md,
       paddingVertical: 12, alignItems: 'center',
     },
-    upgradeText: { color: Colors.white, fontSize: Typography.sm, fontWeight: Typography.semibold },
+    upgradeText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.semibold },
 
     versionText: {
       textAlign: 'center', fontSize: Typography.xs,
@@ -286,11 +287,10 @@ const AccountScreen: React.FC = () => {
   };
 
   const handleSaveProfile = async () => {
-    const updated: TailorSettings = {
-      ...settings,
+    // Partial update only — appearance/notifications/backup keys in the
+    // store are preserved by merge semantics, never overwritten stale.
+    const updated: Partial<TailorSettings> = {
       ...form,
-      notificationsEnabled: settings?.notificationsEnabled,
-      lastBackupAt: settings?.lastBackupAt,
       workDays: JSON.stringify(formWorkDays),
     };
     await saveSettings(updated);
@@ -387,7 +387,13 @@ const AccountScreen: React.FC = () => {
         {/* ─── Preferences ─── */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Preferences</Text>
-          <Card padding={0}>
+          <Card>
+            <Text style={styles.planDesc}>Theme — Light, Dark, or follow your phone. Applies everywhere, immediately.</Text>
+            <View style={{ marginTop: Spacing.sm }}>
+              <AppearanceSelector />
+            </View>
+          </Card>
+          <Card padding={0} style={{ marginTop: Spacing.md }}>
 
             <SettingRow
               label="Currency"
@@ -415,7 +421,7 @@ const AccountScreen: React.FC = () => {
             </Text>
             <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.md }]} activeOpacity={0.85} onPress={doExport} disabled={backupBusy !== null}>
               {backupBusy === 'export'
-                ? <ActivityIndicator color="#fff" size="small" />
+                ? <ActivityIndicator color={Colors.onPrimary} size="small" />
                 : <Text style={styles.upgradeText}>Export backup</Text>}
             </TouchableOpacity>
             <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.sm, backgroundColor: Colors.primaryFaint }]} activeOpacity={0.85} onPress={doRestore} disabled={backupBusy !== null}>
@@ -436,7 +442,7 @@ const AccountScreen: React.FC = () => {
           </Card>
         </View>
 
-        <Text style={styles.versionText}>TailorBook v1.0.1 · Made for African tailors</Text>
+        <Text style={styles.versionText}>TailorBook v1.0.2 · Made for African tailors</Text>
         <View style={{ height: Spacing.xxxl }} />
       </ScrollView>
 
@@ -457,7 +463,7 @@ const AccountScreen: React.FC = () => {
                 <TouchableOpacity
                   key={c.symbol}
                   onPress={async () => {
-                    await saveSettings({ ...settings!, currency: c.symbol });
+                    await saveSettings({ currency: c.symbol });
                     setShowCurrencyPicker(false);
                   }}
                   style={[styles.currencyRow, isSelected && styles.currencyRowSelected]}
@@ -494,7 +500,7 @@ const AccountScreen: React.FC = () => {
               <TouchableOpacity onPress={pickPhoto} activeOpacity={0.85}>
                 <ProfileAvatar photoUri={form.profilePhotoUri || ''} name={form.tailorName || displayName} size={88} Colors={Colors} />
                 <View style={styles.cameraOverlay}>
-                  <Ionicons name="camera" size={16} color={Colors.white} />
+                  <Ionicons name="camera" size={16} color={Colors.onPrimary} />
                 </View>
               </TouchableOpacity>
               <Text style={styles.photoHint}>Tap to change photo</Text>
@@ -596,7 +602,7 @@ const ProfileAvatar: React.FC<{ photoUri: string; name: string; size: number; Co
         alignItems: 'center', justifyContent: 'center',
       }}
     >
-      <Text style={{ color: Colors.white, fontSize: size * 0.36, fontWeight: Typography.bold }}>
+      <Text style={{ color: Colors.onPrimary, fontSize: size * 0.36, fontWeight: Typography.bold }}>
         {initials}
       </Text>
     </View>
@@ -644,10 +650,14 @@ const ProfileField: React.FC<{
   keyboardType?: any;
   styles: any;
   Colors: any;
-}> = ({ label, placeholder, value, onChangeText, keyboardType, styles, Colors }) => (
+}> = ({ label, placeholder, value, onChangeText, keyboardType, styles, Colors }) => {
+  const { isDark } = useTheme();
+  return (
   <View style={styles.profileField}>
     <Text style={styles.fieldLabel}>{label}</Text>
     <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
       style={styles.fieldInput}
       placeholder={placeholder}
       placeholderTextColor={Colors.textTertiary}
@@ -657,6 +667,7 @@ const ProfileField: React.FC<{
       autoCapitalize="words"
     />
   </View>
-);
+  );
+};
 
 export default AccountScreen;

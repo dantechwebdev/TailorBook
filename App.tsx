@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useRef } from 'react';
 import { StatusBar, View, Text, StyleSheet, AppState } from 'react-native';
-import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -25,55 +25,53 @@ SplashScreen.preventAutoHideAsync();
 // ─── Loading / Splash View ─────────────────────────────────────────────────────
 
 const SplashView: React.FC<{ onReady: () => void }> = ({ onReady }) => {
-  const { colors } = useTheme();
-
   useEffect(() => {
     const timeout = setTimeout(onReady, 1400);
     return () => clearTimeout(timeout);
   }, []);
 
-  const styles = splashStyles(colors);
-
+  // Fixed brand splash — deliberately NOT themed. It paints before persisted
+  // appearance is hydrated, so using palette colors here flashed the wrong
+  // theme shade on every cold start. Matches native splash bg (#4B3FA0).
   return (
-    <View style={[styles.container, { backgroundColor: colors.brand }]}>
-      <View style={styles.logoWrap}>
-        <Logo size={64} variant="white" />
+    <View style={splashStyles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#4B3FA0" translucent={false} />
+      <View style={splashStyles.logoWrap}>
+        <Logo size={52} variant="white" />
       </View>
-      <Text style={styles.title}>TailorBook</Text>
-      <Text style={styles.subtitle}>Your digital customer book</Text>
+      <Text style={splashStyles.title}>TailorBook</Text>
+      <Text style={splashStyles.subtitle}>Your digital customer book</Text>
     </View>
   );
 };
 
-// Splash renders for 1.4s before any screen the tailor can toggle theme from —
-// it always shows the brand color regardless of light/dark, by design. Text
-// stays pure white on that fixed brand background either way, so `colors.white`
-// (identical in both palettes) is the correct token here, not a hardcoded hex.
-const splashStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
+const splashStyles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.md,
+    backgroundColor: '#4B3FA0',
   },
   logoWrap: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 112,
+    height: 112,
+    borderRadius: 56,
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
+    padding: Spacing.lg,
   },
   title: {
     fontSize: 36,
     fontWeight: '800',
-    color: colors.white,
+    color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   subtitle: {
     fontSize: Typography.base,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.75)',
     fontWeight: '400',
   },
 });
@@ -175,24 +173,52 @@ function AppContent() {
     }
   };
 
+  // No themed paint before persisted appearance is hydrated: the fixed
+  // brand splash covers boot, so a selected Light theme never flashes dark
+  // (or vice versa) while SQLite settings load.
   if (showSplash || !appReady) {
     return <SplashView onReady={() => setShowSplash(false)} />;
   }
 
-  // Show onboarding on first launch
+  const statusBar = (
+    <StatusBar
+      barStyle={isDark ? 'light-content' : 'dark-content'}
+      backgroundColor={colors.background}
+      translucent={false}
+    />
+  );
+
+  // Show onboarding on first launch (themed + status bar like every screen)
   if (settings.onboardingComplete !== '1') {
-    return <OnboardingFlow onComplete={() => {}} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {statusBar}
+        <OnboardingFlow onComplete={() => {}} />
+      </View>
+    );
   }
 
+  const navigationTheme = {
+    ...(isDark ? DarkTheme : DefaultTheme),
+    dark: isDark,
+    colors: {
+      ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.textPrimary,
+      border: colors.border,
+      notification: colors.overdue,
+    },
+  };
+
   return (
-    <NavigationContainer ref={navigationRef} onReady={handleNavigationReady}>
-      <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={colors.background}
-        translucent={false}
-      />
-      <AppNavigator />
-    </NavigationContainer>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {statusBar}
+      <NavigationContainer ref={navigationRef} onReady={handleNavigationReady} theme={navigationTheme}>
+        <AppNavigator />
+      </NavigationContainer>
+    </View>
   );
 }
 
