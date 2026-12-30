@@ -308,6 +308,7 @@ export async function deleteJobImage(id: string): Promise<void> {
 export async function getStudioConceptsByJob(jobId: string): Promise<StudioConcept[]> {
   const db = load();
   return (db.studioConcepts || [])
+    .map(normalizeConcept)
     .filter((c) => c.jobId === jobId)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
@@ -315,17 +316,62 @@ export async function getStudioConceptsByJob(jobId: string): Promise<StudioConce
 export async function getStudioConceptsByCustomer(customerId: string): Promise<StudioConcept[]> {
   const db = load();
   return (db.studioConcepts || [])
+    .map(normalizeConcept)
     .filter((c) => c.customerId === customerId)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
 export async function getStudioConceptById(id: string): Promise<StudioConcept | null> {
   const db = load();
-  return (db.studioConcepts || []).find((c) => c.id === id) ?? null;
+  const found = (db.studioConcepts || []).find((c) => c.id === id);
+  return found ? normalizeConcept(found) : null;
+}
+
+export async function getAllStudioConcepts(limit = 100): Promise<StudioConcept[]> {
+  const db = load();
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit) || 100));
+  return (db.studioConcepts || [])
+    .map(normalizeConcept)
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .slice(0, safeLimit);
 }
 
 export async function createStudioConcept(concept: StudioConcept): Promise<void> {
   const db = load();
-  db.studioConcepts = [concept, ...(db.studioConcepts || [])];
+  db.studioConcepts = [normalizeConcept(concept), ...(db.studioConcepts || [])];
   save(db);
+}
+
+export async function updateStudioConcept(
+  id: string,
+  patch: Partial<Omit<StudioConcept, 'id' | 'createdAt'>>
+): Promise<boolean> {
+  const db = load();
+  let found = false;
+  db.studioConcepts = (db.studioConcepts || []).map((c) => {
+    if (c.id !== id) return c;
+    found = true;
+    return normalizeConcept({ ...c, ...patch, id: c.id, createdAt: c.createdAt });
+  });
+  if (found) save(db);
+  return found;
+}
+
+export async function deleteStudioConcept(id: string): Promise<boolean> {
+  const db = load();
+  const before = (db.studioConcepts || []).length;
+  db.studioConcepts = (db.studioConcepts || []).filter((c) => c.id !== id);
+  if (db.studioConcepts.length !== before) save(db);
+  return db.studioConcepts.length !== before;
+}
+
+/** Concepts stored before the pilot fields existed read back with defaults. */
+function normalizeConcept(concept: StudioConcept): StudioConcept {
+  const statuses = ['draft', 'sent', 'approved', 'changes_requested'];
+  return {
+    ...concept,
+    images: Array.isArray(concept.images) ? concept.images : [],
+    status: concept.status && statuses.includes(concept.status) ? concept.status : 'draft',
+    favourite: concept.favourite === true,
+  };
 }

@@ -1,0 +1,24 @@
+name = "tailorbook-studio"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+# Workers AI binding -> env.AI
+[ai]
+binding = "AI"
+
+# Daily usage counters -> env.STUDIO_KV
+# Create the namespace, then replace the placeholder id with the real one:
+#   npx wrangler kv namespace create STUDIO_KV
+[[kv_namespaces]]
+binding = "STUDIO_KV"
+id = "dc26652f1a3e4db3b237e0a5b269730e"
+
+# Pilot caps (per UTC day). PILOT_TOKENS is a secret, not a var:
+#   npx wrangler secret put PILOT_TOKENS
+[vars]
+GLOBAL_DAILY_CAP = "80"
+PER_TAILOR_DAILY_CAP = "24"
+
+[observability]
+enabled = true

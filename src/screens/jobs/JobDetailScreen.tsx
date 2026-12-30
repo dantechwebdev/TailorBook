@@ -15,7 +15,7 @@ import {
   Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { parseISO, subDays, isAfter, isBefore, format } from 'date-fns';
 import { useSpringScale, useEntrance, useShimmerPress } from '../../utils/animations';
@@ -38,10 +38,12 @@ import {
   CheckIcon,
   ScissorsIcon,
   HomeIcon,
+  SparkleIcon,
 } from '../../components/common/Icons';
 import { Avatar, StatusBadge, Card, Button } from '../../components/common/UI';
 import { formatDeliveryDate, formatDate, formatDateTime, formatNaira, getDeliveryUrgency, getFirstName } from '../../utils/helpers';
-import { JobStatus, JobReminder } from '../../types';
+import { JobStatus, JobReminder, JobImage } from '../../types';
+import * as db from '../../utils/database';
 import {
   buildWhatsAppUrl,
   buildMessageText,
@@ -67,6 +69,16 @@ const OUTFIT_EMOJI: Record<string, string> = {
   Agbada: '👘', Senator: '🥻', Suit: '🤵', Shirt: '👔',
   Trouser: '👖', Gown: '👗', Kaftan: '🧥', Skirt: '👗',
   Blouse: '👚', Other: '🪡',
+};
+
+// ─── Design gallery category labels ───────────────────────────────────────────
+const JOB_IMAGE_LABELS: Record<string, string> = {
+  approved_design: 'Approved design',
+  ai_concept: 'AI concept',
+  reference: 'Reference',
+  customer_photo: 'Customer photo',
+  production_photo: 'Production',
+  final_delivery: 'Final delivery',
 };
 
 // ─── Auto-reminder schedule (derived from delivery date) ──────────────────────
@@ -177,6 +189,27 @@ const JobDetailScreen: React.FC = () => {
 
   const selectedPreset = REMINDER_PRESETS.find((p) => p.key === selectedPresetKey) ?? REMINDER_PRESETS[0];
   const overdueReminderOn = hasRecurringOverdueReminder(jobId);
+
+  // ─── Design gallery (job_images: approved designs + other categories) ───
+  // Reloaded on focus so a sample approved in Tailor Studio shows here as
+  // soon as the tailor comes back. Approved designs sort first.
+  const [jobImages, setJobImages] = useState<JobImage[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      db.getJobImages(jobId)
+        .then((images) => {
+          if (!live) return;
+          setJobImages(
+            [...images].sort((a, b) =>
+              a.category === b.category ? 0 : a.category === 'approved_design' ? -1 : 1
+            )
+          );
+        })
+        .catch(() => {});
+      return () => { live = false; };
+    }, [jobId])
+  );
 
   const handleToggleOverdueReminder = async (value: boolean) => {
     setOverdueToggleLoading(true);
@@ -491,6 +524,52 @@ const JobDetailScreen: React.FC = () => {
           )}
         </Card>
         </Animated.View>
+
+        {/* ─── Design Studio entry ─── */}
+        <TouchableOpacity
+          onPress={() => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId })}
+          activeOpacity={0.85}
+          style={[styles.studioCard, { marginBottom: Spacing.xl }]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Design Studio for this job"
+        >
+          <View style={styles.studioLeft}>
+            <View style={styles.studioIconWrap}>
+              <SparkleIcon size={20} color={Colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.studioTitle}>Design Studio</Text>
+              <Text style={styles.studioSubtitle}>
+                Generate AI design samples for this {job.outfitType.toLowerCase()}
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+        </TouchableOpacity>
+
+        {/* ─── Design gallery (approved designs first) ─── */}
+        {jobImages.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Design Gallery</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {jobImages.map((image) => (
+                <TouchableOpacity
+                  key={image.id}
+                  onPress={() => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId })}
+                  activeOpacity={0.85}
+                  style={styles.galleryItem}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${JOB_IMAGE_LABELS[image.category] ?? 'Design image'} — open Design Studio`}
+                >
+                  <Image source={{ uri: image.uri }} style={styles.galleryThumb} resizeMode="cover" />
+                  <Text style={styles.galleryLabel} numberOfLines={1}>
+                    {JOB_IMAGE_LABELS[image.category] ?? 'Design'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         {/* ─── All content sections — enter 120ms after hero ─── */}
         <Animated.View style={contentAnim.style}>
@@ -1325,9 +1404,15 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
     borderColor: Colors.primaryFaint,
   },
   studioLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, flex: 1 },
-  studioEmoji: { fontSize: 28 },
+  studioIconWrap: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primaryFaint,
+    alignItems: 'center', justifyContent: 'center',
+  },
   studioTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary },
   studioSubtitle: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  galleryItem: { marginRight: Spacing.md, width: 84 },
+  galleryThumb: { width: 84, height: 104, borderRadius: Radius.md, backgroundColor: Colors.borderLight },
+  galleryLabel: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
 
   summarySheet: { maxHeight: '75%' },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.borderLight },

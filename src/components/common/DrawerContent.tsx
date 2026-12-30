@@ -6,7 +6,7 @@ import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import {
   HomeIcon, AccountIcon, HelpIcon,
-  ReportsIcon, NotepadIcon, Logo,
+  ReportsIcon, NotepadIcon, SparkleIcon, Logo,
 } from '../common/Icons';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
@@ -30,6 +30,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
     { key: 'MainTabs',          label: 'Dashboard',    Icon: HomeIcon },
     { key: 'FinancialsScreen',  label: 'Financials',   Icon: ReportsIcon },
     { key: 'ScratchPadScreen',  label: 'Scratch Pad',  Icon: NotepadIcon },
+    { key: 'TailorStudioScreen', label: 'Tailor Studio', Icon: SparkleIcon },
     { key: 'AccountScreen',     label: 'Account',      Icon: AccountIcon },
     { key: 'HelpScreen',        label: 'Help',         Icon: HelpIcon },
   ];

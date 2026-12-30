@@ -137,7 +137,13 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       embroideryNotes TEXT,
       fabricNotes TEXT,
       styleMode TEXT,
-      createdAt TEXT NOT NULL
+      createdAt TEXT NOT NULL,
+      status TEXT DEFAULT 'draft',
+      favourite INTEGER DEFAULT 0,
+      colour TEXT,
+      occasion TEXT,
+      briefJson TEXT,
+      selectedImageId TEXT
     );
 
     CREATE INDEX IF NOT EXISTS idx_studio_concepts_jobId ON studio_concepts(jobId);
@@ -154,6 +160,14 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE jobs ADD COLUMN customerPhone TEXT`,
     `ALTER TABLE customers ADD COLUMN whatsappPhone TEXT`,
     `ALTER TABLE jobs ADD COLUMN photoUris TEXT`,
+    // Tailor Studio pilot: concept status / favourite / brief fields.
+    // Existing concepts read back as status 'draft', favourite 0.
+    `ALTER TABLE studio_concepts ADD COLUMN status TEXT DEFAULT 'draft'`,
+    `ALTER TABLE studio_concepts ADD COLUMN favourite INTEGER DEFAULT 0`,
+    `ALTER TABLE studio_concepts ADD COLUMN colour TEXT`,
+    `ALTER TABLE studio_concepts ADD COLUMN occasion TEXT`,
+    `ALTER TABLE studio_concepts ADD COLUMN briefJson TEXT`,
+    `ALTER TABLE studio_concepts ADD COLUMN selectedImageId TEXT`,
   ];
   for (const sql of migrations) {
     try { await database.execAsync(sql); } catch (_) {}
@@ -636,25 +650,116 @@ export async function getStudioConceptById(id: string): Promise<StudioConcept | 
   return row ? parseConceptRow(row) : null;
 }
 
+/** Every concept, newest first — for the Studio gallery / favourites view. */
+export async function getAllStudioConcepts(limit = 100): Promise<StudioConcept[]> {
+  const database = await getDatabase();
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit) || 100));
+  const rows = await database.getAllAsync<any>(
+    'SELECT * FROM studio_concepts ORDER BY createdAt DESC LIMIT ?',
+    [safeLimit]
+  );
+  return rows.map(parseConceptRow);
+}
+
 export async function createStudioConcept(concept: StudioConcept): Promise<void> {
   const database = await getDatabase();
   await database.runAsync(
     `INSERT INTO studio_concepts
-      (id, jobId, customerId, parentConceptId, prompt, images, outfitType, colorNotes, embroideryNotes, fabricNotes, styleMode, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, jobId, customerId, parentConceptId, prompt, images, outfitType, colorNotes,
+       embroideryNotes, fabricNotes, styleMode, createdAt,
+       status, favourite, colour, occasion, briefJson, selectedImageId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       concept.id, concept.jobId ?? null, concept.customerId ?? null, concept.parentConceptId ?? null,
       concept.prompt, JSON.stringify(concept.images),
       concept.outfitType ?? null, concept.colorNotes ?? null, concept.embroideryNotes ?? null,
       concept.fabricNotes ?? null, concept.styleMode ?? null, concept.createdAt,
+      concept.status ?? 'draft', concept.favourite ? 1 : 0,
+      concept.colour ?? null, concept.occasion ?? null,
+      concept.briefJson ?? null, concept.selectedImageId ?? null,
     ]
   );
 }
 
+/**
+ * Patch a concept in place (status, favourite, selectedImageId, notes…).
+ * Only fields present in `patch` are written; pass `undefined` explicitly
+ * to clear a nullable field. Returns true when a row was updated.
+ */
+export async function updateStudioConcept(
+  id: string,
+  patch: Partial<Omit<StudioConcept, 'id' | 'createdAt'>>
+): Promise<boolean> {
+  const columns: Record<string, (c: StudioConcept) => string | number | null> = {
+    jobId: (c) => c.jobId ?? null,
+    customerId: (c) => c.customerId ?? null,
+    parentConceptId: (c) => c.parentConceptId ?? null,
+    prompt: (c) => c.prompt,
+    images: (c) => JSON.stringify(c.images ?? []),
+    outfitType: (c) => c.outfitType ?? null,
+    colorNotes: (c) => c.colorNotes ?? null,
+    embroideryNotes: (c) => c.embroideryNotes ?? null,
+    fabricNotes: (c) => c.fabricNotes ?? null,
+    styleMode: (c) => c.styleMode ?? null,
+    status: (c) => c.status ?? 'draft',
+    favourite: (c) => (c.favourite ? 1 : 0),
+    colour: (c) => c.colour ?? null,
+    occasion: (c) => c.occasion ?? null,
+    briefJson: (c) => c.briefJson ?? null,
+    selectedImageId: (c) => c.selectedImageId ?? null,
+  };
+  const sets: string[] = [];
+  const values: Array<string | number | null> = [];
+  for (const [field, toValue] of Object.entries(columns)) {
+    if (field in patch) {
+      sets.push(`${field} = ?`);
+      values.push(toValue(patch as StudioConcept));
+    }
+  }
+  if (sets.length === 0) return false;
+  const database = await getDatabase();
+  const result = await database.runAsync(
+    `UPDATE studio_concepts SET ${sets.join(', ')} WHERE id = ?`,
+    [...values, id]
+  );
+  return result.changes > 0;
+}
+
+/** Delete a concept row. Image files on disk are the caller's to clean up. */
+export async function deleteStudioConcept(id: string): Promise<boolean> {
+  const database = await getDatabase();
+  const result = await database.runAsync('DELETE FROM studio_concepts WHERE id = ?', [id]);
+  return result.changes > 0;
+}
+
+const CONCEPT_STATUSES = ['draft', 'sent', 'approved', 'changes_requested'] as const;
+
 function parseConceptRow(row: any): StudioConcept {
   let images: StudioConcept['images'] = [];
-  try { images = JSON.parse(row.images); } catch (_) {}
-  return { ...row, images };
+  try {
+    const parsed = JSON.parse(row.images);
+    if (Array.isArray(parsed)) images = parsed;
+  } catch (_) {}
+  return {
+    id: row.id,
+    jobId: row.jobId ?? undefined,
+    customerId: row.customerId ?? undefined,
+    parentConceptId: row.parentConceptId ?? undefined,
+    prompt: row.prompt,
+    images,
+    outfitType: row.outfitType ?? undefined,
+    colorNotes: row.colorNotes ?? undefined,
+    embroideryNotes: row.embroideryNotes ?? undefined,
+    fabricNotes: row.fabricNotes ?? undefined,
+    styleMode: row.styleMode ?? undefined,
+    createdAt: row.createdAt,
+    status: CONCEPT_STATUSES.includes(row.status) ? row.status : 'draft',
+    favourite: row.favourite === 1 || row.favourite === true,
+    colour: row.colour ?? undefined,
+    occasion: row.occasion ?? undefined,
+    briefJson: row.briefJson ?? undefined,
+    selectedImageId: row.selectedImageId ?? undefined,
+  };
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

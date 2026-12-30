@@ -466,7 +466,12 @@ export interface AIToolDefinition {
 
 // ─── Image Generation Types ────────────────────────────────────────────────────
 
-export type ImageProviderName = 'gateway-image' | 'gemini-image' | 'openai-image' | 'mock-image';
+export type ImageProviderName =
+  | 'gateway-image'
+  | 'gemini-image'
+  | 'openai-image'
+  | 'mock-image'
+  | 'cloudflare-flux';
 
 export interface ImageGenerationReference {
   /** Base64-encoded image bytes. */
@@ -501,6 +506,23 @@ export interface ImageGenerationResult {
 // Concepts support versioning: each iteration is a new StudioConcept linked to
 // its parent via `parentConceptId`, so the tailor can browse history.
 
+export type StudioStyleMode =
+  | 'luxury'
+  | 'minimalist'
+  | 'traditional'
+  | 'modern'
+  | 'streetwear';
+
+/**
+ * Where a concept stands with the customer. Older concepts (created before
+ * this field existed) read back as 'draft'.
+ */
+export type StudioConceptStatus =
+  | 'draft'             // Generated, not yet shown to the customer
+  | 'sent'              // Shared with the customer for review
+  | 'approved'          // Customer approved this direction
+  | 'changes_requested'; // Customer asked for changes
+
 export interface StudioConcept {
   id: string;
   jobId?: string;
@@ -512,7 +534,18 @@ export interface StudioConcept {
   colorNotes?: string;
   embroideryNotes?: string;
   fabricNotes?: string;
-  styleMode?: 'luxury' | 'minimalist' | 'traditional' | 'modern' | 'streetwear';
+  styleMode?: StudioStyleMode;
   createdAt: string;
+  // ── Tailor Studio pilot additions (all optional for backward compat) ──
+  status?: StudioConceptStatus;
+  favourite?: boolean;
+  /** Main colour from the design brief, e.g. "deep emerald green". */
+  colour?: string;
+  /** Occasion from the design brief, e.g. "wedding guest". */
+  occasion?: string;
+  /** JSON-serialized StudioBrief used to generate this concept. */
+  briefJson?: string;
+  /** GeneratedImage.id the tailor/customer picked as the chosen sample. */
+  selectedImageId?: string;
 }
 

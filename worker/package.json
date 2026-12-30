@@ -1,0 +1,1 @@
+{"description":"TailorBook Tailor Studio pilot: Cloudflare Worker generating garment design concept samples with Workers AI (FLUX.2 klein 4B).","engines":{"node":">=18"},"main":"src/index.js","name":"tailorbook-studio-worker","private":true,"scripts":{"deploy":"npx wrangler deploy","dev":"npx wrangler dev","test":"node --test"},"type":"module","version":"0.1.0"}

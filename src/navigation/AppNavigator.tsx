@@ -26,6 +26,7 @@ import HelpScreen from '../screens/settings/HelpScreen';
 import PrivacyScreen from '../screens/settings/PrivacyScreen';
 import FinancialsScreen from '../screens/financials/FinancialsScreen';
 import ScratchPadScreen from '../screens/scratchpad/ScratchPadScreen';
+import TailorStudioScreen from '../screens/tailorstudio/TailorStudioScreen';
 import DrawerContent from '../components/common/DrawerContent';
 
 // ─── Tab Icons ─────────────────────────────────────────────────────────────────
@@ -58,6 +59,8 @@ const CustomerStackNav = () => (
     <CustomerStack.Screen name="NewOrderFlow" component={NewOrderFlow} />
     <CustomerStack.Screen name="JobDetail" component={JobDetailScreen} />
     <CustomerStack.Screen name="MeasurementForm" component={MeasurementFormScreen} />
+    {/* Params: { jobId?: string; customerId?: string } */}
+    <CustomerStack.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
   </CustomerStack.Navigator>
 );
 
@@ -69,6 +72,8 @@ const JobStackNav = () => (
     <JobStack.Screen name="JobEdit" component={JobEditScreen} />
     <JobStack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
     <JobStack.Screen name="MeasurementForm" component={MeasurementFormScreen} />
+    {/* Params: { jobId?: string; customerId?: string } */}
+    <JobStack.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
   </JobStack.Navigator>
 );
 
@@ -216,9 +221,13 @@ const MainTabs: React.FC = () => (
 );
 
 // ─── Root Drawer (secondary navigation — wraps the tabs) ───────────────────────
-// The drawer stays for Financials, ScratchPad, Account, Help.
-// Offline v1: auth, TailorStudio (AI) and Subscription screens exist in the
-// repo but are intentionally NOT registered — no dead ends in the app.
+// The drawer stays for Financials, ScratchPad, Tailor Studio, Account, Help.
+// Tailor Studio (AI design samples, pilot) is registered in the drawer with
+// no params, and in JobStack/CustomerStack with { jobId, customerId } so
+// concepts can scope to a job. It needs a worker URL + pilot token from
+// Account → Tailor Studio pilot; unconfigured it shows a setup card instead
+// of a dead end. Auth and Subscription screens exist in the repo but are
+// still intentionally NOT registered.
 // The four primary screens live in the tab bar.
 
 const AppNavigator: React.FC = () => {
@@ -240,6 +249,7 @@ const AppNavigator: React.FC = () => {
     {/* Secondary — accessible only from drawer */}
     <Drawer.Screen name="FinancialsScreen"  component={FinancialsScreen} />
     <Drawer.Screen name="ScratchPadScreen"  component={ScratchPadScreen} />
+    <Drawer.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
     <Drawer.Screen name="AccountScreen"     component={AccountScreen} />
     <Drawer.Screen name="HelpScreen"        component={HelpScreen} />
     <Drawer.Screen name="PrivacyScreen"     component={PrivacyScreen} />

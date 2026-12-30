@@ -14,6 +14,10 @@
     "src/utils/jobStatus.ts",
     "src/services/backup/backupFormat.ts",
     "src/utils/notifications/reminderLogic.ts",
-    "src/utils/themeLogic.ts"
+    "src/utils/themeLogic.ts",
+    "src/services/studio/studioTypes.ts",
+    "src/services/studio/workerUrl.ts",
+    "src/services/studio/fitLanguage.ts",
+    "src/services/studio/studioLogic.ts"
   ]
 }

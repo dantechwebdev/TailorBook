@@ -46,6 +46,10 @@ export const TABLE_COLUMNS: Record<BackupTable, string[]> = {
   studio_concepts: [
     'id', 'jobId', 'customerId', 'parentConceptId', 'prompt', 'images', 'outfitType',
     'colorNotes', 'embroideryNotes', 'fabricNotes', 'styleMode', 'createdAt',
+    // Tailor Studio pilot fields. Backups made before these existed simply
+    // lack them and still validate (whitelist allows missing columns;
+    // restore inserts null, which reads back as draft / not favourite).
+    'status', 'favourite', 'colour', 'occasion', 'briefJson', 'selectedImageId',
   ],
 };
 
@@ -255,6 +259,20 @@ export function summarizeBackup(backup: TailorBookBackup): BackupSummary {
   };
 }
 
+/** Parse a studio_concepts.images JSON blob; [] when unreadable. */
+function parseConceptImages(value: unknown): Array<Record<string, unknown> | null> {
+  if (typeof value !== 'string' || !value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) =>
+      typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : null
+    );
+  } catch {
+    return [];
+  }
+}
+
 /** Every on-device photo URI referenced by the records (for embedding). */
 export function collectPhotoUris(tables: Record<BackupTable, BackupRow[]>): string[] {
   const uris = new Set<string>();
@@ -272,6 +290,10 @@ export function collectPhotoUris(tables: Record<BackupTable, BackupRow[]>): stri
     }
   }
   for (const img of tables.job_images) add(img.uri);
+  // Studio concept images live inside a JSON blob: [{ id, uri, prompt, … }].
+  for (const concept of tables.studio_concepts) {
+    for (const image of parseConceptImages(concept.images)) add(image?.uri);
+  }
   for (const s of tables.settings) {
     if (s.key === 'profilePhotoUri') add(s.value);
   }
@@ -296,6 +318,18 @@ export function rewritePhotoUris(
       const r = { ...row };
       if (table === 'customers') r.avatar = mapUri(r.avatar) ?? null;
       if (table === 'job_images') r.uri = mapUri(r.uri) ?? r.uri;
+      if (table === 'studio_concepts' && typeof r.images === 'string' && r.images) {
+        const images = parseConceptImages(r.images);
+        if (images.length > 0) {
+          r.images = JSON.stringify(
+            images.map((image) =>
+              image && typeof image.uri === 'string' && uriMap.has(image.uri)
+                ? { ...image, uri: uriMap.get(image.uri)! }
+                : image
+            )
+          );
+        }
+      }
       if (table === 'settings' && r.key === 'profilePhotoUri') r.value = mapUri(r.value) ?? r.value;
       if (table === 'jobs') {
         r.samplePhotoUri = mapUri(r.samplePhotoUri) ?? null;
