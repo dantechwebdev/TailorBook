@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { OrderDraft } from './index';
+import { persistPhoto, persistPhotos } from '../../../utils/photoStorage';
 
 const MAX_PHOTOS = 6;
 
@@ -181,7 +182,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
         allowsEditing: false,
       });
       if (!result.canceled && result.assets[0]) {
-        addPhoto(result.assets[0].uri);
+        addPhoto(await persistPhoto(result.assets[0].uri));
       }
     } catch {}
     setLoading(false);
@@ -202,7 +203,8 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
         selectionLimit: MAX_PHOTOS - photos.length,
       });
       if (!result.canceled && result.assets) {
-        const uris = result.assets.map((a) => a.uri).slice(0, MAX_PHOTOS - photos.length);
+        const picked = result.assets.map((a) => a.uri).slice(0, MAX_PHOTOS - photos.length);
+        const uris = await persistPhotos(picked);
         onChange({ photoUris: [...photos, ...uris] });
       }
     } catch {}

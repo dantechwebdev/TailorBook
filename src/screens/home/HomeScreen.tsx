@@ -26,9 +26,7 @@ import { MenuIcon, NotificationsIcon, ChevronRightIcon } from '../../components/
 import { getFirstName, formatNaira } from '../../utils/helpers';
 import { Job } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
-import FloatingAssistant from '../../components/ai/FloatingAssistant';
-import CloudStatusCard from '../../components/home/CloudStatusCard';
-import { useAuth } from '../../context/AuthContext';
+import BackupStatusCard from '../../components/home/BackupStatusCard';
 import {
   useEntrance, useSpringScale, useBellShake, useFloatLoop, useShimmerPress, useFadeIn,
 } from '../../utils/animations';
@@ -135,7 +133,6 @@ const HomeScreen: React.FC = () => {
     jobs, customers,
   } = useStore();
   const { colors: Colors, isDark, shadow} = useTheme();
-  const { authState, syncState, syncNow } = useAuth();
 
   // Business-at-a-glance — the tailor should know the state of things within
   // three seconds of opening the app. Reuses the same BusinessInsightService
@@ -745,14 +742,7 @@ const HomeScreen: React.FC = () => {
 
         {/* ─── Cloud Status Card — follows greeting ─── */}
         <Animated.View style={cloudAnim.style}>
-        <CloudStatusCard
-          authState={authState}
-          syncState={syncState}
-          onSignIn={() => navigation.navigate('SignIn')}
-          onSignUp={() => navigation.navigate('SignUp')}
-          onManageCloud={() => navigation.navigate('AccountScreen')}
-          onSyncNow={syncNow}
-        />
+        <BackupStatusCard onOpenAccount={() => navigation.navigate('AccountScreen')} />
         </Animated.View>
 
         {/* ─── Today's Tasks — staggered below cloud ─── */}
@@ -997,7 +987,6 @@ const HomeScreen: React.FC = () => {
       </Animated.View>
 
       {/* ─── Floating AI Assistant ─── */}
-      <FloatingAssistant screen="Dashboard" />
 
     </SafeAreaView>
   );

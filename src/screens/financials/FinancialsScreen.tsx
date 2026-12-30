@@ -8,9 +8,9 @@ import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
 import { MenuIcon, ReportsIcon, ChevronRightIcon } from '../../components/common/Icons';
 import { formatNaira } from '../../utils/helpers';
+import { sumJobMoney } from '../../utils/money';
 import { Job } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
-import FloatingAssistant from '../../components/ai/FloatingAssistant';
 import { useEntrance, useCountUp } from '../../utils/animations';
 
 type Period = 'all' | 'month' | 'week';
@@ -317,9 +317,10 @@ const FinancialsScreen: React.FC = () => {
   }, [jobs, period]);
 
   const stats = useMemo(() => {
-    const totalRevenue    = filteredJobs.reduce((s, j) => s + (j.price || 0), 0);
-    const totalCollected  = filteredJobs.reduce((s, j) => s + (j.price || 0) - (j.balance || 0), 0);
-    const totalOutstanding= filteredJobs.reduce((s, j) => s + (j.balance || 0), 0);
+    const money = sumJobMoney(filteredJobs);
+    const totalRevenue = money.totalValue;
+    const totalCollected = money.collected;
+    const totalOutstanding = money.outstanding;
     const jobCount        = filteredJobs.length;
     const deliveredCount  = filteredJobs.filter((j) => j.status === 'Delivered').length;
     const avgJobValue     = jobCount > 0 ? totalRevenue / jobCount : 0;
@@ -580,11 +581,6 @@ const FinancialsScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* ─── Floating AI Assistant ─── */}
-      <FloatingAssistant
-        screen="BusinessInsights"
-        context={{ screen: 'BusinessInsights', data: { period: period } }}
-      />
 
     </SafeAreaView>
   );

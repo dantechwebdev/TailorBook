@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Customer, Job, Measurements, AppNotification, JobStatus, TailorSettings, JobReminder, ScratchNote } from '../types';
 import * as db from '../utils/database';
 import { generateId } from '../utils/helpers';
+import { isJobStatus } from '../utils/jobStatus';
 import { seedDemoDataIfEmpty } from '../utils/seedData';
 import {
   scheduleJobReminder,
@@ -269,6 +270,7 @@ export const useStore = create<TailorBookState>((set, get) => ({
   },
 
   updateJobStatus: async (jobId, status) => {
+    if (!isJobStatus(status)) throw new Error(`Unknown job status: ${status}`);
     const now = new Date().toISOString();
     await db.updateJobStatus(jobId, status, now);
 

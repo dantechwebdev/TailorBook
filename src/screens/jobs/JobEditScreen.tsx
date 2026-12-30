@@ -17,6 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../../context/store';
+import { persistPhoto } from '../../utils/photoStorage';
+import { computeBalance } from '../../utils/money';
 import { Typography, Spacing, Radius, OUTFIT_TYPES } from '../../constants/theme';
 import {
   BackIcon,
@@ -183,7 +185,7 @@ const JobEditScreen: React.FC = () => {
       allowsEditing: true,
       aspect: [3, 4],
     });
-    if (!result.canceled) setSamplePhotoUri(result.assets[0].uri);
+    if (!result.canceled) setSamplePhotoUri(await persistPhoto(result.assets[0].uri));
   };
 
   const handlePickPhoto = async () => {
@@ -195,7 +197,7 @@ const JobEditScreen: React.FC = () => {
       allowsEditing: true,
       aspect: [3, 4],
     });
-    if (!result.canceled) setSamplePhotoUri(result.assets[0].uri);
+    if (!result.canceled) setSamplePhotoUri(await persistPhoto(result.assets[0].uri));
   };
 
   const handleSave = async () => {
@@ -213,7 +215,7 @@ const JobEditScreen: React.FC = () => {
         deliveryDate,
         price: priceNum,
         deposit: depositNum,
-        balance: Math.max(0, priceNum - depositNum),
+        balance: computeBalance(priceNum, depositNum),
         measurementId: selectedMeasurementId,
         photoUris: samplePhotoUri ? [samplePhotoUri] : (job.photoUris || []),
         notes: notes.trim() || undefined,

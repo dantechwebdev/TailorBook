@@ -10,7 +10,6 @@ import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
 import { useStore } from './src/context/store';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
-import { AuthProvider } from './src/context/AuthContext';
 import { ToastProvider } from './src/components/common/Toast';
 import { Logo } from './src/components/common/Icons';
 import {
@@ -19,7 +18,6 @@ import {
   clearBadge,
   getLastNotificationResponse,
 } from './src/utils/notifications';
-import { aiService } from './src/services/ai/AIService';
 import { Typography, Spacing } from './src/constants/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -120,8 +118,6 @@ function AppContent() {
         // case — it only catches taps while already running/backgrounded.
         const coldStartJobId = await getLastNotificationResponse();
         if (coldStartJobId) pendingJobIdRef.current = coldStartJobId;
-        // Initialize AI service in background — non-blocking
-        aiService.initialize().catch(() => {/* non-critical */});
       } catch (e) {
         // Boot errors are non-fatal — log for debugging in development
         if (__DEV__) console.warn('Boot error:', e);
@@ -186,12 +182,7 @@ export default function App() {
           {/* ToastProvider needs theme colors, and must wrap every screen that
               might call useToast() — both satisfied by placing it here. */}
           <ToastProvider>
-            {/* AuthProvider wraps everything below ThemeProvider so auth screens
-                can read theme colors. It wraps AppContent so auth state is
-                available to every screen without prop drilling. */}
-            <AuthProvider>
-              <AppContent />
-            </AuthProvider>
+            <AppContent />
           </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>

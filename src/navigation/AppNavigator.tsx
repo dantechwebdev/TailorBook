@@ -22,14 +22,11 @@ import MeasurementFormScreen from '../screens/measurements/MeasurementFormScreen
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import ScheduleScreen from '../screens/schedule/ScheduleScreen';
 import AccountScreen from '../screens/settings/AccountScreen';
-import SubscriptionScreen from '../screens/settings/SubscriptionScreen';
 import HelpScreen from '../screens/settings/HelpScreen';
+import PrivacyScreen from '../screens/settings/PrivacyScreen';
 import FinancialsScreen from '../screens/financials/FinancialsScreen';
-import TailorStudioScreen from '../screens/tailorstudio/TailorStudioScreen';
 import ScratchPadScreen from '../screens/scratchpad/ScratchPadScreen';
 import DrawerContent from '../components/common/DrawerContent';
-import SignInScreen from '../screens/auth/SignInScreen';
-import SignUpScreen from '../screens/auth/SignUpScreen';
 
 // ─── Tab Icons ─────────────────────────────────────────────────────────────────
 import {
@@ -49,8 +46,6 @@ const ScheduleStack = createStackNavigator();
 const HomeStackNav = () => (
   <HomeStack.Navigator screenOptions={{ headerShown: false }}>
     <HomeStack.Screen name="Home" component={HomeScreen} />
-    <HomeStack.Screen name="SignIn" component={SignInScreen} options={{ animation: 'slide_from_bottom' } as any} />
-    <HomeStack.Screen name="SignUp" component={SignUpScreen} options={{ animation: 'slide_from_bottom' } as any} />
   </HomeStack.Navigator>
 );
 
@@ -63,7 +58,6 @@ const CustomerStackNav = () => (
     <CustomerStack.Screen name="NewOrderFlow" component={NewOrderFlow} />
     <CustomerStack.Screen name="JobDetail" component={JobDetailScreen} />
     <CustomerStack.Screen name="MeasurementForm" component={MeasurementFormScreen} />
-    <CustomerStack.Screen name="TailorStudio" component={TailorStudioScreen} />
   </CustomerStack.Navigator>
 );
 
@@ -75,7 +69,6 @@ const JobStackNav = () => (
     <JobStack.Screen name="JobEdit" component={JobEditScreen} />
     <JobStack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
     <JobStack.Screen name="MeasurementForm" component={MeasurementFormScreen} />
-    <JobStack.Screen name="TailorStudio" component={TailorStudioScreen} />
   </JobStack.Navigator>
 );
 
@@ -224,7 +217,9 @@ const MainTabs: React.FC = () => (
 );
 
 // ─── Root Drawer (secondary navigation — wraps the tabs) ───────────────────────
-// The drawer stays for Financials, ScratchPad, TailorStudio, Account, Settings.
+// The drawer stays for Financials, ScratchPad, Account, Help.
+// Offline v1: auth, TailorStudio (AI) and Subscription screens exist in the
+// repo but are intentionally NOT registered — no dead ends in the app.
 // The four primary screens live in the tab bar.
 
 const AppNavigator: React.FC = () => (
@@ -243,10 +238,9 @@ const AppNavigator: React.FC = () => (
     {/* Secondary — accessible only from drawer */}
     <Drawer.Screen name="FinancialsScreen"  component={FinancialsScreen} />
     <Drawer.Screen name="ScratchPadScreen"  component={ScratchPadScreen} />
-    <Drawer.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
     <Drawer.Screen name="AccountScreen"     component={AccountScreen} />
-    <Drawer.Screen name="SubscriptionScreen" component={SubscriptionScreen} />
     <Drawer.Screen name="HelpScreen"        component={HelpScreen} />
+    <Drawer.Screen name="PrivacyScreen"     component={PrivacyScreen} />
   </Drawer.Navigator>
 );
 

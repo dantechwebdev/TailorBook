@@ -5,8 +5,8 @@ import {
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import {
-  HomeIcon, AccountIcon, SubscriptionIcon, HelpIcon,
-  ReportsIcon, NotepadIcon, SparkleIcon, Logo,
+  HomeIcon, AccountIcon, HelpIcon,
+  ReportsIcon, NotepadIcon, Logo,
 } from '../common/Icons';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
@@ -29,9 +29,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
     { key: 'MainTabs',          label: 'Dashboard',    Icon: HomeIcon },
     { key: 'FinancialsScreen',  label: 'Financials',   Icon: ReportsIcon },
     { key: 'ScratchPadScreen',  label: 'Scratch Pad',  Icon: NotepadIcon },
-    { key: 'TailorStudioScreen',label: 'TailorStudio', Icon: SparkleIcon, badge: 'SOON' },
     { key: 'AccountScreen',     label: 'Account',      Icon: AccountIcon },
-    { key: 'SubscriptionScreen',label: 'Subscription', Icon: SubscriptionIcon },
     { key: 'HelpScreen',        label: 'Help',         Icon: HelpIcon },
   ];
 
@@ -67,7 +65,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
 
       {/* ─── Nav Items ─── */}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.navList}>
-        {navItems.map(({ key, label, Icon, badge }) => {
+        {navItems.map(({ key, label, Icon }) => {
           const isActive = currentRoute === key;
           const iconColor = isActive ? C.primaryLight : C.drawerTextMuted;
           return (
@@ -79,11 +77,6 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
             >
               <Icon size={20} color={iconColor} />
               <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{label}</Text>
-              {badge && (
-                <View style={styles.navBadgeOutline}>
-                  <Text style={styles.navBadgeOutlineText}>{badge}</Text>
-                </View>
-              )}
             </TouchableOpacity>
           );
         })}

@@ -49,7 +49,6 @@ import {
   WhatsAppMessageType,
 } from '../../utils/whatsapp';
 import { REMINDER_PRESETS, computeReminderDate } from '../../utils/notifications/presets';
-import FloatingAssistant from '../../components/ai/FloatingAssistant';
 import { useAIContext } from '../../services/ai/context/ContextEngine';
 
 // ─── Improvement #15 — haptic feedback (graceful no-op if expo-haptics not installed) ─────
@@ -690,26 +689,6 @@ const JobDetailScreen: React.FC = () => {
           </Card>
         </View>
 
-        {/* ─── Studio ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Studio</Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('TailorStudio', { jobId: job.id, customerId: job.customerId })}
-            activeOpacity={0.85}
-            style={styles.studioCard}
-            accessibilityLabel="Open TailorStudio"
-            accessibilityRole="button"
-          >
-            <View style={styles.studioLeft}>
-              <Text style={styles.studioEmoji}>🧵</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.studioTitle}>TailorStudio</Text>
-                <Text style={styles.studioSubtitle}>Generate design concepts for this job</Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
-          </TouchableOpacity>
-        </View>
 
         <View style={{ height: 120 }} />
         </Animated.View>
@@ -922,26 +901,6 @@ const JobDetailScreen: React.FC = () => {
         </View>
       </Modal>
 
-      {/* ─── Floating AI Assistant ─── */}
-      <FloatingAssistant
-        screen="JobDetail"
-        context={{
-          screen: 'JobDetail',
-          data: {
-            outfitType: job.outfitType,
-            status: job.status,
-            customerName: job.customerName,
-            deliveryDate: job.deliveryDate,
-            daysUntilDue: Math.ceil(
-              (new Date(job.deliveryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-            ),
-            price: job.price,
-            balance: job.balance,
-            hasPhoto: (job.photoUris?.length ?? 0) > 0,
-            hasMeasurements: !!measurements,
-          },
-        }}
-      />
 
       {/* ─── Summary Sheet ─── */}
       <Modal visible={showSummary} transparent animationType="slide" presentationStyle="overFullScreen">

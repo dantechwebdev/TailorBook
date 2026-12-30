@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { persistPhoto } from '../../utils/photoStorage';
 import {
   AgbadaIcon,
   BlouseIcon,
@@ -333,7 +334,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
         quality: 0.8,
       });
       if (!result.canceled && result.assets[0]) {
-        setProfilePhotoUri(result.assets[0].uri);
+        setProfilePhotoUri(await persistPhoto(result.assets[0].uri));
       }
     } catch (err) {
       Alert.alert('Could not open photo library', 'You can add a photo later from Account settings.');
@@ -376,16 +377,6 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
 
   // ─── Completion Screen ────────────────────────────────────────────────────────
   if (step === TOTAL_STEPS) {
-    const handleSignIn = () => {
-      handleFinish();
-      // Navigate to sign-in after workshop loads
-      // The auth flow is optional — workshop is already accessible
-    };
-
-    const handleSignUp = () => {
-      handleFinish();
-    };
-
     return (
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
@@ -408,34 +399,6 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <Ionicons name="storefront-outline" size={32} color={Colors.white} style={{ marginBottom: Spacing.sm }} />
               <Text style={styles.completionBtnPrimaryLabel}>Open My Workshop</Text>
               <Text style={styles.completionBtnSub}>Your data stays on this device</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* ─── Optional Cloud Upgrade ─── */}
-          <View style={styles.authDivider}>
-            <View style={styles.authDividerLine} />
-            <Text style={styles.authDividerText}>OPTIONAL</Text>
-            <View style={styles.authDividerLine} />
-          </View>
-
-          <Text style={styles.authTagline}>
-            Create a TailorBook Account to securely back up your workshop and access it from any of your devices.
-          </Text>
-
-          <View style={styles.authBtnRow}>
-            <TouchableOpacity
-              style={styles.authBtn}
-              onPress={handleSignIn}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.authBtnText}>Sign In</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.authBtn, styles.authBtnPrimary]}
-              onPress={handleSignUp}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.authBtnText, styles.authBtnTextPrimary]}>Sign Up</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

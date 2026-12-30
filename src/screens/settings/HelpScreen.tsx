@@ -5,12 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { ChevronRightIcon, HelpIcon, MenuIcon } from '../../components/common/Icons';
+import { HelpIcon, MenuIcon } from '../../components/common/Icons';
 import { Card, Divider } from '../../components/common/UI';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -40,8 +39,16 @@ const FAQ_ITEMS = [
     a: 'When creating or editing a job, scroll to "Sample Reference" and tap "Take Photo" or "From Gallery" to attach a reference image.',
   },
   {
-    q: 'Can multiple tailors use one account?',
-    a: 'The current version is single-user. Multi-user support is coming in a future update with TailorBook Pro.',
+    q: 'How do I back up my records?',
+    a: 'Tap "Back up now" on the home screen, or go to Account → Backup & Restore. TailorBook creates one file with all your customers, jobs, measurements and photos. Keep that file somewhere safe, like your Drive or a WhatsApp chat with yourself.',
+  },
+  {
+    q: 'I changed phones. How do I get my records back?',
+    a: 'Install TailorBook on the new phone, finish the welcome setup, then go to Account → Backup & Restore → Restore from backup and pick your backup file. Your full record book will be restored.',
+  },
+  {
+    q: 'Can multiple tailors use one phone?',
+    a: 'TailorBook keeps one record book per phone, with no accounts. Everyone using the phone sees the same records.',
   },
 ];
 
@@ -179,42 +186,10 @@ const HelpScreen: React.FC = () => {
           </View>
           <Text style={styles.heroTitle}>How can we help?</Text>
           <Text style={styles.heroSubtitle}>
-            Find answers to common questions below, or reach out directly.
+            Find answers to common questions below.
           </Text>
         </View>
 
-        {/* Quick Contact */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Contact Us</Text>
-          <Card padding={0}>
-            <TouchableOpacity onPress={() => Linking.openURL('mailto:support@tailorbook.app')} style={styles.contactRow} activeOpacity={0.7}>
-              <Text style={styles.contactIcon}>📧</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.contactLabel}>Email Support</Text>
-                <Text style={styles.contactValue}>support@tailorbook.app</Text>
-              </View>
-              <ChevronRightIcon size={16} color={Colors.textTertiary} />
-            </TouchableOpacity>
-            <Divider />
-            <TouchableOpacity onPress={() => Linking.openURL('https://twitter.com/tailorbookapp')} style={styles.contactRow} activeOpacity={0.7}>
-              <Text style={styles.contactIcon}>🐦</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.contactLabel}>Twitter / X</Text>
-                <Text style={styles.contactValue}>@TailorBookApp</Text>
-              </View>
-              <ChevronRightIcon size={16} color={Colors.textTertiary} />
-            </TouchableOpacity>
-            <Divider />
-            <TouchableOpacity onPress={() => Linking.openURL('https://wa.me/2348001245671')} style={styles.contactRow} activeOpacity={0.7}>
-              <Text style={styles.contactIcon}>💬</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.contactLabel}>WhatsApp</Text>
-                <Text style={styles.contactValue}>+234 800 TAILOR</Text>
-              </View>
-              <ChevronRightIcon size={16} color={Colors.textTertiary} />
-            </TouchableOpacity>
-          </Card>
-        </View>
 
         {/* FAQ */}
         <View style={styles.section}>

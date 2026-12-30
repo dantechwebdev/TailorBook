@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
-  Switch,
   TextInput,
   Modal,
   Image,
@@ -23,6 +22,10 @@ import { useStore } from '../../context/store';
 import { TailorSettings } from '../../types';
 import { getInitials, getAvatarColor } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
+import { useBackupActions } from '../../components/backup/useBackupActions';
+import { getLastBackupAt } from '../../services/backup/BackupService';
+import { persistPhoto } from '../../utils/photoStorage';
+import { ActivityIndicator } from 'react-native';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -43,7 +46,10 @@ const AccountScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { jobs, customers, settings, loadSettings, saveSettings } = useStore();
   const { colors: Colors, shadow} = useTheme();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const refreshBackup = React.useCallback(() => { getLastBackupAt().then(setLastBackupAt); }, []);
+  const { busy: backupBusy, doExport, doRestore } = useBackupActions(refreshBackup);
+  useEffect(refreshBackup, [refreshBackup]);
   const [editingProfile, setEditingProfile] = useState(false);
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
 
@@ -270,7 +276,8 @@ const AccountScreen: React.FC = () => {
         quality: 0.8,
       });
       if (!result.canceled && result.assets[0]) {
-        setForm((f) => ({ ...f, profilePhotoUri: result.assets[0].uri }));
+        const uri = await persistPhoto(result.assets[0].uri);
+        setForm((f) => ({ ...f, profilePhotoUri: uri }));
       }
     } catch {
       Alert.alert('Could not open photo library', 'Try again or use a different method.');
@@ -377,21 +384,7 @@ const AccountScreen: React.FC = () => {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Preferences</Text>
           <Card padding={0}>
-            <SettingRow
-              label="Job Reminders"
-              subtitle="Get notified about upcoming jobs"
-              styles={styles}
-              Colors={Colors}
-              right={
-                <Switch
-                  value={notificationsEnabled}
-                  onValueChange={setNotificationsEnabled}
-                  trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-                  thumbColor={Colors.white}
-                />
-              }
-            />
-            <Divider />
+
             <SettingRow
               label="Currency"
               subtitle={`${settings?.currency || '₦'} — tap to change`}
@@ -401,22 +394,24 @@ const AccountScreen: React.FC = () => {
             />
           </Card>
         </View>
-
-        {/* ─── Subscription ─── */}
+        {/* ─── Backup & Restore ─── */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Subscription</Text>
+          <Text style={styles.sectionLabel}>Backup & Restore</Text>
           <Card>
-            <View style={styles.planRow}>
-              <View style={styles.planBadge}>
-                <Text style={styles.planBadgeText}>FREE</Text>
-              </View>
-              <View style={{ flex: 1, marginLeft: Spacing.md }}>
-                <Text style={styles.planName}>Basic Plan</Text>
-                <Text style={styles.planDesc}>Up to 50 customers · Unlimited jobs</Text>
-              </View>
-            </View>
-            <TouchableOpacity style={styles.upgradeBtn} activeOpacity={0.85}>
-              <Text style={styles.upgradeText}>Upgrade to Pro →</Text>
+            <Text style={styles.planDesc}>
+              {lastBackupAt
+                ? `Last backup: ${new Date(lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Your records live on this phone — keep your backup file somewhere safe.`
+                : 'No backup yet. Your records live only on this phone. Export one file with all your customers, jobs, measurements and photos, and keep it somewhere safe.'}
+            </Text>
+            <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.md }]} activeOpacity={0.85} onPress={doExport} disabled={backupBusy !== null}>
+              {backupBusy === 'export'
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={styles.upgradeText}>Export backup</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.sm, backgroundColor: Colors.primaryFaint }]} activeOpacity={0.85} onPress={doRestore} disabled={backupBusy !== null}>
+              {backupBusy === 'restore'
+                ? <ActivityIndicator color={Colors.primary} size="small" />
+                : <Text style={[styles.upgradeText, { color: Colors.primary }]}>Restore from backup</Text>}
             </TouchableOpacity>
           </Card>
         </View>
@@ -425,11 +420,9 @@ const AccountScreen: React.FC = () => {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Support</Text>
           <Card padding={0}>
-            <SettingRow label="Help & FAQ" styles={styles} Colors={Colors} onPress={() => {}} />
+            <SettingRow label="Help & FAQ" styles={styles} Colors={Colors} onPress={() => navigation.navigate('HelpScreen')} />
             <Divider />
-            <SettingRow label="Send Feedback" styles={styles} Colors={Colors} onPress={() => {}} />
-            <Divider />
-            <SettingRow label="Privacy Policy" styles={styles} Colors={Colors} onPress={() => {}} />
+            <SettingRow label="Privacy" subtitle="Where your records live" styles={styles} Colors={Colors} onPress={() => navigation.navigate('PrivacyScreen')} />
           </Card>
         </View>
 

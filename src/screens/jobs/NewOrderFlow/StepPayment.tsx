@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { computeBalance } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { OrderDraft } from './index';
 
@@ -208,7 +209,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
 
   const price = parseFloat(priceStr.replace(/,/g, '')) || 0;
   const deposit = parseFloat(depositStr.replace(/,/g, '')) || 0;
-  const balance = Math.max(0, price - deposit);
+  const balance = computeBalance(price, deposit);
 
   const canProceed = price > 0;
 

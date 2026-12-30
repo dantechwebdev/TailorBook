@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { computeBalance } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { useStore } from '../../../context/store';
 import { OrderDraft } from './index';
@@ -150,7 +151,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
 
   const price = parseFloat(draft.price.replace(/,/g, '')) || 0;
   const deposit = parseFloat(draft.deposit.replace(/,/g, '')) || 0;
-  const balance = Math.max(0, price - deposit);
+  const balance = computeBalance(price, deposit);
 
   const hasMeasurements = !!(draft.measurementId || draft.draftMeasurement);
   const photoCount = draft.photoUris?.length || 0;
