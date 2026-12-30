@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   TextInput,
   ViewStyle,
+  ImageStyle,
   TextStyle,
   Image,
 } from 'react-native';
@@ -149,7 +150,7 @@ export const Avatar: React.FC<AvatarProps> = ({ name, size = 44, photoUri, style
             borderRadius: size / 2,
             backgroundColor: Colors.border,
           },
-          style,
+          style as ImageStyle | undefined,
         ]}
         resizeMode="cover"
       />

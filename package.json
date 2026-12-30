@@ -10,7 +10,8 @@
     "build:web": "expo export:web",
     "serve:web": "npx serve web-build -l 5000 -s",
     "start:web": "npm run build:web && npm run serve:web",
-    "lint": "eslint src --ext .ts,.tsx"
+    "lint": "eslint src --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@expo/webpack-config": "^19.0.1",
@@ -24,7 +25,7 @@
     "expo-contacts": "~13.0.5",
     "expo-file-system": "~17.0.1",
     "expo-font": "~12.0.5",
-    "expo-haptics": "^57.0.1",
+    "expo-haptics": "~13.0.1",
     "expo-image-picker": "~15.1.0",
     "expo-notifications": "~0.28.0",
     "expo-splash-screen": "~0.27.4",

@@ -107,7 +107,7 @@ export const DarkColors = {
   drawerTextMuted: '#A5A3C2',
 } as const;
 
-export type ColorPalette = typeof LightColors;
+export type ColorPalette = { [K in keyof typeof LightColors]: string };
 export type AppearanceMode = 'system' | 'light' | 'dark';
 
 export const Typography = {

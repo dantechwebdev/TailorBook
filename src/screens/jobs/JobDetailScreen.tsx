@@ -125,6 +125,7 @@ const JobDetailScreen: React.FC = () => {
     getJob, getCustomer, updateJobStatus, deleteJob,
     getMeasurementsByCustomer, settings,
     addJobReminder, removeJobReminder, getJobReminders,
+    hasRecurringOverdueReminder, setRecurringOverdueReminder,
   } = useStore();
 
   const job = getJob(jobId);
@@ -175,12 +176,12 @@ const JobDetailScreen: React.FC = () => {
   const [overdueToggleLoading, setOverdueToggleLoading] = useState(false);
 
   const selectedPreset = REMINDER_PRESETS.find((p) => p.key === selectedPresetKey) ?? REMINDER_PRESETS[0];
-  const overdueReminderOn = false; // placeholder — store does not yet expose hasRecurringOverdueReminder
+  const overdueReminderOn = hasRecurringOverdueReminder(jobId);
 
-  const handleToggleOverdueReminder = async (_value: boolean) => {
+  const handleToggleOverdueReminder = async (value: boolean) => {
     setOverdueToggleLoading(true);
     try {
-      // setRecurringOverdueReminder not yet in store — no-op for now
+      await setRecurringOverdueReminder(jobId, value);
     } finally {
       setOverdueToggleLoading(false);
     }

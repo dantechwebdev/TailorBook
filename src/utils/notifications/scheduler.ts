@@ -63,8 +63,9 @@ export async function scheduleAt(
         data: content.data ?? {},
         sound: 'default',
       },
+      // expo-notifications 0.28 (SDK 51) date trigger: { date, channelId }.
+      // SchedulableTriggerInputTypes only exists in 0.29+/SDK 52.
       trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
         date,
         channelId: JOB_REMINDERS_CHANNEL_ID,
       },

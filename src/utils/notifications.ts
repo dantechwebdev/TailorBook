@@ -86,6 +86,12 @@ export async function cancelScratchReminder(identifier: string): Promise<void> {
   return mod.cancelScratchReminder(identifier);
 }
 
+export async function getLastNotificationResponse(): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const mod = require('./notifications/scheduler');
+  return mod.getLastNotificationResponse();
+}
+
 export async function clearBadge(): Promise<void> {
   if (Platform.OS === 'web') return;
   try {

@@ -431,6 +431,7 @@ const JobCreateScreen: React.FC = () => {
         style: style.trim() || undefined,
         fabric: fabric.trim() || undefined,
         deliveryDate,
+        deliveryType: 'pickup',
         price: priceNum,
         deposit: depositNum,
         balance: Math.max(0, priceNum - depositNum),

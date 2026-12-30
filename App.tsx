@@ -90,10 +90,10 @@ function navigateToJob(navRef: ReturnType<typeof useNavigationContainerRef>, job
   if (!navRef.isReady()) return;
   // JobDetail is reachable from either the Jobs tab or Customers tab stack;
   // Jobs is the more direct path for a reminder tap.
-  navRef.navigate('MainTabs' as never, {
+  (navRef.navigate as (name: string, params: object) => void)('MainTabs', {
     screen: 'JobsStack',
     params: { screen: 'JobDetail', params: { jobId } },
-  } as never);
+  });
 }
 
 // ─── App Content (inside ThemeProvider) ───────────────────────────────────────

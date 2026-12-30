@@ -539,7 +539,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                       }}
                     >
                       <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: isSelected ? Colors.primary : Colors.textSecondary }}>{c.symbol}</Text>
-                      <Text style={{ fontSize: Typography.sm, color: isSelected ? Colors.primary : Colors.textTertiary }}>{c.code ?? c.label.split(' ')[0]}</Text>
+                      <Text style={{ fontSize: Typography.sm, color: isSelected ? Colors.primary : Colors.textTertiary }}>{c.label.split(' ')[0]}</Text>
                     </TouchableOpacity>
                   );
                 })}
