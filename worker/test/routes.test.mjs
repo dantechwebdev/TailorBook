@@ -110,3 +110,19 @@ test('admin API rejects wrong token, accepts right token', async () => {
   const json = await good.json();
   assert.ok(json.style.includes('agbada'));
 });
+
+test('admin page persists token, auto-loads, renders image grid + upload tab', async () => {
+  const env = makeEnv({ ADMIN_TOKEN: 'admin-secret' });
+  const page = await worker.fetch(req('/admin'), env);
+  const html = await page.text();
+  assert.match(html, /localStorage\.setItem\(LS_KEY/);
+  assert.match(html, /Remember on this device/);
+  assert.match(html, /Forget token/);
+  assert.match(html, /loginAndLoad\(\)/); // auto-load on open with saved token
+  assert.match(html, /URL\.createObjectURL/); // authenticated blob image previews
+  assert.match(html, /revokeObjectURL/);
+  assert.match(html, /Post a design/);
+  assert.match(html, /statusFilter/);
+  assert.match(html, /Wrong admin token/);
+  assert.doesNotMatch(html, /sessionStorage\.setItem\('adminToken'/);
+});
