@@ -556,3 +556,26 @@ export interface StudioConcept {
   selectedImageId?: string;
 }
 
+
+/** One message in a Design Studio chat thread (persisted per job / free). */
+export interface StudioChatMessageRecord {
+  id: string;
+  threadKey: string;
+  role: 'tailor' | 'ai';
+  kind: 'text' | 'understanding' | 'samples' | 'error' | 'photo';
+  text: string;
+  conceptId?: string;
+  imageUri?: string;
+  payloadJson?: string;
+  createdAt: string;
+}
+
+/** Saved tinkering chat metadata. Job chats are bound to their job and
+ *  never appear in the saved tinkering list. */
+export interface StudioChatThreadRecord {
+  threadKey: string;
+  title: string;
+  saved: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

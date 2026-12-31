@@ -91,3 +91,20 @@ test('Studio has no setup screen or access-code entry', () => {
   const studio = readFileSync('src/screens/tailorstudio/TailorStudioScreen.tsx', 'utf8');
   assert.ok(!/StudioPilot|access code|Connect in Account/i.test(account + studio));
 });
+
+test('Studio is called AI Studio everywhere user-visible', () => {
+  const offenders = [];
+  for (const file of uiFiles) {
+    const source = readFileSync(file, 'utf8');
+    source.split('\n').forEach((line, i) => {
+      // Comments/internal names are fine; quoted copy is user-visible.
+      if (/['"`](Design Studio|Tailor Studio)['"`]/.test(line) ||
+          /(Only|open|in) (Design Studio|Tailor Studio)/.test(line)) {
+        offenders.push(`${file}:${i + 1}: ${line.trim()}`);
+      }
+    });
+  }
+  assert.deepEqual(offenders, []);
+  const studio = readFileSync('src/screens/tailorstudio/TailorStudioScreen.tsx', 'utf8');
+  assert.match(studio, /title="AI Studio"/);
+});

@@ -25,6 +25,8 @@ export const BACKUP_TABLES = [
   'scratch_notes',
   'job_images',
   'studio_concepts',
+  'studio_chat_messages',
+  'studio_chat_threads',
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];
@@ -51,6 +53,12 @@ export const TABLE_COLUMNS: Record<BackupTable, string[]> = {
     // restore inserts null, which reads back as draft / not favourite).
     'status', 'favourite', 'colour', 'occasion', 'briefJson', 'selectedImageId',
   ],
+  // Studio chat threads. Backups made before chat existed lack this table
+  // and still validate (missing table reads as empty).
+  studio_chat_messages: [
+    'id', 'threadKey', 'role', 'kind', 'text', 'conceptId', 'imageUri', 'payloadJson', 'createdAt',
+  ],
+  studio_chat_threads: ['threadKey', 'title', 'saved', 'createdAt', 'updatedAt'],
 };
 
 /** Fields that must be present and non-empty for a row to be valid. */
@@ -64,6 +72,8 @@ const REQUIRED_FIELDS: Partial<Record<BackupTable, string[]>> = {
   scratch_notes: ['id', 'text', 'createdAt', 'updatedAt'],
   job_images: ['id', 'jobId', 'category', 'uri', 'createdAt'],
   studio_concepts: ['id', 'prompt', 'images', 'createdAt'],
+  studio_chat_messages: ['id', 'threadKey', 'role', 'kind', 'text', 'createdAt'],
+  studio_chat_threads: ['threadKey', 'title', 'createdAt', 'updatedAt'],
 };
 
 export interface BackupPhoto {
@@ -294,6 +304,7 @@ export function collectPhotoUris(tables: Record<BackupTable, BackupRow[]>): stri
   for (const concept of tables.studio_concepts) {
     for (const image of parseConceptImages(concept.images)) add(image?.uri);
   }
+  for (const m of tables.studio_chat_messages ?? []) add(m.imageUri);
   for (const s of tables.settings) {
     if (s.key === 'profilePhotoUri') add(s.value);
   }
@@ -314,7 +325,7 @@ export function rewritePhotoUris(
     typeof v === 'string' && uriMap.has(v) ? uriMap.get(v)! : v;
   const out = {} as Record<BackupTable, BackupRow[]>;
   for (const table of BACKUP_TABLES) {
-    out[table] = tables[table].map((row) => {
+    out[table] = (tables[table] ?? []).map((row) => {
       const r = { ...row };
       if (table === 'customers') r.avatar = mapUri(r.avatar) ?? null;
       if (table === 'job_images') r.uri = mapUri(r.uri) ?? r.uri;
@@ -330,6 +341,7 @@ export function rewritePhotoUris(
           );
         }
       }
+      if (table === 'studio_chat_messages') r.imageUri = mapUri(r.imageUri) ?? null;
       if (table === 'settings' && r.key === 'profilePhotoUri') r.value = mapUri(r.value) ?? r.value;
       if (table === 'jobs') {
         r.samplePhotoUri = mapUri(r.samplePhotoUri) ?? null;

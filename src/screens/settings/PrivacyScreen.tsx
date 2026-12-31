@@ -15,7 +15,7 @@ const POINTS: Array<{ title: string; body: string }> = [
     body: 'Your customers, measurements, jobs, prices and photos live on this phone. There is no account to create and no password to remember.',
   },
   {
-    title: 'Tailor Studio designs',
+    title: 'AI Studio designs',
     body: 'When you make design samples, only the outfit brief — and any outfit or fabric photo you add — is sent to make the samples. Customer names and phone numbers are never sent.',
   },
   {

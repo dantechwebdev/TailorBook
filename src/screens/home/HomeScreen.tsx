@@ -560,7 +560,7 @@ const HomeScreen: React.FC = () => {
           actions={[
             { label: 'Send today’s summary', hint: 'WhatsApp the daily digest to yourself', icon: 'logo-whatsapp', onPress: handleSendDigest },
             { label: 'Notes', hint: 'Scratch pad, invoices and price lists', icon: 'document-text-outline', onPress: () => navigation.navigate('ScratchPadScreen') },
-            { label: 'Design Studio', hint: 'Make design samples for a job', icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen') },
+            { label: 'AI Studio', hint: 'Make design samples for a job', icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen') },
             { label: 'Money', hint: 'Revenue and outstanding balances', icon: 'wallet-outline', onPress: () => navigation.navigate('FinancialsScreen') },
             { label: 'All jobs', icon: 'briefcase-outline', onPress: () => navigation.navigate('JobsStack', { screen: 'JobList' }) },
             { label: 'Account', hint: 'Your details, saved copy and settings', icon: 'person-outline', onPress: () => navigation.navigate('AccountScreen') },

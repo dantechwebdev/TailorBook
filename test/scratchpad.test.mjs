@@ -68,7 +68,7 @@ test('backup round-trip keeps rich note; old backup still restores', () => {
     exportedAt: '2026-12-31T10:00:00.000Z', appVersion: '1.0.4', photos: [], missingPhotos: [],
     tables: {
       customers: [], measurements: [], jobs: [], notifications: [], settings: [],
-      job_reminders: [], job_images: [], studio_concepts: [],
+      job_reminders: [], job_images: [], studio_concepts: [], studio_chat_messages: [],
       scratch_notes: [{
         id: 'n1', text: 'Blue lace', title: 'Agbada', content: '<p><b>Blue</b> lace</p>',
         reminderAt: null, notifIdentifier: null, isDone: 0,
@@ -118,7 +118,7 @@ test('template payload survives backup round-trip, old backups still parse', () 
   const base = {
     format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: NOW2, appVersion: '1.0.4', photos: [], missingPhotos: [],
     tables: { customers: [], measurements: [], jobs: [], notifications: [], settings: [],
-      job_reminders: [], job_images: [], studio_concepts: [],
+      job_reminders: [], job_images: [], studio_concepts: [], studio_chat_messages: [],
       scratch_notes: [{ id:'n2', text:'Invoice', title:'Invoice', content:'<p>x</p>', noteType:'invoice', payload,
         reminderAt:null, notifIdentifier:null, isDone:0, createdAt:NOW2, updatedAt:NOW2 }] },
   };

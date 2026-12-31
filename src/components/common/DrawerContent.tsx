@@ -31,7 +31,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
     { key: 'MainTabs',          label: 'Home',    Icon: HomeIcon },
     { key: 'FinancialsScreen',  label: 'Money',   Icon: ReportsIcon },
     { key: 'ScratchPadScreen',  label: 'Notes',  Icon: NotepadIcon },
-    { key: 'TailorStudioScreen', label: 'Tailor Studio', Icon: SparkleIcon },
+    { key: 'TailorStudioScreen', label: 'AI Studio', Icon: SparkleIcon },
     { key: 'AccountScreen',     label: 'Account',      Icon: AccountIcon },
     { key: 'HelpScreen',        label: 'Help',         Icon: HelpIcon },
     { key: 'PrivacyScreen',     label: 'Privacy',      Icon: (p: any) => <SvgIcon name="lock-closed-outline" size={p.size} color={p.color} /> },

@@ -50,6 +50,8 @@ function sampleBackup() {
       ],
       job_images: [],
       studio_concepts: [],
+      studio_chat_messages: [],
+      studio_chat_threads: [],
     },
     photos: [{ uri: PHOTO_URI, fileName: 'job1.jpg', base64: Buffer.from('fake-jpeg').toString('base64') }],
     missingPhotos: [],

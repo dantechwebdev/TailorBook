@@ -295,3 +295,78 @@ test('brief summary line shows colour roles and placements', () => {
   const parsed=parseBriefJson(serializeBrief({outfitType:'Senator',colours:{main:'Deep green'},placements:[{zone:'Cuffs',motif:'Embroidery',intensity:'bold'}],entryMode:'free'}));
   assert.equal(parsed.entryMode,'free'); assert.equal(parsed.colours.main,'Deep green'); assert.equal(parsed.placements[0].zone,'Cuffs');
 });
+
+// ─── Studio chat (concept approved 2026-12-31) ───────────────────────────────
+const {
+  applyChatText, nextStage, optionsForStage, questionForStage,
+  replayConversation, localSummary, threadKeyFor,
+} = require('../test-dist/src/services/studio/studioChat.js');
+
+test('chat: tapped options fold into brief, one question at a time', () => {
+  let state = replayConversation(
+    { outfitType: 'Senator', fabric: 'Ankara', entryMode: 'job' }, [], { fabricLocked: true }
+  );
+  assert.equal(nextStage(state, 'job'), 'style');
+  state = applyChatText(state, 'Traditional', { fabricLocked: true });
+  assert.equal(state.brief.styleMode, 'traditional');
+  assert.equal(nextStage(state, 'job'), 'colour');
+  state = applyChatText(state, 'Deep green with gold', { fabricLocked: true });
+  assert.equal(state.brief.colours.main, 'Deep green');
+  assert.equal(state.brief.colours.accent, 'Gold');
+  assert.equal(nextStage(state, 'job'), 'detail');
+  state = applyChatText(state, 'Chest embroidery', { fabricLocked: true });
+  assert.equal(nextStage(state, 'job'), 'understanding');
+  assert.equal(state.brief.placements[0].zone, 'Front chest');
+  assert.equal(state.brief.fabric, 'Ankara', 'locked fabric survives conversation');
+});
+
+test('chat: full typed description skips answered questions', () => {
+  const state = replayConversation({ entryMode: 'free' }, [
+    'Modern agbada in aso-oke, royal blue with silver stone work for chest, long sleeves, for wedding',
+  ]);
+  assert.equal(state.brief.outfitType, 'Agbada');
+  assert.equal(state.brief.fabric, 'Aso-oke');
+  assert.equal(state.brief.colours.main, 'Royal blue');
+  assert.equal(nextStage(state, 'free'), 'understanding');
+  assert.match(localSummary(state.brief), /royal blue agbada/i);
+});
+
+test('chat: locked fabric cannot be overridden by words; PII scrubbed', () => {
+  const state = replayConversation(
+    { outfitType: 'Senator', fabric: 'Ankara', entryMode: 'job' },
+    ['Use lace instead, call Tunde Bakare on 08031234567'],
+    { fabricLocked: true, job: { customerName: 'Tunde Bakare', customerPhone: '08031234567' } }
+  );
+  assert.equal(state.brief.fabric, 'Ankara');
+  assert.ok(!state.brief.notes.includes('Tunde'));
+  assert.ok(!/\d{7,}/.test(state.brief.notes));
+});
+
+test('chat: collage is curated important options only', () => {
+  for (const stage of ['outfit', 'style', 'colour', 'detail', 'understanding', 'samples']) {
+    const options = optionsForStage(stage, 'free');
+    assert.ok(options.length >= 3 && options.length <= 9, `${stage} collage stays small`);
+  }
+  assert.ok(optionsForStage('outfit', 'free').some((o) => o.action === 'add-fabric-photo'));
+  assert.ok(optionsForStage('samples', 'job').some((o) => o.label === 'Longer sleeves'));
+  assert.match(questionForStage('colour'), /Which colour/);
+  assert.equal(threadKeyFor('j1'), 'job:j1');
+  assert.equal(threadKeyFor(), 'free');
+});
+
+test('chat session rules: job persists, unsaved tinkering warns', () => {
+  const { shouldWarnOnLeave, savedChatTitle, isTinkeringThread } =
+    require('../test-dist/src/services/studio/studioChat.js');
+  assert.equal(shouldWarnOnLeave({ entryMode: 'job', saved: false, tailorMessageCount: 5, sampleCount: 1 }), false);
+  assert.equal(shouldWarnOnLeave({ entryMode: 'free', saved: true, tailorMessageCount: 5, sampleCount: 1 }), false);
+  assert.equal(shouldWarnOnLeave({ entryMode: 'free', saved: false, tailorMessageCount: 0, sampleCount: 0 }), false);
+  assert.equal(shouldWarnOnLeave({ entryMode: 'free', saved: false, tailorMessageCount: 1, sampleCount: 0 }), true);
+  assert.equal(shouldWarnOnLeave({ entryMode: 'free', saved: false, tailorMessageCount: 0, sampleCount: 1 }), true);
+  assert.equal(isTinkeringThread('free:abc'), true);
+  assert.equal(isTinkeringThread('job:j1'), false);
+  assert.equal(savedChatTitle([
+    { role: 'tailor', kind: 'text', text: 'Traditional' },
+    { role: 'ai', kind: 'understanding', text: 'Deep green senator, gold chest embroidery.' },
+  ]), 'Deep green senator, gold chest embroidery');
+  assert.equal(savedChatTitle([{ role: 'tailor', kind: 'text', text: 'Agbada for wedding' }]), 'Agbada for wedding');
+});

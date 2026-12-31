@@ -33,7 +33,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Does the app work without internet?',
-    a: 'Your customers, jobs and measurements work fully without internet. Only Tailor Studio design samples need data or Wi-Fi.',
+    a: 'Your customers, jobs and measurements work fully without internet. Only AI Studio design samples need data or Wi-Fi.',
   },
   {
     q: 'How do I add a fabric sample photo?',

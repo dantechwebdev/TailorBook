@@ -217,7 +217,7 @@ const CustomerDetailScreen: React.FC = () => {
           { label: 'Call', hint: formatPhone(customer.phone), icon: 'call-outline', onPress: handleCall },
           { label: 'WhatsApp', icon: 'logo-whatsapp', onPress: handleWhatsApp },
           { label: 'Add measurements', icon: 'ruler-outline', onPress: () => navigation.navigate('MeasurementForm', { customerId, jobId: undefined }) },
-          { label: 'Design Studio', hint: `Make design samples for ${customer.name.split(' ')[0]}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { customerId }) },
+          { label: 'AI Studio', hint: `Make design samples for ${customer.name.split(' ')[0]}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { customerId }) },
           { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('HomeTab') },
           { label: 'Delete customer', hint: 'Removes them and all their jobs', icon: 'trash-outline', destructive: true, onPress: handleDelete },
         ]}

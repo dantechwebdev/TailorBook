@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import { Customer, Job, Measurements, AppNotification, TailorSettings, JobReminder, ScratchNote, JobImage, StudioConcept } from '../types';
+import { Customer, Job, Measurements, AppNotification, TailorSettings, JobReminder, ScratchNote, JobImage, StudioConcept, StudioChatMessageRecord, StudioChatThreadRecord } from '../types';
 
 // ─── Database Singleton ────────────────────────────────────────────────────────
 
@@ -152,6 +152,28 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
 
     CREATE INDEX IF NOT EXISTS idx_studio_concepts_jobId ON studio_concepts(jobId);
     CREATE INDEX IF NOT EXISTS idx_studio_concepts_customerId ON studio_concepts(customerId);
+
+    CREATE TABLE IF NOT EXISTS studio_chat_messages (
+      id TEXT PRIMARY KEY,
+      threadKey TEXT NOT NULL,
+      role TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      text TEXT NOT NULL,
+      conceptId TEXT,
+      imageUri TEXT,
+      payloadJson TEXT,
+      createdAt TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_studio_chat_thread ON studio_chat_messages(threadKey, createdAt);
+
+    CREATE TABLE IF NOT EXISTS studio_chat_threads (
+      threadKey TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      saved INTEGER NOT NULL DEFAULT 0,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL
+    );
   `);
 
   await runMigrations(database);
@@ -176,6 +198,8 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE scratch_notes ADD COLUMN content TEXT`,
     `ALTER TABLE scratch_notes ADD COLUMN noteType TEXT`,
     `ALTER TABLE scratch_notes ADD COLUMN payload TEXT`,
+    `CREATE TABLE IF NOT EXISTS studio_chat_messages (id TEXT PRIMARY KEY, threadKey TEXT NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, conceptId TEXT, imageUri TEXT, payloadJson TEXT, createdAt TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS studio_chat_threads (threadKey TEXT PRIMARY KEY, title TEXT NOT NULL, saved INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)`,
   ];
   for (const sql of migrations) {
     try { await database.execAsync(sql); } catch (_) {}
@@ -778,4 +802,88 @@ function getTodayLocal(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+// ─── Studio Chat Thread Operations ────────────────────────────────────────────
+// The conversation IS the brief: messages persist per job (or free thread)
+// so reopening Studio resumes exactly where the tailor left off.
+
+export async function getStudioChatMessages(threadKey: string): Promise<StudioChatMessageRecord[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<any>(
+    'SELECT * FROM studio_chat_messages WHERE threadKey = ? ORDER BY createdAt ASC, rowid ASC',
+    [threadKey]
+  );
+  return rows.map((row: any) => ({
+    id: row.id,
+    threadKey: row.threadKey,
+    role: row.role === 'tailor' ? 'tailor' : 'ai',
+    kind: ['text', 'understanding', 'samples', 'error', 'photo'].includes(row.kind) ? row.kind : 'text',
+    text: row.text ?? '',
+    conceptId: row.conceptId ?? undefined,
+    imageUri: row.imageUri ?? undefined,
+    payloadJson: row.payloadJson ?? undefined,
+    createdAt: row.createdAt,
+  }));
+}
+
+export async function addStudioChatMessage(message: StudioChatMessageRecord): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync(
+    `INSERT OR REPLACE INTO studio_chat_messages
+      (id, threadKey, role, kind, text, conceptId, imageUri, payloadJson, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [message.id, message.threadKey, message.role, message.kind, message.text,
+     message.conceptId ?? null, message.imageUri ?? null, message.payloadJson ?? null, message.createdAt]
+  );
+}
+
+export async function clearStudioChatThread(threadKey: string): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync('DELETE FROM studio_chat_messages WHERE threadKey = ?', [threadKey]);
+}
+
+/** Latest free-tinkering thread key, so drawer Studio resumes it. */
+export async function getLatestFreeStudioThread(): Promise<string | null> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<any>(
+    `SELECT threadKey FROM studio_chat_messages
+     WHERE threadKey LIKE 'free%' ORDER BY createdAt DESC, rowid DESC LIMIT 1`
+  );
+  return row?.threadKey ?? null;
+}
+
+export async function upsertStudioChatThread(thread: StudioChatThreadRecord): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync(
+    `INSERT INTO studio_chat_threads (threadKey, title, saved, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(threadKey) DO UPDATE SET title = excluded.title,
+       saved = excluded.saved, updatedAt = excluded.updatedAt`,
+    [thread.threadKey, thread.title, thread.saved ? 1 : 0, thread.createdAt, thread.updatedAt]
+  );
+}
+
+export async function getStudioChatThread(threadKey: string): Promise<StudioChatThreadRecord | null> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<any>(
+    'SELECT * FROM studio_chat_threads WHERE threadKey = ?', [threadKey]
+  );
+  return row ? { ...row, saved: row.saved === 1 || row.saved === true } : null;
+}
+
+/** Saved tinkering chats only; job chats are never mixed into this list. */
+export async function listSavedStudioChats(): Promise<StudioChatThreadRecord[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<any>(
+    `SELECT * FROM studio_chat_threads
+     WHERE saved = 1 AND threadKey LIKE 'free%' ORDER BY updatedAt DESC`
+  );
+  return rows.map((row: any) => ({ ...row, saved: true }));
+}
+
+export async function deleteStudioChatThread(threadKey: string): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync('DELETE FROM studio_chat_messages WHERE threadKey = ?', [threadKey]);
+  await database.runAsync('DELETE FROM studio_chat_threads WHERE threadKey = ?', [threadKey]);
 }

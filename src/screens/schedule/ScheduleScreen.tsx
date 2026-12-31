@@ -185,7 +185,7 @@ const ScheduleScreen: React.FC = () => {
           actions={[
             ...(selectedDay ? [{ label: 'Show all days', icon: 'calendar-outline', onPress: () => setSelectedDay(null) }] : []),
             { label: 'New order', icon: 'add-outline', onPress: () => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: {} }) },
-            { label: 'Design Studio', icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen') },
+            { label: 'AI Studio', icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen') },
           ]}
         />
       </View>

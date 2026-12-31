@@ -64,7 +64,7 @@ test('destructive actions live in options menus, not standing buttons', () => {
 test('known clutter is gone: studio action grid, home quick links, account wall', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.doesNotMatch(studio, /actionGrid|ActionButton/);
-  assert.match(studio, /Approve this sample|Share approved sample/);
+  assert.match(studio, /Use this design/);
   assert.match(studio, /onLongPress/, 'long-press is a shortcut to sample options');
 
   const home = read('src/screens/home/HomeScreen.tsx');
@@ -82,20 +82,15 @@ test('scratch pad editor toolbar overflows into More formatting', () => {
   assert.match(scratch, /OptionsSheet/);
 });
 
-test('studio brief is option rows + sheets, no standing chip walls', () => {
+test('studio is a chat, not a brief form (concept approved 2026-12-31)', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
-  assert.match(studio, /BriefOptionRow/, 'brief decisions are option rows');
-  for (const sheet of ['outfit', 'style', 'fabric', 'colours', 'placement', 'occasion', 'photos', 'notes', 'fit']) {
-    assert.match(studio, new RegExp(`setBriefSheet\\('${sheet}'\\)`), `${sheet} row opens its sheet`);
-    assert.match(studio, new RegExp(`briefSheet === '${sheet}'`), `${sheet} sheet exists`);
-  }
-  assert.match(studio, /<PrimaryBar[\s\S]*?Make 4 samples/, 'one sticky primary');
-  assert.match(studio, /Locked to the customer/, 'job fabric stays locked');
-  assert.doesNotMatch(studio, /More detail/, 'no folded chip-wall section on the brief');
-  assert.doesNotMatch(studio, /placementsOpen/, 'placement lives in its sheet, not inline');
-  // Swatch names must never ellipsize ("Champagne gold" stays readable).
-  assert.doesNotMatch(studio, /swatchText[^>]*numberOfLines=\{1\}/);
-  assert.match(studio, /flexBasis:'47%'/, 'swatches get two readable columns');
+  assert.doesNotMatch(studio, /BriefOptionRow|setBriefSheet|briefSheet/, 'brief form is gone');
+  assert.doesNotMatch(studio, /More detail|placementsOpen/, 'no folded chip walls');
+  assert.match(studio, /optionsForStage/, 'curated option collage below the text area');
+  assert.match(studio, /collageContent/, 'horizontal collage strip');
+  assert.match(studio, /Make 4 samples/, 'one primary in the understanding bubble');
+  assert.match(studio, /HERE'S WHAT I UNDERSTOOD/, 'understanding bubble');
+  assert.match(studio, /Describe the design/, 'chat input, not form fields');
   const sheet = read('src/components/common/BottomSheet.tsx');
   assert.match(sheet, /PanResponder/, 'sheets swipe to dismiss');
   assert.match(sheet, /onRequestClose=\{onClose\}/, 'sheets dismiss on back');

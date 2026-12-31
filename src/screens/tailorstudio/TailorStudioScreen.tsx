@@ -1,350 +1,502 @@
 /**
- * TailorStudioScreen — Tailor Studio pilot (Cloudflare Workers AI).
+ * TailorStudioScreen — AI Studio as a conversation.
  *
- * Reached three ways:
- *   1. From JobDetailScreen's "Design Studio" button (JobStack/CustomerStack)
- *      with jobId + customerId params — concepts are scoped to that job and
- *      an approved sample can be saved into the job gallery.
- *   2. From the drawer with no params — a free-standing workspace; history
- *      shows the most recent concepts across all jobs/customers.
- *   3. With only a customerId — concepts scoped to that customer.
+ * Reginald (2026-12-31): "wouldn't we let the user chat with our text
+ * based ai… The refiner options are too much… for a busy tailor."
+ * Concept approved ("Perfect"): quiet header, context chip, AI bubbles
+ * left, tailor bubbles right, understanding bubble with one button,
+ * input bar, and BELOW the text area a horizontal collage of selectable
+ * option pills. Tapping an option sends it as the tailor's own chat
+ * message. No brief form anywhere.
  *
- * Studio connects automatically — the tailor just opens it and creates.
- * Customer name and phone number are never included in the brief.
+ * Entry modes: through a job (fabric locked to the customer's cloth,
+ * thread saved per job) or free tinkering from the drawer (add photos,
+ * past-job starter in ⋯, save a liked design to a job afterwards).
+ * Customer name and phone are never sent with the design.
  */
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  TextInput,
-  Image,
-  ActivityIndicator,
-  Alert,
-  Modal,
-  useWindowDimensions,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Image,
+  ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import {
-  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget, ScreenLayout, OUTFIT_TYPES,
+  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget, ScreenLayout,
 } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useStore } from '../../context/store';
-import { SparkleIcon, SvgIcon } from '../../components/common/Icons';
-import { ScreenHeader, OptionsMenu, OptionsSheet, CollapsibleSection, OptionAction, PrimaryBar } from '../../components/common/OptionsMenu';
+import { SparkleIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
+import { ScreenHeader, OptionsSheet, OptionAction } from '../../components/common/OptionsMenu';
 import { BottomSheet } from '../../components/common/BottomSheet';
 import * as db from '../../utils/database';
 import { generateId } from '../../utils/helpers';
 import { persistPhoto } from '../../utils/photoStorage';
-import { StudioConcept, GeneratedImage } from '../../types';
+import { StudioConcept, GeneratedImage, StudioChatMessageRecord, StudioChatThreadRecord } from '../../types';
 import { generateDesign, fetchCredits, refineBrief, sendStudioFeedback, StudioError } from '../../services/studio/studioClient';
 import {
   saveGeneratedImage, downscaleReference, readImageBase64, saveToGallery, shareImage,
 } from '../../services/studio/studioImages';
 import { deriveFitLanguage } from '../../services/studio/fitLanguage';
 import {
-  buildBriefFromJob, serializeBrief, FINE_TUNE_CHIPS, applyChipInstruction, whatsappCaption,
-  nextConceptStatuses, COMMON_FABRICS, COLOUR_SWATCHES, PLACEMENT_ZONES, PLACEMENT_MOTIFS,
-  PLACEMENT_INTENSITIES, briefSummaryLine, uniqueFabrics, placementText,
+  buildBriefFromJob, serializeBrief, whatsappCaption, nextConceptStatuses,
 } from '../../services/studio/studioLogic';
-import type { StudioColourRoles, StudioPlacement } from '../../services/studio/studioTypes';
+import {
+  ChatStage, ChatOption, applyChatText, nextStage, optionsForStage,
+  questionForStage, replayConversation, localSummary, threadKeyFor, ChatBriefState,
+  shouldWarnOnLeave, savedChatTitle,
+} from '../../services/studio/studioChat';
+import type { StudioBrief } from '../../services/studio/studioTypes';
 
-// ─── Local view types (services/types layer owns the canonical shapes) ───────
-
-type StyleMode = NonNullable<StudioConcept['styleMode']>;
 type ConceptStatus = 'draft' | 'sent' | 'approved' | 'changes_requested';
 type Credits = Awaited<ReturnType<typeof fetchCredits>>;
-
-type ConceptView = StudioConcept;
-
 type ReferenceRole = 'outfit' | 'fabric';
 interface ReferencePhoto { role: ReferenceRole; uri: string }
 
-const STYLE_MODES: { key: StyleMode; label: string }[] = [
-  { key: 'modern', label: 'Modern' },
-  { key: 'traditional', label: 'Traditional' },
-  { key: 'luxury', label: 'Luxury' },
-  { key: 'minimalist', label: 'Minimalist' },
-  { key: 'streetwear', label: 'Streetwear' },
-];
-
-const STATUS_LABELS: Record<ConceptStatus, string> = {
-  draft: 'Draft',
-  sent: 'Sent',
-  approved: 'Approved',
-  changes_requested: 'Changes requested',
-};
-
 const SAMPLE_DISCLAIMER =
-  'AI sample for style discussion — fabric pattern and fit will differ in the sewn garment.';
+  'AI design sample — fabric pattern and fit will differ in the sewn garment.';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function isFavourite(concept: ConceptView): boolean {
-  return !!concept.favourite;
-}
-
-function conceptStatus(concept: ConceptView): ConceptStatus {
+function conceptStatus(concept: StudioConcept): ConceptStatus {
   return concept.status ?? 'draft';
 }
-
-function selectedImageOf(concept: ConceptView): GeneratedImage | undefined {
+function selectedImageOf(concept: StudioConcept): GeneratedImage | undefined {
   return concept.images.find((img) => img.id === concept.selectedImageId) ?? concept.images[0];
 }
-
-function formatResetTime(resetsAt?: string): string | null {
-  if (!resetsAt) return null;
-  const d = new Date(resetsAt);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString([], {
-    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-  });
+function timeLabel(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+function payloadOf(message: StudioChatMessageRecord): Record<string, any> {
+  try { return message.payloadJson ? JSON.parse(message.payloadJson) : {}; } catch { return {}; }
 }
 
-/** Map a studio failure to an honest, actionable message for the tailor. */
-function describeStudioError(error: unknown): { title: string; message: string; kind: string } {
-  const kind =
-    error instanceof StudioError
-      ? error.kind
-      : ((error as { kind?: string } | null)?.kind ?? 'unknown');
-  const resetsAt =
-    error instanceof StudioError
-      ? error.resetsAt
-      : (error as { resetsAt?: string } | null)?.resetsAt;
-  const raw = error instanceof Error ? error.message : '';
-
+/** Plain-language failure copy for an error bubble. */
+function describeStudioError(error: unknown): string {
+  const kind = error instanceof StudioError ? error.kind : 'unknown';
   switch (kind) {
+    case 'daily_limit':
+      return "Today's free samples are used up. More unlock tomorrow — your designs here are safe.";
+    case 'offline':
     case 'not_configured':
     case 'unauthorized':
-      return {
-        kind,
-        title: 'Studio could not connect',
-        message: 'Check your internet connection, then try again. Your saved designs are still here.',
-      };
-    case 'daily_limit': {
-      const reset = formatResetTime(resetsAt);
-      return {
-        kind,
-        title: 'Daily sample limit reached',
-        message: reset
-          ? `Today's AI samples are used up. More samples unlock at ${reset}. Your saved concepts are still here.`
-          : "Today's AI samples are used up. More samples unlock tomorrow. Your saved concepts are still here.",
-      };
-    }
-    case 'offline':
-      return {
-        kind,
-        title: 'No connection to Studio',
-        message: 'Studio needs internet. Check your data or Wi-Fi and try again. Your saved designs still open.',
-      };
+      return 'Studio needs internet for that. Check your data or Wi-Fi, then tap Try again.';
     case 'validation':
-      return {
-        kind,
-        title: 'Brief needs a fix',
-        message: 'Check the outfit details in the brief and try again.',
-      };
-    case 'provider_failure':
-      return {
-        kind,
-        title: 'Samples not finished',
-        message: 'Studio could not finish these samples. Nothing was saved — please try again in a moment.',
-      };
+      return 'Something in that description needs a fix. Tell me the outfit and colour, then try again.';
     default:
-      return {
-        kind,
-        title: 'Something went wrong',
-        message: 'Could not make samples right now. Please try again.',
-      };
+      return 'Studio could not finish that. Nothing was lost — tap Try again in a moment.';
   }
 }
-
-// ─── Screen ───────────────────────────────────────────────────────────────────
 
 const TailorStudioScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { colors, shadow, isDark } = useTheme();
+  const { colors, shadow } = useTheme();
   const styles = useMemo(() => createStyles(colors, shadow), [colors, shadow]);
-  const { width: windowWidth } = useWindowDimensions();
 
   const jobId = route.params?.jobId as string | undefined;
   const customerIdParam = route.params?.customerId as string | undefined;
+  const entryMode: 'job' | 'free' = jobId ? 'job' : 'free';
+  const fabricLocked = entryMode === 'job';
 
-  const { getJob, getCustomer, getMeasurementsByCustomer, settings, jobs, getJobsByCustomer } = useStore();
+  const { getJob, getCustomer, getMeasurementsByCustomer, settings, jobs } = useStore();
   const job = jobId ? getJob(jobId) : undefined;
   const customer = customerIdParam
     ? getCustomer(customerIdParam)
-    : job
-      ? getCustomer(job.customerId)
-      : undefined;
+    : job ? getCustomer(job.customerId) : undefined;
   const customerId = customer?.id ?? customerIdParam;
   const measurements = useMemo(
     () => (customer ? getMeasurementsByCustomer(customer.id) : []),
-    // Store getters are stable enough for this screen's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [customer?.id]
   );
 
-  // ── Brief draft ──────────────────────────────────────────────────────────
-  const [outfitType, setOutfitType] = useState('');
-  const [style, setStyle] = useState('');
-  const [fabric, setFabric] = useState('');
-  const [colour, setColour] = useState('');
-  const [occasion, setOccasion] = useState('');
-  const [styleMode, setStyleMode] = useState<StyleMode>('modern');
-  const [notes, setNotes] = useState('');
+  const [starterJobId, setStarterJobId] = useState<string | null>(null);
+  const starterJob = starterJobId ? getJob(starterJobId) : undefined;
+  const contextJob = job ?? starterJob;
+
+  const baseBrief = useMemo<StudioBrief>(() => {
+    if (contextJob) {
+      const raw = buildBriefFromJob(
+        contextJob,
+        contextJob === job ? measurements : getMeasurementsByCustomer(contextJob.customerId)
+      );
+      return { ...raw, entryMode };
+    }
+    return { entryMode, fitLanguage: deriveFitLanguage(measurements, '') || undefined };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextJob?.id, entryMode]);
+
+  // ── Thread state ─────────────────────────────────────────────────────────
+  const [threadKey, setThreadKey] = useState<string>(() => threadKeyFor(jobId, customerId));
+  const [messages, setMessages] = useState<StudioChatMessageRecord[]>([]);
+  const [concepts, setConcepts] = useState<StudioConcept[]>([]);
+  const [briefState, setBriefState] = useState<ChatBriefState>(() =>
+    replayConversation(baseBrief, [], { fabricLocked })
+  );
+  const [stage, setStage] = useState<ChatStage>(() => nextStage(replayConversation(baseBrief, []), entryMode));
   const [references, setReferences] = useState<ReferencePhoto[]>([]);
-  const [colours, setColours] = useState<StudioColourRoles>({});
-  const [colourRole, setColourRole] = useState<'main'|'accent'|'extra'>('main');
-  const [customColour, setCustomColour] = useState('');
-  const [placements, setPlacements] = useState<StudioPlacement[]>([]);
-  // Brief is a calm list of option rows; one decision opens at a time.
-  const [briefSheet, setBriefSheet] = useState<
-    null | 'outfit' | 'style' | 'fabric' | 'colours' | 'placement' | 'occasion' | 'photos' | 'notes' | 'fit'
-  >(null);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState<null | 'thinking' | 'generating'>(null);
+  const [credits, setCredits] = useState<Credits | null>(null);
+  const [checkingSamples, setCheckingSamples] = useState(true);
+  const [selected, setSelected] = useState<{ conceptId: string; imageId: string } | null>(null);
+  const [sampleSheetOpen, setSampleSheetOpen] = useState(false);
   const [pastJobOpen, setPastJobOpen] = useState(false);
   const [saveJobOpen, setSaveJobOpen] = useState(false);
-  const [starterJobId, setStarterJobId] = useState<string|null>(null);
-  const entryMode: 'job'|'free' = jobId ? 'job' : 'free';
-  const fabricLocked = entryMode==='job';
-  const hasFabricPhoto = references.some(r=>r.role==='fabric');
-  const fabricChips = uniqueFabrics([
-    ...(customer ? getJobsByCustomer(customer.id).map(j=>j.fabric) : []),
-    ...jobs.map(j=>j.fabric), ...COMMON_FABRICS,
-  ]).slice(0,14);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [feedbackGiven, setFeedbackGiven] = useState<Record<string, 'approved' | 'rejected'>>({});
+  const [lastTapped, setLastTapped] = useState<string | null>(null);
+  const [pendingColourChange, setPendingColourChange] = useState(false);
+  const [savedChat, setSavedChat] = useState(entryMode === 'job');
+  const [savedChats, setSavedChats] = useState<StudioChatThreadRecord[]>([]);
+  const [savedListOpen, setSavedListOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<StudioChatThreadRecord | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const pendingLeaveRef = useRef<(() => void) | null>(null);
+  const [savedThumbs, setSavedThumbs] = useState<Record<string, string>>({});
+  const sessionConceptIdsRef = useRef<string[]>([]);
+  const allowLeaveRef = useRef(false);
+  const savedChatRef = useRef(entryMode === 'job');
+  savedChatRef.current = savedChat;
+  const scrollRef = useRef<ScrollView>(null);
+  const inputRef = useRef<TextInput>(null);
+  const loadedThreadRef = useRef<string | null>(null);
 
-  // Prefill once per job/customer context so focus reloads never clobber edits.
-  const prefilledForRef = useRef<string | null>(null);
-  useEffect(() => {
-    const key = `${jobId ?? ''}:${customerId ?? ''}`;
-    if (prefilledForRef.current === key) return;
-    prefilledForRef.current = key;
-    // buildBriefFromJob never includes customer name/phone and scrubs job
-    // notes of identifiers; colour/occasion/styleMode start blank for the
-    // tailor to confirm.
-    const raw = job ? buildBriefFromJob(job, measurements) : null;
-    setOutfitType(raw?.outfitType ?? job?.outfitType ?? '');
-    setStyle(raw?.style ?? job?.style ?? '');
-    setFabric(raw?.fabric ?? job?.fabric ?? '');
-    setColour(raw?.colour ?? '');
-    setOccasion(raw?.occasion ?? '');
-    if (raw?.styleMode && STYLE_MODES.some((m) => m.key === raw.styleMode)) {
-      setStyleMode(raw.styleMode);
+  const scrollToEnd = useCallback(() => {
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+  }, []);
+
+  const appendMessage = useCallback(async (
+    role: 'tailor' | 'ai',
+    kind: StudioChatMessageRecord['kind'],
+    text: string,
+    extra: Partial<StudioChatMessageRecord> = {},
+    keyOverride?: string
+  ): Promise<StudioChatMessageRecord> => {
+    const message: StudioChatMessageRecord = {
+      id: generateId(),
+      threadKey: keyOverride ?? threadKey,
+      role, kind, text,
+      createdAt: new Date().toISOString(),
+      ...extra,
+    };
+    setMessages((prev) => [...prev, message]);
+    // Job/customer chats persist by rule. Tinkering chats stay in memory
+    // until the tailor explicitly saves the chat.
+    if (entryMode === 'job' || customerId || savedChatRef.current) {
+      db.addStudioChatMessage(message).catch(() => {});
     }
-    setNotes(raw?.notes ?? '');
+    scrollToEnd();
+    return message;
+  }, [threadKey, scrollToEnd, entryMode, customerId]);
+
+  const greetingText = useCallback((): string => {
+    if (job) {
+      const outfit = (job.outfitType || 'outfit').toLowerCase();
+      return `Tell me the design you want for this ${outfit}. Type it, add a fabric photo, or tap an option below.`;
+    }
+    if (starterJob) {
+      return `Starting from that ${(starterJob.outfitType || 'outfit').toLowerCase()} — tell me what design you want this time.`;
+    }
+    return 'What are we designing today? Tap an outfit, type it, or add a photo. Save the chat from the options if you want to keep it.';
+  }, [job, starterJob]);
+
+  const loadThread = useCallback(async (key: string) => {
+    const [history, conceptHistory] = await Promise.all([
+      db.getStudioChatMessages(key).catch(() => [] as StudioChatMessageRecord[]),
+      (jobId
+        ? db.getStudioConceptsByJob(jobId)
+        : customerId
+          ? db.getStudioConceptsByCustomer(customerId)
+          : db.getAllStudioConcepts(50)
+      ).catch(() => [] as StudioConcept[]),
+    ]);
+    setConcepts(conceptHistory);
+    const tailorTexts = history.filter((m) => m.role === 'tailor' && m.kind === 'text').map((m) => m.text);
+    const replayed = replayConversation(baseBrief, tailorTexts, {
+      fabricLocked,
+      job: contextJob ? { customerName: contextJob.customerName, customerPhone: contextJob.customerPhone } : undefined,
+    });
+    setBriefState(replayed);
+    setReferences(
+      history
+        .filter((m) => m.kind === 'photo' && m.imageUri)
+        .map((m) => ({ role: (payloadOf(m).photoRole === 'outfit' ? 'outfit' : 'fabric') as ReferenceRole, uri: m.imageUri! }))
+    );
+    const lastSamples = [...history].reverse().find((m) => m.kind === 'samples');
+    const lastUnderstanding = [...history].reverse().find((m) => m.kind === 'understanding');
+    if (lastSamples && (!lastUnderstanding || lastSamples.createdAt >= lastUnderstanding.createdAt)) {
+      setStage('samples');
+      const concept = conceptHistory.find((c) => c.id === lastSamples.conceptId);
+      const image = concept ? selectedImageOf(concept) : undefined;
+      if (concept && image) setSelected({ conceptId: concept.id, imageId: image.id });
+    } else if (lastUnderstanding && history[history.length - 1]?.id === lastUnderstanding.id) {
+      setStage('understanding');
+    } else {
+      setStage(nextStage(replayed, entryMode));
+    }
+    if (history.length === 0) {
+      const greeting: StudioChatMessageRecord = {
+        id: generateId(), threadKey: key, role: 'ai', kind: 'text',
+        text: greetingText(), createdAt: new Date().toISOString(),
+      };
+      setMessages([greeting]);
+      db.addStudioChatMessage(greeting).catch(() => {});
+    } else {
+      setMessages(history);
+    }
+    scrollToEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId, customerId, entryMode, fabricLocked, greetingText]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (entryMode === 'free' && !customerId) {
+        // Drawer tinkering always opens a NEW chat. Saved chats resume
+        // only from the saved list, never automatically.
+        const key = `free:${generateId()}`;
+        if (cancelled) return;
+        setThreadKey(key);
+        setSavedChat(false);
+        loadedThreadRef.current = key;
+        const greeting: StudioChatMessageRecord = {
+          id: generateId(), threadKey: key, role: 'ai', kind: 'text',
+          text: greetingText(), createdAt: new Date().toISOString(),
+        };
+        setMessages([greeting]);
+        db.getAllStudioConcepts(50).then(setConcepts).catch(() => {});
+        return;
+      }
+      const key = threadKeyFor(jobId, customerId);
+      if (cancelled) return;
+      setThreadKey(key);
+      setSavedChat(true);
+      loadedThreadRef.current = key;
+      loadThread(key);
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, customerId]);
 
-  // Fit language is derived read-only from saved measurements — the tailor
-  // sees exactly what shape guidance (never raw numbers with a name) is sent.
-  const fitLanguage = useMemo(
-    () => deriveFitLanguage(measurements, outfitType || job?.outfitType || '').trim(),
-    [measurements, outfitType, job?.outfitType]
-  );
-
-  // ── Free samples left today (Studio connects by itself) ──────────────────
-  const [credits, setCredits] = useState<Credits | null>(null);
-  const [creditErrorKind, setCreditErrorKind] = useState<string | null>(null);
-  const [checkingSamples, setCheckingSamples] = useState(true);
-  const [briefPreview, setBriefPreview] = useState<string | null>(null);
-  const [previewBusy, setPreviewBusy] = useState(false);
-  const [feedbackGiven, setFeedbackGiven] = useState<Record<string, 'approved' | 'rejected'>>({});
-
-  const refreshConfigAndCredits = useCallback(async () => {
+  const refreshCredits = useCallback(async () => {
     try {
-      const next = await fetchCredits();
-      setCredits(next);
-      setCreditErrorKind(null);
-    } catch (error) {
+      setCredits(await fetchCredits());
+    } catch {
       setCredits(null);
-      setCreditErrorKind(describeStudioError(error).kind);
     } finally {
       setCheckingSamples(false);
     }
   }, []);
 
-  // ── Concepts / history ───────────────────────────────────────────────────
-  const [concepts, setConcepts] = useState<ConceptView[]>([]);
-  const [activeConceptId, setActiveConceptId] = useState<string | null>(null);
-  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [sampleMenuOpen, setSampleMenuOpen] = useState(false);
-  const activeConceptIdRef = useRef<string | null>(null);
-  activeConceptIdRef.current = activeConceptId;
+  useFocusEffect(useCallback(() => { refreshCredits(); }, [refreshCredits]));
 
-  const loadConcepts = useCallback(async (openLatestIfNone: boolean) => {
-    try {
-      const history = (jobId
-        ? await db.getStudioConceptsByJob(jobId)
-        : customerId
-          ? await db.getStudioConceptsByCustomer(customerId)
-          : await db.getAllStudioConcepts(50)) as ConceptView[];
-      setConcepts(history);
-      const currentId = activeConceptIdRef.current;
-      if (openLatestIfNone && !currentId && history.length > 0) {
-        setActiveConceptId(history[0].id);
-        setSelectedImageId(selectedImageOf(history[0])?.id ?? null);
-      } else if (currentId && !history.some((c) => c.id === currentId)) {
-        setActiveConceptId(null);
-        setSelectedImageId(null);
-      }
-    } catch {
-      // History is best-effort — the brief/generate flow still works.
-    }
-  }, [jobId, customerId]);
+  const samplesLeftLabel = checkingSamples && !credits
+    ? 'Opening Studio…'
+    : credits
+      ? credits.remainingToday === 1
+        ? '1 sample left today'
+        : `${Math.max(0, credits.remainingToday)} samples left today`
+      : 'Studio needs internet';
+  const knownZeroCredits = !!credits && credits.remainingToday <= 0;
 
-  useEffect(() => {
-    loadConcepts(true);
-  }, [loadConcepts]);
+  const contextChip = job
+    ? [job.outfitType, job.fabric || null, `${job.customerName.split(/\s+/)[0]}'s job`]
+        .filter(Boolean).join(' · ')
+    : starterJob
+      ? [starterJob.outfitType, starterJob.fabric || null, 'past job starter']
+          .filter(Boolean).join(' · ')
+      : 'Free design — any outfit';
 
-  // Returning to Studio refreshes samples-left + history without
-  // touching the brief draft.
-  useFocusEffect(
-    useCallback(() => {
-      refreshConfigAndCredits();
-      loadConcepts(false);
-    }, [refreshConfigAndCredits, loadConcepts])
-  );
+  const activeConcept = selected
+    ? concepts.find((c) => c.id === selected.conceptId) ?? null
+    : concepts[0] ?? null;
+  const selectedImage = activeConcept
+    ? activeConcept.images.find((img) => img.id === selected?.imageId) ?? selectedImageOf(activeConcept)
+    : undefined;
 
-  const activeConcept = concepts.find((c) => c.id === activeConceptId) ?? null;
-  const selectedImage =
-    activeConcept?.images.find((img) => img.id === selectedImageId) ??
-    (activeConcept ? selectedImageOf(activeConcept) : undefined);
-  const activeVersion = activeConcept
-    ? concepts.length - concepts.findIndex((c) => c.id === activeConcept.id)
-    : null;
-
-  const openConcept = useCallback((concept: ConceptView) => {
-    setActiveConceptId(concept.id);
-    setSelectedImageId(selectedImageOf(concept)?.id ?? null);
-  }, []);
-
-  const patchConcept = useCallback(async (concept: ConceptView, patch: Partial<ConceptView>) => {
+  const patchConcept = useCallback(async (concept: StudioConcept, patch: Partial<StudioConcept>) => {
     await db.updateStudioConcept(concept.id, patch);
     setConcepts((prev) => prev.map((c) => (c.id === concept.id ? { ...c, ...patch } : c)));
   }, []);
 
-  const handleSelectImage = useCallback(
-    (concept: ConceptView, image: GeneratedImage) => {
-      setSelectedImageId(image.id);
-      // Persist which sample is selected so history/compare reopen on it.
-      patchConcept(concept, { selectedImageId: image.id }).catch(() => {});
-    },
-    [patchConcept]
-  );
+  // ── Generation (fresh samples or a new version of the selected one) ──────
+  const runGeneration = useCallback(async (options: {
+    parentConcept?: StudioConcept;
+    editInstruction?: string;
+    briefOverride?: StudioBrief;
+  }): Promise<boolean> => {
+    const brief = options.briefOverride ?? briefState.brief;
+    if (!brief.outfitType) {
+      await appendMessage('ai', 'text', 'Tell me the outfit first — agbada, senator, gown, suit…');
+      setStage('outfit');
+      return false;
+    }
+    setBusy('generating');
+    try {
+      const referenceImages = [];
+      for (const reference of references) {
+        const downscaled = await downscaleReference(reference.uri);
+        referenceImages.push({ base64: downscaled.base64, mimeType: downscaled.mimeType, role: reference.role });
+      }
+      let parentImage: { base64: string; mimeType: string } | undefined;
+      if (options.parentConcept) {
+        const parent = selectedImageOf(options.parentConcept);
+        if (parent) parentImage = await readImageBase64(parent.uri);
+      }
+      const result = await generateDesign({
+        brief,
+        referenceImages: referenceImages.length ? referenceImages : undefined,
+        parentImage,
+        editInstruction: options.editInstruction,
+        count: 4,
+        aspectRatio: '3:4',
+      });
+      const prompt = result.prompt || brief.notes || brief.outfitType;
+      const savedImages: GeneratedImage[] = [];
+      for (const image of result.images) {
+        try {
+          const uri = await saveGeneratedImage(image.base64, image.mimeType);
+          savedImages.push({ id: generateId(), uri, prompt, provider: 'tailor-studio', createdAt: new Date().toISOString() });
+        } catch { /* partial result handled below */ }
+      }
+      if (!savedImages.length) throw new Error('save-failed');
+      const concept: StudioConcept = {
+        id: generateId(),
+        jobId, customerId,
+        parentConceptId: options.parentConcept?.id,
+        prompt,
+        images: savedImages,
+        outfitType: brief.outfitType,
+        colorNotes: brief.colour,
+        fabricNotes: brief.fabric,
+        styleMode: brief.styleMode,
+        colour: brief.colours?.main ?? brief.colour,
+        occasion: brief.occasion,
+        briefJson: serializeBrief(brief),
+        status: 'draft',
+        favourite: false,
+        selectedImageId: savedImages[0].id,
+        createdAt: new Date().toISOString(),
+      };
+      await db.createStudioConcept(concept);
+      sessionConceptIdsRef.current = [...sessionConceptIdsRef.current, concept.id];
+      setConcepts((prev) => [concept, ...prev]);
+      setSelected({ conceptId: concept.id, imageId: savedImages[0].id });
+      if (result.credits && typeof result.credits.remainingToday === 'number') {
+        setCredits(result.credits);
+      } else {
+        refreshCredits();
+      }
+      await appendMessage(
+        'ai', 'samples',
+        options.parentConcept ? 'Here is the new version. Tap one you like.' : 'Here are 4 samples. Tap one you like.',
+        { conceptId: concept.id }
+      );
+      setStage('samples');
+      return true;
+    } catch (error) {
+      await appendMessage('ai', 'error', describeStudioError(error), {
+        payloadJson: JSON.stringify({
+          retry: options.parentConcept ? 'iterate' : 'generate',
+          editInstruction: options.editInstruction ?? null,
+          parentConceptId: options.parentConcept?.id ?? null,
+        }),
+      });
+      refreshCredits();
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }, [briefState.brief, references, jobId, customerId, appendMessage, refreshCredits]);
 
-  // ── Reference photos ─────────────────────────────────────────────────────
-  const handlePickReference = useCallback(async (role: ReferenceRole) => {
+  /** Ask the refiner for the plain summary and show the understanding bubble. */
+  const showUnderstanding = useCallback(async (state: ChatBriefState) => {
+    setBusy('thinking');
+    let summary = localSummary(state.brief);
+    try {
+      const refined = await refineBrief(state.brief);
+      if (refined.plainSummary) summary = refined.plainSummary;
+    } catch {
+      // Local summary keeps the conversation moving offline.
+    } finally {
+      setBusy(null);
+    }
+    await appendMessage('ai', 'understanding', summary, {
+      payloadJson: JSON.stringify({ summary }),
+    });
+    setStage('understanding');
+  }, [appendMessage]);
+
+  /** One tailor message in — typed or tapped, it lands as chat text. */
+  const sendTailorText = useCallback(async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || busy) return;
+    setInput('');
+    await appendMessage('tailor', 'text', text);
+    const next = applyChatText(briefState, text, {
+      fabricLocked,
+      job: contextJob ? { customerName: contextJob.customerName, customerPhone: contextJob.customerPhone } : undefined,
+    });
+    setBriefState(next);
+
+    // After samples, replies are fine-tune instructions on the chosen sample.
+    if (stage === 'samples' && activeConcept) {
+      if (/^change colour$/i.test(text)) {
+        setPendingColourChange(true);
+        setStage('colour');
+        await appendMessage('ai', 'text', 'Which colour should it become?');
+        return;
+      }
+      await appendMessage('ai', 'text', `Got it — ${text.charAt(0).toLowerCase()}${text.slice(1)}. Making a new version…`);
+      await runGeneration({ parentConcept: activeConcept, editInstruction: text, briefOverride: next.brief });
+      return;
+    }
+    if (pendingColourChange && activeConcept) {
+      setPendingColourChange(false);
+      await appendMessage('ai', 'text', `Changing it to ${text.toLowerCase()}…`);
+      await runGeneration({
+        parentConcept: activeConcept,
+        editInstruction: `Change the main colour of the outfit to ${text}. Keep everything else exactly the same.`,
+        briefOverride: next.brief,
+      });
+      return;
+    }
+
+    const upcoming = nextStage(next, entryMode);
+    if (upcoming === 'understanding') {
+      await showUnderstanding(next);
+    } else {
+      setStage(upcoming);
+      setBusy('thinking');
+      setTimeout(async () => {
+        setBusy(null);
+        await appendMessage('ai', 'text', questionForStage(upcoming, next.brief.outfitType));
+      }, 350);
+    }
+  }, [busy, briefState, fabricLocked, contextJob, stage, activeConcept, pendingColourChange,
+      appendMessage, runGeneration, showUnderstanding, entryMode]);
+
+  const handleOptionTap = useCallback(async (option: ChatOption) => {
+    if (busy) return;
+    setLastTapped(option.id);
+    setTimeout(() => setLastTapped(null), 600);
+    if (option.action === 'add-fabric-photo' || option.action === 'add-style-photo') {
+      handlePickPhoto(option.action === 'add-fabric-photo' ? 'fabric' : 'outfit');
+      return;
+    }
+    await sendTailorText(option.sendText ?? option.label);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, sendTailorText]);
+
+  const handlePickPhoto = useCallback(async (role: ReferenceRole) => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Photo access needed', 'Allow photo-library access to add design references.');
+        Alert.alert('Photo access needed', 'Allow photo access so Studio can use your fabric or style photo.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -353,321 +505,108 @@ const TailorStudioScreen: React.FC = () => {
         quality: 0.85,
       });
       if (result.canceled || !result.assets?.[0]) return;
-      // Persist out of the cache so the reference survives until generation.
       const uri = await persistPhoto(result.assets[0].uri);
-      setReferences((current) => [
-        ...current.filter((item) => item.role !== role),
-        { role, uri },
-      ]);
-    } catch (error) {
-      Alert.alert('Could not add photo', error instanceof Error ? error.message : 'Please try again.');
-    }
-  }, []);
-
-  // ── Generation ───────────────────────────────────────────────────────────
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatingLabel, setGeneratingLabel] = useState('');
-  const [editText, setEditText] = useState('');
-
-  const buildBrief = useCallback(
-    () => ({
-      outfitType: outfitType.trim() || undefined,
-      style: style.trim() || undefined,
-      fabric: fabric.trim() || undefined,
-      colour: colour.trim() || undefined,
-      colours: Object.values(colours).some(Boolean) ? colours : undefined,
-      placements: placements.length ? placements.slice(0,3) : undefined,
-      entryMode,
-      occasion: occasion.trim() || undefined,
-      styleMode,
-      fitLanguage: fitLanguage || undefined,
-      notes: notes.trim() || undefined,
-    }),
-    [outfitType, style, fabric, colour, colours, placements, entryMode, occasion, styleMode, fitLanguage, notes]
-  );
-
-  const liveSummary = briefSummaryLine(buildBrief());
-  const applyPastJob = useCallback((pastJob: (typeof jobs)[number]) => {
-    const raw = buildBriefFromJob(pastJob, getMeasurementsByCustomer(pastJob.customerId));
-    setStarterJobId(pastJob.id);
-    setOutfitType(raw.outfitType ?? pastJob.outfitType ?? '');
-    setStyle(raw.style ?? pastJob.style ?? '');
-    setFabric(raw.fabric ?? pastJob.fabric ?? '');
-    setNotes(raw.notes ?? '');
-    setPastJobOpen(false);
-  }, [jobs, getMeasurementsByCustomer]);
-  const saveConceptToJob = useCallback(async (targetJob: (typeof jobs)[number]) => {
-    if (!activeConcept || !selectedImage) return;
-    try {
-      await patchConcept(activeConcept, { jobId: targetJob.id, customerId: targetJob.customerId, status:'approved', selectedImageId:selectedImage.id });
-      const existing = await db.getJobImages(targetJob.id);
-      if (!existing.some(img=>img.category==='approved_design'&&img.uri===selectedImage.uri)) {
-        await db.addJobImage({id:generateId(),jobId:targetJob.id,category:'approved_design',uri:selectedImage.uri,caption:'Approved AI design sample',sourceConceptId:activeConcept.id,createdAt:new Date().toISOString()});
-      }
-      setSaveJobOpen(false);
-      Alert.alert('Saved to job', `This design is now in the gallery for ${targetJob.customerName}'s ${targetJob.outfitType}.`);
-    } catch { Alert.alert('Could not save', 'Something went wrong saving this design to the job. Please try again.'); }
-  }, [activeConcept, selectedImage, patchConcept]);
-  const downscaledReferences = useCallback(async () => {
-    const out: { base64: string; mimeType: string; role: ReferenceRole }[] = [];
-    for (const reference of references) {
-      const downscaled = await downscaleReference(reference.uri);
-      out.push({ base64: downscaled.base64, mimeType: downscaled.mimeType, role: reference.role });
-    }
-    return out;
-  }, [references]);
-
-  /**
-   * Shared generate path for a fresh concept and a fine-tuned new version.
-   * Saves every returned sample to permanent storage, then writes one
-   * concept row holding all of them.
-   */
-  const runGeneration = useCallback(
-    async (options: { parentConcept?: ConceptView; editInstruction?: string }) => {
-      if (isGenerating) return;
-      if (!outfitType.trim()) {
-        Alert.alert('Outfit needed', 'Add the outfit type (for example Agbada or Gown) before generating samples.');
-        return;
-      }
-      setIsGenerating(true);
-      setGeneratingLabel(
-        options.parentConcept
-          ? 'Generating a new version… this can take up to a minute'
-          : 'Generating 4 samples… this can take up to a minute'
+      setReferences((current) => [...current.filter((r) => r.role !== role), { role, uri }]);
+      await appendMessage(
+        'tailor', 'photo',
+        role === 'fabric' ? 'Here is the fabric.' : 'Here is the style I mean.',
+        { imageUri: uri, payloadJson: JSON.stringify({ photoRole: role }) }
       );
-      try {
-        const referenceImages = await downscaledReferences();
-        let parentImage: { base64: string; mimeType: string } | undefined;
-        if (options.parentConcept) {
-          const parent = selectedImageOf(options.parentConcept);
-          if (!parent) {
-            Alert.alert('No sample selected', 'Select a sample first, then generate a new version of it.');
-            return;
-          }
-          parentImage = await readImageBase64(parent.uri);
-        }
-
-        const result = await generateDesign({
-          brief: buildBrief(),
-          referenceImages: referenceImages.length ? referenceImages : undefined,
-          parentImage,
-          editInstruction: options.editInstruction,
-          count: 4,
-          aspectRatio: '3:4',
-        });
-
-        if (!result.images?.length) {
-          Alert.alert(
-            'No samples returned',
-            'The image service returned no samples this time. Nothing was saved — please try again.'
-          );
-          return;
-        }
-
-        const prompt = result.prompt || notes.trim() || outfitType.trim();
-        const savedImages: GeneratedImage[] = [];
-        for (const image of result.images) {
-          try {
-            const uri = await saveGeneratedImage(image.base64, image.mimeType);
-            savedImages.push({
-              id: generateId(),
-              uri,
-              prompt,
-              provider: 'tailor-studio',
-              createdAt: new Date().toISOString(),
-            });
-          } catch {
-            // Counted below as a partial result rather than losing the rest.
-          }
-        }
-        if (!savedImages.length) {
-          Alert.alert('Could not save samples', 'Samples were generated but could not be saved on this phone. Check storage space and try again.');
-          return;
-        }
-
-        const concept: ConceptView = {
-          id: generateId(),
-          jobId,
-          customerId,
-          parentConceptId: options.parentConcept?.id,
-          prompt,
-          images: savedImages,
-          outfitType: outfitType.trim(),
-          colorNotes: colour.trim() || undefined,
-          fabricNotes: fabric.trim() || undefined,
-          styleMode,
-          colour: colour.trim() || undefined,
-          occasion: occasion.trim() || undefined,
-          briefJson: serializeBrief(buildBrief()),
-          status: 'draft',
-          favourite: false,
-          selectedImageId: savedImages[0].id,
-          createdAt: new Date().toISOString(),
-        };
-
-        await db.createStudioConcept(concept);
-        setConcepts((prev) => [concept, ...prev]);
-        setActiveConceptId(concept.id);
-        setSelectedImageId(savedImages[0].id);
-        if (options.parentConcept) setEditText('');
-
-        if (result.credits && typeof result.credits.remainingToday === 'number') {
-          setCredits(result.credits);
-          setCreditErrorKind(null);
+      if (stage === 'samples') {
+        await appendMessage('ai', 'text', 'Got the photo. Tell me what to change, or tap an option below.');
+      } else if (stage === 'understanding') {
+        await appendMessage('ai', 'text', 'Got the photo — I will use it for the samples. Ready when you are.');
+      } else {
+        const upcoming = nextStage(briefState, entryMode);
+        if (upcoming === 'understanding') {
+          await showUnderstanding(briefState);
         } else {
-          refreshConfigAndCredits();
+          await appendMessage('ai', 'text', `Got the photo. ${questionForStage(upcoming, briefState.brief.outfitType)}`);
         }
-
-        const shortfall = 4 - savedImages.length;
-        if (result.partial || shortfall > 0) {
-          Alert.alert(
-            'Some samples missing',
-            `Got ${savedImages.length} of 4 samples${result.failures?.length ? ` (${result.failures.length} failed)` : ''}. The saved samples are ready below — generate again if you need more options.`
-          );
-        }
-      } catch (error) {
-        const { title, message, kind } = describeStudioError(error);
-        if (kind === 'daily_limit') refreshConfigAndCredits();
-        Alert.alert(title, message);
-      } finally {
-        setIsGenerating(false);
-        setGeneratingLabel('');
       }
-    },
-    [
-      isGenerating, outfitType, downscaledReferences, buildBrief, notes, colour,
-      fabric, styleMode, occasion, jobId, customerId, refreshConfigAndCredits,
-    ]
-  );
-
-  const handleGenerate = useCallback(async () => {
-    if (!outfitType.trim()) {
-      Alert.alert('Outfit needed', 'Add the outfit type (for example Agbada or Gown) before making samples.');
-      return;
-    }
-    setPreviewBusy(true);
-    try {
-      const { plainSummary } = await refineBrief(buildBrief());
-      setBriefPreview(plainSummary);
     } catch {
-      // If the preview cannot load, go straight to samples rather than
-      // blocking the tailor.
-      runGeneration({});
-    } finally {
-      setPreviewBusy(false);
+      Alert.alert('Could not add photo', 'Please try again.');
     }
-  }, [outfitType, buildBrief, runGeneration]);
+  }, [appendMessage, stage, briefState, entryMode, showUnderstanding]);
 
-  const handleFineTune = useCallback(() => {
-    if (!activeConcept) return;
-    const instruction = editText.trim();
-    if (!instruction) {
-      Alert.alert('Describe the change', 'Tap a fine-tune chip or type what should change, then generate a new version.');
-      return;
-    }
-    runGeneration({ parentConcept: activeConcept, editInstruction: instruction });
-  }, [activeConcept, editText, runGeneration]);
+  const handleMakeSamples = useCallback(async () => {
+    if (busy) return;
+    await appendMessage('tailor', 'text', 'Make 4 samples');
+    await runGeneration({});
+  }, [busy, appendMessage, runGeneration]);
 
-  /**
-   * Tapping a fine-tune chip puts its instruction in the edit box (appending
-   * when the tailor already typed something). Colour/fabric chips take their
-   * value from the brief fields; without one, the box is prefilled for the
-   * tailor to finish the sentence.
-   */
-  const handleChipPress = useCallback(
-    (chip: (typeof FINE_TUNE_CHIPS)[number]) => {
-      let instruction: string;
-      try {
-        const value =
-          chip.category === 'colour' ? colour : chip.category === 'fabric' ? fabric : undefined;
-        instruction = applyChipInstruction(chip, value?.trim() || undefined);
-      } catch {
-        const prefix = chip.instruction.split('{value}')[0];
-        setEditText(prefix);
-        Alert.alert(
-          chip.label,
-          `Finish the sentence in the box below — for example "${prefix}${chip.valuePlaceholder?.replace(/^e\.g\.\s*/, '') ?? 'your choice'}".`
-        );
+  const handleChangeSomething = useCallback(async () => {
+    await appendMessage('ai', 'text', 'No problem — tell me what to change, in your own words.');
+    inputRef.current?.focus();
+  }, [appendMessage]);
+
+  const handleRetry = useCallback(async (message: StudioChatMessageRecord) => {
+    const payload = payloadOf(message);
+    if (payload.retry === 'iterate' && payload.parentConceptId) {
+      const parent = concepts.find((c) => c.id === payload.parentConceptId) ?? activeConcept;
+      if (parent) {
+        await runGeneration({ parentConcept: parent, editInstruction: payload.editInstruction ?? undefined });
         return;
       }
-      setEditText((current) => {
-        const trimmed = current.trim();
-        if (!trimmed) return instruction;
-        if (trimmed.includes(instruction)) return current;
-        // Box holds only another chip's instruction: replace, don't stack.
-        if (FINE_TUNE_CHIPS.some((other) => other.instruction === trimmed)) return instruction;
-        return `${trimmed} ${instruction}`;
-      });
-    },
-    [colour, fabric]
-  );
-
-  // ── Selected-sample actions ──────────────────────────────────────────────
-  const [actionBusy, setActionBusy] = useState<string | null>(null);
-
-  const handleToggleFavourite = useCallback(async () => {
-    if (!activeConcept || actionBusy) return;
-    setActionBusy('favourite');
-    try {
-      await patchConcept(activeConcept, { favourite: !isFavourite(activeConcept) });
-    } catch {
-      Alert.alert('Could not save', 'The favourite change could not be saved on this phone.');
-    } finally {
-      setActionBusy(null);
     }
-  }, [activeConcept, actionBusy, patchConcept]);
+    await runGeneration({});
+  }, [concepts, activeConcept, runGeneration]);
 
-  const handleSetStatus = useCallback(
-    async (status: ConceptStatus) => {
-      if (!activeConcept || actionBusy) return;
-      setActionBusy(`status:${status}`);
-      try {
-        await patchConcept(activeConcept, { status });
-      } catch {
-        Alert.alert('Could not save', 'The status change could not be saved on this phone.');
-      } finally {
-        setActionBusy(null);
-      }
-    },
-    [activeConcept, actionBusy, patchConcept]
-  );
-
+  // ── Sample actions (options sheet) ───────────────────────────────────────
   const handleApprove = useCallback(async () => {
     if (!activeConcept || !selectedImage || actionBusy) return;
     setActionBusy('approve');
     try {
       await patchConcept(activeConcept, { status: 'approved', selectedImageId: selectedImage.id });
-      if (!jobId) {
-        Alert.alert(
-          'Approved',
-          'Marked approved. Open Tailor Studio from a job to also save the sample into that job gallery.'
-        );
-        return;
+      sendStudioFeedback('approved');
+      if (jobId) {
+        const existing = await db.getJobImages(jobId);
+        if (!existing.some((img) => img.category === 'approved_design' && img.uri === selectedImage.uri)) {
+          await db.addJobImage({
+            id: generateId(), jobId, category: 'approved_design', uri: selectedImage.uri,
+            caption: 'Approved AI design sample', sourceConceptId: activeConcept.id,
+            createdAt: new Date().toISOString(),
+          });
+        }
+        await appendMessage('ai', 'text', 'Approved and saved to this job. The customer direction is locked in.');
+      } else {
+        await appendMessage('ai', 'text', 'Approved. Use the options on the sample to save it to a job whenever you are ready.');
       }
-      const existing = await db.getJobImages(jobId);
-      const alreadySaved = existing.some(
-        (img) => img.category === 'approved_design' && img.uri === selectedImage.uri
-      );
-      if (alreadySaved) {
-        Alert.alert('Approved', 'This sample is already in the job gallery as the approved design.');
-        return;
-      }
-      await db.addJobImage({
-        id: generateId(),
-        jobId,
-        category: 'approved_design',
-        uri: selectedImage.uri,
-        caption: 'Approved AI design sample',
-        sourceConceptId: activeConcept.id,
-        createdAt: new Date().toISOString(),
-      });
-      Alert.alert('Approved', 'Saved to the job gallery as the approved design.');
     } catch {
       Alert.alert('Could not approve', 'Something went wrong saving the approval. Please try again.');
     } finally {
       setActionBusy(null);
     }
-  }, [activeConcept, selectedImage, actionBusy, patchConcept, jobId]);
+  }, [activeConcept, selectedImage, actionBusy, patchConcept, jobId, appendMessage]);
+
+  const handleShare = useCallback(async () => {
+    if (!activeConcept || !selectedImage || actionBusy) return;
+    setActionBusy('share');
+    try {
+      const caption = whatsappCaption({
+        customerName: customer?.name ?? job?.customerName ?? '',
+        outfitType: activeConcept.outfitType ?? briefState.brief.outfitType,
+        shopName: settings?.shopName || undefined,
+      });
+      const result = await shareImage(selectedImage.uri, caption);
+      if (result.shared) {
+        const message = [result.captionNote, caption].filter(Boolean).join('\n\n');
+        if (conceptStatus(activeConcept) !== 'approved') {
+          Alert.alert('Sample shared', `${message}\n\nMark this design as Sent?`, [
+            { text: 'Not yet', style: 'cancel' },
+            { text: 'Mark sent', onPress: () => { patchConcept(activeConcept, { status: 'sent' }).catch(() => {}); } },
+          ]);
+        } else {
+          Alert.alert('Sample shared', message);
+        }
+      }
+    } catch (error) {
+      Alert.alert('Could not share', error instanceof Error ? error.message : 'Sharing is not available right now.');
+    } finally {
+      setActionBusy(null);
+    }
+  }, [activeConcept, selectedImage, actionBusy, customer?.name, job?.customerName,
+      briefState.brief.outfitType, settings?.shopName, patchConcept]);
 
   const handleDownload = useCallback(async () => {
     if (!selectedImage || actionBusy) return;
@@ -676,1273 +615,903 @@ const TailorStudioScreen: React.FC = () => {
       await saveToGallery(selectedImage.uri);
       Alert.alert('Saved', 'The sample was saved to your phone gallery.');
     } catch (error) {
-      Alert.alert(
-        'Could not save to gallery',
-        error instanceof Error ? error.message : 'Allow photo-library access and try again.'
-      );
+      Alert.alert('Could not save to gallery', error instanceof Error ? error.message : 'Allow photo access and try again.');
     } finally {
       setActionBusy(null);
     }
   }, [selectedImage, actionBusy]);
 
-  const handleShare = useCallback(async () => {
-    if (!activeConcept || !selectedImage || actionBusy) return;
-    setActionBusy('share');
+  const handleFeedback = useCallback(async (outcome: 'approved' | 'rejected') => {
+    if (!activeConcept) return;
+    setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: outcome }));
+    sendStudioFeedback(outcome);
+    await appendMessage('ai', 'text', outcome === 'approved'
+      ? 'Noted — more like this one next time.'
+      : 'Noted — I will steer away from this direction.');
+  }, [activeConcept, appendMessage]);
+
+  const handleReport = useCallback(async () => {
+    sendStudioFeedback('rejected');
+    await appendMessage('ai', 'text', 'Thank you — that sample has been reported and will not guide future designs.');
+  }, [appendMessage]);
+
+  const handleSetStatus = useCallback(async (status: ConceptStatus) => {
+    if (!activeConcept || actionBusy) return;
+    setActionBusy(`status:${status}`);
     try {
-      const caption = whatsappCaption({
-        customerName: customer?.name ?? job?.customerName ?? '',
-        outfitType: activeConcept.outfitType ?? outfitType,
-        shopName: settings?.shopName || undefined,
-      });
-      const result = await shareImage(selectedImage.uri, caption);
-      if (result.shared) {
-        // The share sheet cannot attach text to an image, so show the
-        // caption for the tailor to paste into the chat, and offer to
-        // track the concept as Sent.
-        const message = [result.captionNote, caption].filter(Boolean).join('\n\n');
-        if (conceptStatus(activeConcept) !== 'approved') {
-          Alert.alert('Sample shared', `${message}\n\nMark this concept as Sent?`, [
-            { text: 'Not yet', style: 'cancel' },
-            {
-              text: 'Mark sent',
-              onPress: () => {
-                patchConcept(activeConcept, { status: 'sent' }).catch(() => {});
-              },
-            },
-          ]);
-        } else {
-          Alert.alert('Sample shared', message);
-        }
-      }
-    } catch (error) {
-      Alert.alert(
-        'Could not share',
-        error instanceof Error ? error.message : 'Sharing is not available right now.'
-      );
+      await patchConcept(activeConcept, { status });
+    } catch {
+      Alert.alert('Could not save', 'The change could not be saved on this phone.');
     } finally {
       setActionBusy(null);
     }
-  }, [activeConcept, selectedImage, actionBusy, customer?.name, job?.customerName, outfitType, settings?.shopName, patchConcept]);
+  }, [activeConcept, actionBusy, patchConcept]);
 
-  const toggleCompare = useCallback((conceptId: string) => {
-    setCompareIds((prev) => {
-      if (prev.includes(conceptId)) return prev.filter((id) => id !== conceptId);
-      // Keep at most two; the newest pick replaces the oldest.
-      return [...prev.slice(-1), conceptId];
-    });
+  const saveConceptToJob = useCallback(async (targetJob: (typeof jobs)[number]) => {
+    if (!activeConcept || !selectedImage) return;
+    try {
+      await patchConcept(activeConcept, {
+        jobId: targetJob.id, customerId: targetJob.customerId,
+        status: 'approved', selectedImageId: selectedImage.id,
+      });
+      const existing = await db.getJobImages(targetJob.id);
+      if (!existing.some((img) => img.category === 'approved_design' && img.uri === selectedImage.uri)) {
+        await db.addJobImage({
+          id: generateId(), jobId: targetJob.id, category: 'approved_design', uri: selectedImage.uri,
+          caption: 'Approved AI design sample', sourceConceptId: activeConcept.id,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      setSaveJobOpen(false);
+      await appendMessage('ai', 'text', `Saved to ${targetJob.customerName.split(/\s+/)[0]}'s ${targetJob.outfitType.toLowerCase()} job.`);
+    } catch {
+      Alert.alert('Could not save', 'Something went wrong saving this design to the job. Please try again.');
+    }
+  }, [activeConcept, selectedImage, patchConcept, appendMessage]);
+
+  const startNewChat = useCallback(async (starter?: (typeof jobs)[number]) => {
+    const key = `free:${generateId()}`;
+    setStarterJobId(starter?.id ?? null);
+    setSavedChat(false);
+    savedChatRef.current = false;
+    sessionConceptIdsRef.current = [];
+    setThreadKey(key);
+    loadedThreadRef.current = key;
+    setMessages([]);
+    setSelected(null);
+    setReferences([]);
+    setPendingColourChange(false);
+    const base: StudioBrief = starter
+      ? { ...buildBriefFromJob(starter, getMeasurementsByCustomer(starter.customerId)), entryMode: 'free' }
+      : { entryMode: 'free' };
+    const fresh = replayConversation(base, []);
+    setBriefState(fresh);
+    setStage(nextStage(fresh, 'free'));
+    const greeting: StudioChatMessageRecord = {
+      id: generateId(), threadKey: key, role: 'ai', kind: 'text',
+      text: starter
+        ? `Starting from that ${(starter.outfitType || 'outfit').toLowerCase()} — tell me what design you want this time.`
+        : 'What are we designing today? Tap an outfit, type it, or add a photo. Save the chat from the options if you want to keep it.',
+      createdAt: new Date().toISOString(),
+    };
+    setMessages([greeting]);
+    // Unsaved tinkering stays in memory until Save chat.
+  }, [getMeasurementsByCustomer]);
+
+  const clearThread = useCallback(async () => {
+    await db.clearStudioChatThread(threadKey).catch(() => {});
+    setSelected(null);
+    setReferences([]);
+    setPendingColourChange(false);
+    const fresh = replayConversation(baseBrief, [], { fabricLocked });
+    setBriefState(fresh);
+    setStage(nextStage(fresh, entryMode));
+    const greeting: StudioChatMessageRecord = {
+      id: generateId(), threadKey, role: 'ai', kind: 'text',
+      text: greetingText(), createdAt: new Date().toISOString(),
+    };
+    setMessages([greeting]);
+    if (entryMode === 'job' || savedChatRef.current) db.addStudioChatMessage(greeting).catch(() => {});
+  }, [threadKey, baseBrief, fabricLocked, entryMode, greetingText]);
+
+
+  // ── Session rules: job chats persist; tinkering saved only on request ────
+  const tailorMessageCount = messages.filter((m) => m.role === 'tailor').length;
+  const sampleCount = messages.filter((m) => m.kind === 'samples').length;
+  const warnOnLeave = shouldWarnOnLeave({
+    entryMode, saved: savedChat, tailorMessageCount, sampleCount,
+  });
+  const warnRef = useRef(false);
+  warnRef.current = warnOnLeave;
+
+  const saveChat = useCallback(async () => {
+    const now = new Date().toISOString();
+    for (const message of messages) {
+      await db.addStudioChatMessage(message).catch(() => {});
+    }
+    const existing = await db.getStudioChatThread(threadKey).catch(() => null);
+    await db.upsertStudioChatThread({
+      threadKey,
+      title: existing?.title ?? savedChatTitle(messages),
+      saved: true,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }).catch(() => {});
+    setSavedChat(true);
+    savedChatRef.current = true;
+    await appendMessage('ai', 'text', 'Chat saved. Find it any time in Saved chats.');
+  }, [messages, threadKey, appendMessage]);
+
+  const discardUnsaved = useCallback(async () => {
+    // Unsaved tinkering is lost, including its samples — except designs
+    // already saved into a job, which belong to that job now.
+    for (const conceptId of sessionConceptIdsRef.current) {
+      const concept = concepts.find((c) => c.id === conceptId);
+      if (concept && !concept.jobId) {
+        await db.deleteStudioConcept(conceptId).catch(() => {});
+      }
+    }
+    sessionConceptIdsRef.current = [];
+  }, [concepts]);
+
+  const confirmLeave = useCallback((action: () => void) => {
+    if (!warnRef.current) { action(); return; }
+    pendingLeaveRef.current = action;
+    setLeaveOpen(true);
   }, []);
 
-  const compareConcepts = compareIds
-    .map((id) => concepts.find((c) => c.id === id))
-    .filter((c): c is ConceptView => !!c);
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
+      if (allowLeaveRef.current || !warnRef.current) return;
+      e.preventDefault();
+      confirmLeave(() => navigation.dispatch(e.data.action));
+    });
+    return unsubscribe;
+  }, [navigation, confirmLeave]);
 
-  // ── Header / credit chip text ────────────────────────────────────────────
-  const headerSubtitle = job
-    ? `${job.customerName} · ${job.outfitType}`
-    : customer
-      ? `${customer.name} · design samples`
-      : 'Design samples for any outfit';
-
-  const creditChip = (() => {
-    if (checkingSamples && !credits) return { label: 'Opening Studio…', tone: 'muted' as const };
-    if (credits) {
-      const left = Math.max(0, credits.remainingToday);
-      return {
-        label: left === 1 ? '1 sample left today' : `${left} samples left today`,
-        tone: left > 0 ? ('ok' as const) : ('warn' as const),
-      };
+  const openSavedChats = useCallback(async () => {
+    const list = await db.listSavedStudioChats().catch(() => [] as StudioChatThreadRecord[]);
+    setSavedChats(list);
+    const thumbs: Record<string, string> = {};
+    for (const thread of list) {
+      const history = await db.getStudioChatMessages(thread.threadKey).catch(() => []);
+      const samples = [...history].reverse().find((m) => m.kind === 'samples' && m.conceptId);
+      const concept = concepts.find((c) => c.id === samples?.conceptId)
+        ?? (samples?.conceptId ? await db.getStudioConceptById(samples.conceptId).catch(() => null) : null);
+      const image = concept ? selectedImageOf(concept) : undefined;
+      if (image) thumbs[thread.threadKey] = image.uri;
     }
-    if (creditErrorKind === 'daily_limit') return { label: '0 samples left today', tone: 'warn' as const };
-    return { label: 'Studio needs internet', tone: 'warn' as const };
-  })();
+    setSavedThumbs(thumbs);
+    setSavedListOpen(true);
+  }, [concepts]);
 
-  const knownZeroCredits = !!credits && credits.remainingToday <= 0;
-  const generateDisabled = isGenerating || previewBusy || knownZeroCredits;
+  const resumeSavedChat = useCallback((thread: StudioChatThreadRecord) => {
+    const open = async () => {
+      setSavedListOpen(false);
+      setStarterJobId(null);
+      setThreadKey(thread.threadKey);
+      setSavedChat(true);
+      savedChatRef.current = true;
+      sessionConceptIdsRef.current = [];
+      loadedThreadRef.current = thread.threadKey;
+      await loadThread(thread.threadKey);
+    };
+    if (thread.threadKey === threadKey) { setSavedListOpen(false); return; }
+    confirmLeave(open);
+  }, [threadKey, confirmLeave, loadThread]);
 
-  // Every secondary sample action lives in one menu (section ⋯, header ⋯,
-  // or long-press a sample). Approve is the only standing action.
-  const sampleActions: OptionAction[] = activeConcept ? [
-    { label: isFavourite(activeConcept) ? 'Remove favourite' : 'Favourite', icon: isFavourite(activeConcept) ? 'star' : 'star-outline', disabled: !!actionBusy, onPress: handleToggleFavourite },
-    { label: 'Share on WhatsApp', hint: 'Send the selected sample to the customer', icon: 'logo-whatsapp', disabled: !!actionBusy || !selectedImage, onPress: handleShare },
-    { label: 'Download sample', icon: 'download-outline', disabled: !!actionBusy || !selectedImage, onPress: handleDownload },
-    ...(!jobId ? [{ label: 'Save to a job', icon: 'briefcase-outline', disabled: !selectedImage, onPress: () => setSaveJobOpen(true) }] : []),
-    { label: feedbackGiven[activeConcept.id] === 'approved' ? 'Liked — thanks' : 'This works', hint: 'Tell Studio this direction is right', icon: 'thumbs-up-outline', disabled: !!feedbackGiven[activeConcept.id], onPress: () => { setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'approved' })); sendStudioFeedback('approved'); } },
-    { label: feedbackGiven[activeConcept.id] === 'rejected' ? 'Noted — thanks' : 'Not right', hint: 'Tell Studio this direction missed', icon: 'thumbs-down-outline', disabled: !!feedbackGiven[activeConcept.id], onPress: () => { setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'rejected' })); sendStudioFeedback('rejected'); } },
+  const deleteSavedChat = useCallback((thread: StudioChatThreadRecord) => {
+    Alert.alert('Delete saved chat?', `"${thread.title}" will be removed from Saved chats.`, [
+      { text: 'Keep it', style: 'cancel' },
+      {
+        text: 'Delete chat', style: 'destructive',
+        onPress: async () => {
+          await db.deleteStudioChatThread(thread.threadKey).catch(() => {});
+          setSavedChats((prev) => prev.filter((t) => t.threadKey !== thread.threadKey));
+          if (thread.threadKey === threadKey) setSavedChat(false);
+        },
+      },
+    ]);
+  }, [threadKey]);
+
+  const renameSavedChat = useCallback(async () => {
+    if (!renameTarget || !renameText.trim()) return;
+    const updated = { ...renameTarget, title: renameText.trim(), updatedAt: new Date().toISOString() };
+    await db.upsertStudioChatThread(updated).catch(() => {});
+    setSavedChats((prev) => prev.map((t) => (t.threadKey === updated.threadKey ? updated : t)));
+    setRenameTarget(null);
+  }, [renameTarget, renameText]);
+
+  const menuActions: OptionAction[] = [
+    ...(entryMode === 'free'
+      ? [
+          ...(savedChat
+            ? [{ label: 'Chat saved', icon: 'checkmark-circle-outline', selected: true, onPress: () => {} }]
+            : [{ label: 'Save chat', hint: 'Keep this conversation and its samples', icon: 'folder-outline', onPress: saveChat }]),
+          { label: 'Saved chats', icon: 'chat-outline', onPress: openSavedChats },
+          { label: 'Use a past job as starting point', icon: 'briefcase-outline', onPress: () => confirmLeave(() => setPastJobOpen(true)) },
+          { label: 'Start a new design chat', icon: 'add-circle-outline', onPress: () => confirmLeave(() => startNewChat()) },
+        ]
+      : []),
+    ...(entryMode === 'free' && activeConcept && selectedImage
+      ? [{ label: 'Save this design to a job', icon: 'folder-outline', onPress: () => setSaveJobOpen(true) }]
+      : []),
+    { label: 'Add fabric photo', icon: 'camera', onPress: () => handlePickPhoto('fabric') },
+    { label: 'Add style photo', icon: 'image-outline', onPress: () => handlePickPhoto('outfit') },
+    { label: 'Start this chat again', icon: 'refresh-outline', destructive: true, onPress: clearThread },
+  ];
+
+  const sampleActions: OptionAction[] = activeConcept && selectedImage ? [
+    {
+      label: conceptStatus(activeConcept) === 'approved' ? 'Approved design' : 'Use this design',
+      hint: jobId ? 'Approve and save to this job' : 'Mark this as the chosen design',
+      icon: 'checkmark-circle-outline',
+      selected: conceptStatus(activeConcept) === 'approved',
+      onPress: handleApprove,
+    },
+    {
+      label: 'Fine-tune this one',
+      hint: 'Tell Studio what to change',
+      icon: 'create-outline',
+      onPress: async () => {
+        await appendMessage('ai', 'text', 'Tell me what to change on this one — sleeves, colour, embroidery…');
+        inputRef.current?.focus();
+      },
+    },
+    { label: 'Share to WhatsApp', icon: 'logo-whatsapp', onPress: handleShare },
+    { label: 'Download sample', icon: 'download-outline', onPress: handleDownload },
+    ...(entryMode === 'free'
+      ? [{ label: 'Save to a job', icon: 'folder-outline', onPress: () => setSaveJobOpen(true) }]
+      : []),
+    {
+      label: 'This works',
+      icon: 'thumbs-up-outline',
+      selected: feedbackGiven[activeConcept.id] === 'approved',
+      onPress: () => handleFeedback('approved'),
+    },
+    {
+      label: 'Not right',
+      icon: 'thumbs-down-outline',
+      selected: feedbackGiven[activeConcept.id] === 'rejected',
+      onPress: () => handleFeedback('rejected'),
+    },
+    ...nextConceptStatuses(conceptStatus(activeConcept))
+      .filter((s) => s !== 'approved')
+      .map((s) => ({
+        label: s === 'sent' ? 'Mark as Sent' : s === 'changes_requested' ? 'Mark Changes requested' : 'Back to Draft',
+        icon: 'time-outline',
+        onPress: () => handleSetStatus(s),
+      })),
+    { label: 'Report this sample', icon: 'warning-outline', destructive: true, onPress: handleReport },
   ] : [];
 
-  const tileWidth = Math.floor((windowWidth - ScreenLayout.gutter * 2 - CardLayout.gap) / 2);
+  const collageOptions = optionsForStage(stage, entryMode);
+
+  // ── Rendering ────────────────────────────────────────────────────────────
+  const renderSamplesBubble = (message: StudioChatMessageRecord) => {
+    const concept = concepts.find((c) => c.id === message.conceptId);
+    return (
+      <View style={styles.samplesCard}>
+        <Text style={styles.bubbleText}>{message.text}</Text>
+        {concept ? (
+          <>
+            <View style={styles.sampleGrid}>
+              {concept.images.map((image) => {
+                const isSelected = selected?.conceptId === concept.id && selected?.imageId === image.id;
+                return (
+                  <TouchableOpacity
+                    key={image.id}
+                    style={[styles.sampleTile, isSelected && styles.sampleTileSelected]}
+                    activeOpacity={Opacity.pressed}
+                    accessibilityRole="button"
+                    accessibilityLabel="Design sample. Tap for options."
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => {
+                      setSelected({ conceptId: concept.id, imageId: image.id });
+                      patchConcept(concept, { selectedImageId: image.id }).catch(() => {});
+                      setSampleSheetOpen(true);
+                    }}
+                    onLongPress={() => {
+                      setSelected({ conceptId: concept.id, imageId: image.id });
+                      setSampleSheetOpen(true);
+                    }}
+                  >
+                    <Image source={{ uri: image.uri }} style={styles.sampleImage} resizeMode="cover" />
+                    <View style={styles.sampleLabel}>
+                      <Text style={styles.sampleLabelText}>AI design sample</Text>
+                    </View>
+                    {isSelected ? (
+                      <View style={styles.sampleTick}>
+                        <SvgIcon name="checkmark" size={14} color={colors.onPrimary} />
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Text style={styles.disclaimer}>{SAMPLE_DISCLAIMER}</Text>
+            <View style={styles.sampleMetaRow}>
+              <Text style={styles.sampleMeta}>
+                {conceptStatus(concept) === 'draft' ? 'Not sent yet'
+                  : conceptStatus(concept) === 'sent' ? 'Sent to customer'
+                  : conceptStatus(concept) === 'approved' ? 'Approved'
+                  : 'Changes requested'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  const image = selectedImageOf(concept);
+                  if (image) setSelected({ conceptId: concept.id, imageId: image.id });
+                  setSampleSheetOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Sample options"
+                style={styles.sampleOptionsBtn}
+              >
+                <SvgIcon name="ellipsis-horizontal" size={20} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <Text style={styles.disclaimer}>These samples are in your design history.</Text>
+        )}
+      </View>
+    );
+  };
+
+  const renderMessage = (message: StudioChatMessageRecord) => {
+    if (message.role === 'tailor') {
+      return (
+        <View key={message.id} style={styles.tailorRow}>
+          <View style={styles.tailorBubble}>
+            {message.kind === 'photo' && message.imageUri ? (
+              <Image source={{ uri: message.imageUri }} style={styles.photoThumb} resizeMode="cover" />
+            ) : null}
+            <Text style={styles.tailorText}>{message.text}</Text>
+          </View>
+          <View style={styles.timeRow}>
+            <Text style={styles.timeText}>{timeLabel(message.createdAt)}</Text>
+            <SvgIcon name="checkmark-done" size={14} color={colors.primary} />
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View key={message.id} style={styles.aiRow}>
+        <View style={styles.aiAvatar}>
+          <SparkleIcon size={18} color={colors.onPrimary} />
+        </View>
+        <View style={styles.aiColumn}>
+          {message.kind === 'samples' ? renderSamplesBubble(message)
+          : message.kind === 'understanding' ? (
+            <View style={styles.understandingCard}>
+              <Text style={styles.understandingEyebrow}>HERE'S WHAT I UNDERSTOOD</Text>
+              <Text style={styles.understandingText}>{message.text}</Text>
+              <TouchableOpacity
+                style={[styles.makeSamplesBtn, (busy || knownZeroCredits) && styles.btnDisabled]}
+                disabled={!!busy || knownZeroCredits}
+                onPress={handleMakeSamples}
+                activeOpacity={Opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel="Make 4 samples"
+              >
+                <SparkleIcon size={16} color={colors.onPrimary} />
+                <Text style={styles.makeSamplesText}>
+                  {knownZeroCredits ? 'Samples used up today' : 'Make 4 samples'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleChangeSomething}
+                accessibilityRole="button"
+                accessibilityLabel="Change something"
+                style={styles.changeBtn}
+              >
+                <Text style={styles.changeText}>Change something</Text>
+                <SvgIcon name="chevron-forward" size={14} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+          ) : message.kind === 'error' ? (
+            <View style={styles.aiBubble}>
+              <Text style={styles.bubbleText}>{message.text}</Text>
+              <TouchableOpacity
+                onPress={() => handleRetry(message)}
+                disabled={!!busy}
+                accessibilityRole="button"
+                accessibilityLabel="Try again"
+                style={styles.retryBtn}
+              >
+                <SvgIcon name="refresh-outline" size={15} color={colors.primary} />
+                <Text style={styles.retryText}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.aiBubble}>
+              <Text style={styles.bubbleText}>{message.text}</Text>
+            </View>
+          )}
+          <Text style={styles.timeText}>AI Studio · {timeLabel(message.createdAt)}</Text>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenHeader
-        title="Design Studio"
-        subtitle={headerSubtitle}
-        onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs')}
+        title="AI Studio"
+        onBack={() => confirmLeave(() => {
+          allowLeaveRef.current = true;
+          if (jobId && navigation.canGoBack()) navigation.goBack();
+          else navigation.navigate('MainTabs');
+        })}
         backLabel="Back"
-        menuTitle="Design Studio"
-        menuActions={[
-          ...(entryMode === 'free' ? [{ label: 'Use a past job as starting point', icon: 'briefcase-outline', onPress: () => setPastJobOpen(true) }] : []),
-          ...sampleActions,
-          ...(compareConcepts.length === 2 ? [{ label: 'Compare selected versions', icon: 'layers-outline', onPress: () => setCompareOpen(true) }] : []),
-          { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('MainTabs') },
-        ]}
+        menuActions={menuActions}
+        menuTitle="AI Studio"
+        style={styles.header}
       />
+      <View style={styles.contextRow}>
+        <View style={styles.contextChip}>
+          <OutfitIcon outfitType={contextJob?.outfitType ?? briefState.brief.outfitType} size={16} color={colors.primary} />
+          <Text style={styles.contextChipText} numberOfLines={1}>{contextChip}</Text>
+          {fabricLocked ? <SvgIcon name="lock-closed-outline" size={13} color={colors.textSecondary} /> : null}
+        </View>
+        <View style={styles.samplesLeft}>
+          <View style={[styles.samplesDot, knownZeroCredits && styles.samplesDotWarn]} />
+          <Text style={styles.samplesLeftText}>{samplesLeftLabel}</Text>
+        </View>
+      </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
-        {/* ─── Brief: calm summary + one option row per decision ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>
-            {job ? `Brief for this ${job.outfitType}` : 'Brief'}
-          </Text>
-          <Text style={styles.briefSummary} accessibilityLabel={`Your design so far: ${liveSummary || 'not started yet'}`}>
-            {liveSummary || 'Tap an option below to shape your design.'}
-          </Text>
-          <View style={styles.samplesChip} accessibilityLabel={creditChip.label}>
-            <SvgIcon name="sparkles-outline" size={14} color={colors.primary} />
-            <Text style={styles.samplesChipText}>{creditChip.label}</Text>
-          </View>
-
-          <View style={styles.optionList}>
-            <BriefOptionRow
-              icon="shirt-outline"
-              label="Outfit"
-              value={outfitType || 'Choose outfit'}
-              muted={!outfitType}
-              onPress={() => setBriefSheet('outfit')}
-              styles={styles}
-              colors={colors}
-            />
-            <BriefOptionRow
-              icon="sparkles-outline"
-              label="Style"
-              value={[style, STYLE_MODES.find((m) => m.key === styleMode)?.label].filter(Boolean).join(' · ')}
-              onPress={() => setBriefSheet('style')}
-              styles={styles}
-              colors={colors}
-            />
-            {fabricLocked ? (
-              <BriefOptionRow
-                icon="lock-closed-outline"
-                label="Fabric for this job"
-                value={[fabric || 'No fabric recorded on this job', hasFabricPhoto ? 'From photo' : null, 'Locked to the customer’s fabric'].filter(Boolean).join(' · ')}
-                locked
-                styles={styles}
-                colors={colors}
-              />
-            ) : (
-              <BriefOptionRow
-                icon="layers-outline"
-                label="Fabric"
-                value={[fabric || 'Choose fabric', hasFabricPhoto ? 'From photo' : null].filter(Boolean).join(' · ')}
-                muted={!fabric && !hasFabricPhoto}
-                onPress={() => setBriefSheet('fabric')}
-                styles={styles}
-                colors={colors}
-              />
-            )}
-            <BriefOptionRow
-              icon="color-palette-outline"
-              label="Colours"
-              value={
-                [colours.main, colours.accent, colours.extra].filter(Boolean).join(' + ') ||
-                colour ||
-                'Choose colours'
-              }
-              muted={!colours.main && !colours.accent && !colours.extra && !colour}
-              colourDots={[colours.main, colours.accent, colours.extra]
-                .filter(Boolean)
-                .map((name) => COLOUR_SWATCHES.find((sw) => sw.name === name)?.hex)
-                .filter(Boolean) as string[]}
-              onPress={() => setBriefSheet('colours')}
-              styles={styles}
-              colors={colors}
-            />
-            <BriefOptionRow
-              icon="pin-outline"
-              label="Design placement"
-              value={placements.length ? placements.map(placementText).join(' · ') : 'None yet'}
-              muted={!placements.length}
-              onPress={() => setBriefSheet('placement')}
-              styles={styles}
-              colors={colors}
-            />
-            <BriefOptionRow
-              icon="calendar-outline"
-              label="Occasion"
-              value={occasion || 'Add occasion'}
-              muted={!occasion}
-              onPress={() => setBriefSheet('occasion')}
-              styles={styles}
-              colors={colors}
-            />
-            <BriefOptionRow
-              icon="image-outline"
-              label="Photos"
-              value={
-                references.length
-                  ? references.map((r) => (r.role === 'fabric' ? 'Fabric photo' : 'Outfit photo')).join(' · ')
-                  : 'Add photos'
-              }
-              muted={!references.length}
-              photoUris={references.map((r) => r.uri)}
-              onPress={() => setBriefSheet('photos')}
-              styles={styles}
-              colors={colors}
-            />
-            <BriefOptionRow
-              icon="create-outline"
-              label="Notes"
-              value={notes.trim() || 'Add a note'}
-              muted={!notes.trim()}
-              onPress={() => setBriefSheet('notes')}
-              styles={styles}
-              colors={colors}
-            />
-            <BriefOptionRow
-              icon="ruler-outline"
-              label="Fit guidance"
-              value={fitLanguage || 'No saved measurements yet'}
-              muted={!fitLanguage}
-              onPress={() => setBriefSheet('fit')}
-              styles={styles}
-              colors={colors}
-              last
-            />
-          </View>
-
-          <Text style={styles.privacyLine}>
-            Customer name and phone number are never sent with the brief.
-          </Text>
-        </View>
-
-        {/* ─── Active concept ─── */}
-        {activeConcept && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionLabel}>
-                {activeConcept.parentConceptId ? 'New version' : 'Samples'}
-                {activeVersion ? ` · Version ${activeVersion}` : ''}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
-                <View style={styles.statusPill}>
-                  <Text style={styles.statusPillText}>
-                    {STATUS_LABELS[conceptStatus(activeConcept)]}
-                  </Text>
-                </View>
-                <OptionsMenu
-                  title="Sample options"
-                  accessibilityLabel="More options for this sample"
-                  actions={sampleActions}
-                  style={{ marginRight: -Spacing.sm }}
-                />
-              </View>
-            </View>
-
-            <View style={styles.sampleGrid}>
-              {activeConcept.images.map((image, index) => {
-                const isSelected = selectedImage?.id === image.id;
-                return (
-                  <TouchableOpacity
-                    key={image.id}
-                    onPress={() => handleSelectImage(activeConcept, image)}
-                    onLongPress={() => { handleSelectImage(activeConcept, image); setSampleMenuOpen(true); }}
-                    accessibilityHint="Long press for sample options"
-                    style={[
-                      styles.sampleTile,
-                      { width: tileWidth },
-                      isSelected && styles.sampleTileSelected,
-                    ]}
-                    activeOpacity={Opacity.pressed}
-                    accessibilityRole="button"
-                    accessibilityLabel={`AI design sample ${index + 1}${isSelected ? ', selected' : ''}`}
-                    accessibilityState={{ selected: isSelected }}
-                  >
-                    <Image
-                      source={{ uri: image.uri }}
-                      style={styles.sampleImage}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.sampleTag}>
-                      <Text style={styles.sampleTagText}>AI design sample</Text>
-                    </View>
-                    {isSelected && (
-                      <View style={styles.sampleCheck}>
-                        <SvgIcon name="checkmark" size={14} color={colors.onPrimary} />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={styles.disclaimer}>{SAMPLE_DISCLAIMER}</Text>
-
-            {/* One standing action; the rest live behind ⋯ / long-press */}
-            {conceptStatus(activeConcept) === 'approved' ? (
-              <TouchableOpacity
-                onPress={handleShare}
-                disabled={!!actionBusy || !selectedImage}
-                style={[styles.generateBtn, (!!actionBusy || !selectedImage) && styles.btnDisabled]}
-                activeOpacity={Opacity.pressed}
-                accessibilityRole="button"
-                accessibilityLabel="Share approved sample on WhatsApp"
-                accessibilityState={{ disabled: !!actionBusy || !selectedImage }}
-              >
-                {actionBusy === 'share' ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <>
-                    <SvgIcon name="logo-whatsapp" size={18} color={colors.onPrimary} />
-                    <Text style={styles.generateBtnText}>Share approved sample</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                onPress={handleApprove}
-                disabled={!!actionBusy || !selectedImage}
-                style={[styles.generateBtn, (!!actionBusy || !selectedImage) && styles.btnDisabled]}
-                activeOpacity={Opacity.pressed}
-                accessibilityRole="button"
-                accessibilityLabel="Approve selected sample"
-                accessibilityState={{ disabled: !!actionBusy || !selectedImage }}
-              >
-                {actionBusy === 'approve' ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <>
-                    <SvgIcon name="checkmark-circle-outline" size={18} color={colors.onPrimary} />
-                    <Text style={styles.generateBtnText}>Approve this sample</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            )}
-            <Text style={styles.progressText}>
-              Favourite, share, download and feedback are in the sample options (⋯).
-            </Text>
-
-            <CollapsibleSection
-              title="Customer response"
-              subtitle={STATUS_LABELS[conceptStatus(activeConcept)]}
-              icon="chat-outline"
-              style={{ marginTop: Spacing.lg }}
-            >
-            <View style={styles.chipWrap}>
-              {(['sent', 'approved', 'changes_requested'] as ConceptStatus[]).map((status) => {
-                const isActive = conceptStatus(activeConcept) === status;
-                // Respect the concept status state machine (e.g. a draft
-                // cannot jump straight to Changes requested).
-                const reachable =
-                  isActive || nextConceptStatuses(conceptStatus(activeConcept)).includes(status);
-                const chipDisabled = !!actionBusy || !reachable;
-                return (
-                  <TouchableOpacity
-                    key={status}
-                    onPress={() => (status === 'approved' ? handleApprove() : handleSetStatus(status))}
-                    disabled={chipDisabled}
-                    style={[styles.chip, isActive && styles.chipActive, !reachable && styles.btnDisabled]}
-                    activeOpacity={Opacity.pressed}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Mark ${STATUS_LABELS[status]}`}
-                    accessibilityState={{ selected: isActive, disabled: chipDisabled }}
-                  >
-                    <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
-                      {STATUS_LABELS[status]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            </CollapsibleSection>
-
-            {/* Fine-tune */}
-            <CollapsibleSection
-              title="Fine-tune this sample"
-              subtitle="Change one thing, make a new version"
-              icon="create-outline"
-              style={{ marginTop: Spacing.lg }}
-            >
-              <Text style={styles.cardHint}>
-                Tap a chip to add that change, or type your own below. The selected sample
-                is sent as the starting point for the new version.
-              </Text>
-              <View style={styles.chipWrap}>
-                {FINE_TUNE_CHIPS.map((chip) => {
-                  const isActive = editText.includes(chip.instruction.split('{value}')[0].trim());
-                  return (
-                    <TouchableOpacity
-                      key={chip.id}
-                      onPress={() => handleChipPress(chip)}
-                      style={[styles.chip, isActive && styles.chipActive]}
-                      activeOpacity={Opacity.pressed}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Fine-tune ${chip.label}`}
-                      accessibilityState={{ selected: isActive }}
-                    >
-                      <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
-                        {chip.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <TextInput
-                style={[styles.input, styles.notesInput]}
-                placeholder="e.g. make the sleeves longer and the embroidery smaller"
-                placeholderTextColor={colors.textTertiary}
-                selectionColor={colors.primary}
-                keyboardAppearance={isDark ? 'dark' : 'light'}
-                value={editText}
-                onChangeText={setEditText}
-                multiline
-                accessibilityLabel="Describe the change for the new version"
-              />
-              <TouchableOpacity
-                onPress={handleFineTune}
-                disabled={generateDisabled || !selectedImage}
-                style={[
-                  styles.generateBtn,
-                  (generateDisabled || !selectedImage) && styles.btnDisabled,
-                ]}
-                activeOpacity={Opacity.pressed}
-                accessibilityRole="button"
-                accessibilityLabel="Generate new version"
-                accessibilityState={{ disabled: generateDisabled || !selectedImage }}
-              >
-                {isGenerating ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <>
-                    <SvgIcon name="refresh-outline" size={18} color={colors.onPrimary} />
-                    <Text style={styles.generateBtnText}>Make new version</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </CollapsibleSection>
-          </View>
-        )}
-
-        {/* ─── Version history ─── */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionLabel}>Version history</Text>
-            {compareConcepts.length === 2 && (
-              <TouchableOpacity
-                onPress={() => setCompareOpen(true)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Compare the two selected versions"
-                style={{ minHeight: 44, justifyContent: 'center' }}
-              >
-                <Text style={styles.compareLink}>Compare selected</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {concepts.length === 0 ? (
-            <Text style={styles.emptyText}>
-              No samples yet. Generate your first set above and every version will be kept here.
-            </Text>
-          ) : (
-            concepts.map((concept, index) => {
-              const thumb = selectedImageOf(concept);
-              const isActive = concept.id === activeConceptId;
-              const inCompare = compareIds.includes(concept.id);
-              const version = concepts.length - index;
-              return (
-                <View
-                  key={concept.id}
-                  style={[styles.historyRow, isActive && styles.historyRowActive]}
-                >
-                  <TouchableOpacity
-                    onPress={() => openConcept(concept)}
-                    style={styles.historyMain}
-                    activeOpacity={Opacity.pressed}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open version ${version}, ${STATUS_LABELS[conceptStatus(concept)]}`}
-                    accessibilityState={{ selected: isActive }}
-                  >
-                    {thumb ? (
-                      <Image source={{ uri: thumb.uri }} style={styles.historyThumb} resizeMode="cover" />
-                    ) : (
-                      <View style={[styles.historyThumb, styles.historyThumbEmpty]}>
-                        <SvgIcon name="image-outline" size={18} color={colors.textTertiary} />
-                      </View>
-                    )}
-                    <View style={styles.historyText}>
-                      <Text style={styles.historyTitle} numberOfLines={1}>
-                        Version {version} · {concept.outfitType || 'Design sample'}
-                      </Text>
-                      <Text style={styles.historySubtitle} numberOfLines={1}>
-                        {concept.parentConceptId ? 'New version of an earlier sample' : 'Original samples'}
-                        {' · '}
-                        {STATUS_LABELS[conceptStatus(concept)]}
-                        {' · '}
-                        {new Date(concept.createdAt).toLocaleDateString([], {
-                          day: 'numeric', month: 'short',
-                        })}
-                      </Text>
-                    </View>
-                    {isFavourite(concept) && (
-                      <SvgIcon name="star" size={16} color={colors.accent} />
-                    )}
-                  </TouchableOpacity>
-                  {inCompare ? (
-                    <SvgIcon name="checkmark-circle" size={20} color={colors.primary} />
-                  ) : null}
-                  <OptionsMenu
-                    title={`Version ${version}`}
-                    accessibilityLabel={`Options for version ${version}`}
-                    actions={[
-                      { label: 'Open this version', icon: 'image-outline', onPress: () => openConcept(concept) },
-                      { label: inCompare ? 'Remove from comparison' : 'Select for comparison', hint: 'Pick two versions to see side by side', icon: 'layers-outline', selected: inCompare, onPress: () => toggleCompare(concept.id) },
-                      ...(compareConcepts.length === 2 ? [{ label: 'Compare selected versions', icon: 'eye-outline', onPress: () => setCompareOpen(true) }] : []),
-                    ]}
-                  />
-                </View>
-              );
-            })
-          )}
-          {concepts.length > 1 && compareConcepts.length < 2 && (
-            <Text style={styles.emptyText}>
-              Use a version's options (⋯) to pick two versions to view side by side.
-            </Text>
-          )}
-        </View>
-
-        {!job && (
-          <Text style={styles.footnote}>
-            You are tinkering freely — add photos, try ideas, then save a liked design to a job or share it.
-          </Text>
-        )}
-      </ScrollView>
-
-      <PrimaryBar
-        label={previewBusy ? 'Checking your brief…' : 'Make 4 samples'}
-        onPress={handleGenerate}
-        disabled={generateDisabled}
-        loading={isGenerating}
-        icon="sparkles-outline"
-        caption={
-          isGenerating && generatingLabel
-            ? generatingLabel
-            : knownZeroCredits
-              ? (formatResetTime(credits?.resetsAt)
-                  ? `Daily limit reached — more samples unlock at ${formatResetTime(credits?.resetsAt)}.`
-                  : 'Daily limit reached — more samples unlock tomorrow.')
-              : undefined
-        }
-      />
-
-      {/* ─── Brief option sheets: one decision at a time ─── */}
-      <BottomSheet visible={briefSheet !== null} onClose={() => setBriefSheet(null)} maxHeightRatio={0.88}>
-        {briefSheet === 'outfit' && (
-          <View>
-            <Text style={styles.sheetTitle}>Outfit</Text>
-            <Text style={styles.cardHint}>Pick the outfit, or type your own below.</Text>
-            <View style={styles.chipWrap}>
-              {OUTFIT_TYPES.map((type) => {
-                const active = outfitType.toLowerCase() === type.toLowerCase();
-                return (
-                  <TouchableOpacity key={type} onPress={() => setOutfitType(type)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Outfit ${type}`} accessibilityState={{ selected: active }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{type}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <BriefField label="Or type the outfit" value={outfitType} onChangeText={setOutfitType} placeholder="e.g. Agbada" styles={styles} colors={colors} isDark={isDark} />
-          </View>
-        )}
-
-        {briefSheet === 'style' && (
-          <View>
-            <Text style={styles.sheetTitle}>Style</Text>
-            <BriefField label="Style detail" value={style} onChangeText={setStyle} placeholder="e.g. three-piece" styles={styles} colors={colors} isDark={isDark} />
-            <Text style={styles.fieldLabel}>Style mood</Text>
-            <View style={styles.chipWrap}>
-              {STYLE_MODES.map((mode) => {
-                const active = styleMode === mode.key;
-                return (
-                  <TouchableOpacity key={mode.key} onPress={() => setStyleMode(mode.key)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Style mode ${mode.label}`} accessibilityState={{ selected: active }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{mode.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {briefSheet === 'fabric' && !fabricLocked && (
-          <View>
-            <Text style={styles.sheetTitle}>Fabric</Text>
-            {hasFabricPhoto ? <Text style={styles.cardHint}>A fabric photo is attached, so the photo guides the pattern.</Text> : null}
-            <BriefField label="Fabric" value={fabric} onChangeText={setFabric} placeholder="e.g. lace" styles={styles} colors={colors} isDark={isDark} />
-            <Text style={styles.fieldLabel}>Fabrics you have used</Text>
-            <View style={styles.chipWrap}>
-              {fabricChips.map((f) => {
-                const active = fabric.toLowerCase() === f.toLowerCase();
-                return (
-                  <TouchableOpacity key={f} onPress={() => setFabric(f)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Fabric ${f}`} accessibilityState={{ selected: active }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{f}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {briefSheet === 'colours' && (
-          <View>
-            <Text style={styles.sheetTitle}>Colours</Text>
-            <Text style={styles.cardHint}>Choose a main colour, then an accent for embroidery and trims. Extra is optional.</Text>
-            <View style={styles.chipWrap}>
-              {(['main', 'accent', 'extra'] as const).map((role) => (
-                <TouchableOpacity key={role} onPress={() => setColourRole(role)} style={[styles.chip, colourRole === role && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`${role} colour${colours[role] ? `: ${colours[role]}` : ''}`} accessibilityState={{ selected: colourRole === role }}>
-                  <Text style={[styles.chipText, colourRole === role && styles.chipTextActive]}>
-                    {role === 'main' ? 'Main' : role === 'accent' ? 'Accent' : 'Extra'}{colours[role] ? `: ${colours[role]}` : ''}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-              {!!colours[colourRole] && (
-                <TouchableOpacity onPress={() => setColours((c) => ({ ...c, [colourRole]: undefined }))} style={styles.chip} accessibilityRole="button" accessibilityLabel={`Clear ${colourRole} colour`}>
-                  <Text style={styles.chipText}>Clear</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-            <View style={styles.swatchWrap}>
-              {COLOUR_SWATCHES.map((sw) => {
-                const active = colours[colourRole] === sw.name;
-                return (
-                  <TouchableOpacity key={sw.name} onPress={() => setColours((c) => ({ ...c, [colourRole]: sw.name }))} style={[styles.swatch, active && styles.swatchActive]} accessibilityRole="button" accessibilityLabel={`${colourRole} colour ${sw.name}`} accessibilityState={{ selected: active }}>
-                    <View style={[styles.swatchDot, { backgroundColor: sw.hex }]} />
-                    <Text style={styles.swatchText}>{sw.name}</Text>
-                    {active ? <SvgIcon name="checkmark" size={16} color={colors.primary} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <View style={styles.fieldRow}>
-              <View style={{ flex: 1 }}>
-                <BriefField label="Custom colour name" value={customColour} onChangeText={setCustomColour} placeholder="e.g. champagne gold" styles={styles} colors={colors} isDark={isDark} />
-              </View>
-              <TouchableOpacity onPress={() => { if (customColour.trim()) { setColours((c) => ({ ...c, [colourRole]: customColour.trim() })); setCustomColour(''); } }} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Use custom colour">
-                <Text style={styles.smallBtnText}>Use</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {briefSheet === 'placement' && (
-          <View>
-            <Text style={styles.sheetTitle}>Where should the design sit?</Text>
-            <Text style={styles.cardHint}>Add up to 3 design placements. The samples will follow them.</Text>
-            {placements.length === 0 ? (
-              <Text style={styles.emptyText}>No placement yet — the design will spread naturally.</Text>
-            ) : null}
-            {placements.map((pl, idx) => (
-              <View key={idx} style={styles.placementCard}>
-                <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitle}>Placement {idx + 1}</Text>
-                  <TouchableOpacity onPress={() => setPlacements((ps) => ps.filter((_, i) => i !== idx))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Remove placement ${idx + 1}`}>
-                    <SvgIcon name="trash-outline" size={18} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.fieldLabel}>Zone</Text>
-                <View style={styles.chipWrap}>{PLACEMENT_ZONES.map((z) => (
-                  <TouchableOpacity key={z} onPress={() => setPlacements((ps) => ps.map((x, i) => (i === idx ? { ...x, zone: z } : x)))} style={[styles.chip, pl.zone === z && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Zone ${z}`} accessibilityState={{ selected: pl.zone === z }}><Text style={[styles.chipText, pl.zone === z && styles.chipTextActive]}>{z}</Text></TouchableOpacity>))}</View>
-                <Text style={styles.fieldLabel}>Design</Text>
-                <View style={styles.chipWrap}>{PLACEMENT_MOTIFS.map((m) => (
-                  <TouchableOpacity key={m} onPress={() => setPlacements((ps) => ps.map((x, i) => (i === idx ? { ...x, motif: m } : x)))} style={[styles.chip, pl.motif === m && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Design ${m}`} accessibilityState={{ selected: pl.motif === m }}><Text style={[styles.chipText, pl.motif === m && styles.chipTextActive]}>{m}</Text></TouchableOpacity>))}</View>
-                <Text style={styles.fieldLabel}>Strength</Text>
-                <View style={styles.chipWrap}>{PLACEMENT_INTENSITIES.map((v) => (
-                  <TouchableOpacity key={v} onPress={() => setPlacements((ps) => ps.map((x, i) => (i === idx ? { ...x, intensity: v } : x)))} style={[styles.chip, pl.intensity === v && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Strength ${v}`} accessibilityState={{ selected: pl.intensity === v }}><Text style={[styles.chipText, pl.intensity === v && styles.chipTextActive]}>{v[0].toUpperCase() + v.slice(1)}</Text></TouchableOpacity>))}</View>
-              </View>
-            ))}
-            {placements.length < 3 && (
-              <TouchableOpacity onPress={() => setPlacements((ps) => [...ps, { zone: 'Front chest', motif: 'Embroidery', intensity: 'balanced' }])} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Add a design placement">
-                <SvgIcon name="add-outline" size={16} color={colors.primary} /><Text style={styles.secondaryBtnText}>Add placement</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-
-        {briefSheet === 'occasion' && (
-          <View>
-            <Text style={styles.sheetTitle}>Occasion</Text>
-            <View style={styles.chipWrap}>
-              {['Wedding', 'Owambe party', 'Church', 'Office', 'Naming ceremony', 'Casual', 'Photoshoot'].map((occ) => {
-                const active = occasion.toLowerCase() === occ.toLowerCase();
-                return (
-                  <TouchableOpacity key={occ} onPress={() => setOccasion(active ? '' : occ)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Occasion ${occ}`} accessibilityState={{ selected: active }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{occ}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <BriefField label="Or type the occasion" value={occasion} onChangeText={setOccasion} placeholder="e.g. wedding guest" styles={styles} colors={colors} isDark={isDark} />
-          </View>
-        )}
-
-        {briefSheet === 'photos' && (
-          <View>
-            <Text style={styles.sheetTitle}>{entryMode === 'free' ? 'Add photos' : 'Reference photos'}</Text>
-            <Text style={styles.cardHint}>A fabric photo keeps the real pattern. An outfit photo shows the style to follow.</Text>
-            <View style={styles.referenceRow}>
-              {(['outfit', 'fabric'] as ReferenceRole[]).map((role) => {
-                const reference = references.find((item) => item.role === role);
-                const label = role === 'outfit' ? 'Outfit photo' : 'Fabric photo';
-                return (
-                  <View key={role} style={styles.referenceSlot}>
-                    {reference ? (
-                      <>
-                        <Image source={{ uri: reference.uri }} style={styles.referenceThumb} resizeMode="cover" accessibilityLabel={label} />
-                        <TouchableOpacity onPress={() => setReferences((current) => current.filter((item) => item.role !== role))} style={styles.referenceRemove} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Remove ${label.toLowerCase()}`}>
-                          <SvgIcon name="close-circle" size={22} color={colors.textSecondary} />
-                        </TouchableOpacity>
-                        <Text style={styles.referenceLabel}>{label}</Text>
-                      </>
-                    ) : (
-                      <TouchableOpacity onPress={() => handlePickReference(role)} style={styles.referenceAdd} activeOpacity={Opacity.pressed} accessibilityRole="button" accessibilityLabel={`Add ${label.toLowerCase()}`}>
-                        <SvgIcon name={role === 'outfit' ? 'shirt-outline' : 'color-palette-outline'} size={20} color={colors.primary} />
-                        <Text style={styles.referenceAddText}>Add {label.toLowerCase()}</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {briefSheet === 'notes' && (
-          <View>
-            <Text style={styles.sheetTitle}>Notes for the design</Text>
-            <TextInput
-              style={[styles.input, styles.notesInput]}
-              placeholder="e.g. gold embroidery on the collar, no pocket square"
-              placeholderTextColor={colors.textTertiary}
-              selectionColor={colors.primary}
-              keyboardAppearance={isDark ? 'dark' : 'light'}
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              accessibilityLabel="Notes for the design"
-            />
-            <Text style={styles.privacyLine}>Customer name and phone number are never sent with the brief.</Text>
-          </View>
-        )}
-
-        {briefSheet === 'fit' && (
-          <View>
-            <Text style={styles.sheetTitle}>Fit guidance</Text>
-            {fitLanguage ? (
-              <>
-                <Text style={styles.cardHint}>This shape guidance comes from saved measurements. Raw numbers are never sent.</Text>
-                <View style={styles.fitBox}>
-                  <Text style={styles.fitLabel}>Sent with the brief</Text>
-                  <Text style={styles.fitText}>{fitLanguage}</Text>
-                </View>
-              </>
-            ) : (
-              <Text style={styles.emptyText}>No saved measurements for this customer yet, so no fit guidance is sent. Add measurements on the customer record and it will appear here.</Text>
-            )}
-          </View>
-        )}
-
-        <TouchableOpacity
-          onPress={() => setBriefSheet(null)}
-          style={styles.sheetDoneBtn}
-          activeOpacity={Opacity.pressed}
-          accessibilityRole="button"
-          accessibilityLabel="Done with this option"
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          contentContainerStyle={styles.threadContent}
+          showsVerticalScrollIndicator={false}
+          onContentSizeChange={scrollToEnd}
         >
-          <Text style={styles.generateBtnText}>Done</Text>
-        </TouchableOpacity>
-      </BottomSheet>
+          {messages.map(renderMessage)}
+          {busy ? (
+            <View style={styles.aiRow}>
+              <View style={styles.aiAvatar}>
+                <SparkleIcon size={18} color={colors.onPrimary} />
+              </View>
+              <View style={[styles.aiBubble, styles.typingBubble]}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.typingText}>
+                  {busy === 'generating' ? 'Making your samples…' : 'Studio is thinking…'}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.composer}>
+          <View style={styles.inputBar}>
+            <TouchableOpacity
+              style={styles.cameraBtn}
+              onPress={() => handlePickPhoto('fabric')}
+              accessibilityRole="button"
+              accessibilityLabel="Add a fabric photo"
+            >
+              <SvgIcon name="camera" size={22} color={colors.primary} />
+            </TouchableOpacity>
+            <TextInput
+              ref={inputRef}
+              style={styles.input}
+              value={input}
+              onChangeText={setInput}
+              placeholder="Describe the design…"
+              placeholderTextColor={colors.textTertiary}
+              multiline
+              maxLength={500}
+              returnKeyType="send"
+              onSubmitEditing={() => sendTailorText(input)}
+              accessibilityLabel="Describe the design"
+            />
+            <TouchableOpacity
+              style={[styles.sendBtn, (!input.trim() || busy) && styles.btnDisabled]}
+              disabled={!input.trim() || !!busy}
+              onPress={() => sendTailorText(input)}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+            >
+              <SvgIcon name="chevron-forward" size={20} color={colors.onPrimary} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Horizontal collage of selectable options, below the text area. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.collageContent}
+            style={styles.collage}
+          >
+            {collageOptions.map((option) => {
+              const isTapped = lastTapped === option.id;
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  style={[styles.optionPill, isTapped && styles.optionPillSelected]}
+                  onPress={() => handleOptionTap(option)}
+                  disabled={!!busy}
+                  activeOpacity={Opacity.pressed}
+                  accessibilityRole="button"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected: isTapped, disabled: !!busy }}
+                >
+                  {isTapped ? <SvgIcon name="checkmark" size={14} color={colors.onPrimary} /> : null}
+                  {option.colourDot ? (
+                    <View style={[styles.colourDot, { backgroundColor: option.colourDot }]} />
+                  ) : null}
+                  {option.icon && !isTapped ? (
+                    <SvgIcon name={option.icon} size={15} color={colors.primary} />
+                  ) : null}
+                  <Text style={[styles.optionPillText, isTapped && styles.optionPillTextSelected]}>
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
 
       <OptionsSheet
-        visible={sampleMenuOpen}
-        onClose={() => setSampleMenuOpen(false)}
-        title="Sample options"
+        visible={sampleSheetOpen}
+        onClose={() => setSampleSheetOpen(false)}
+        title="This sample"
         actions={sampleActions}
       />
 
-            {/* ─── Brief confirmation sheet ─── */}
-      <Modal
-        visible={briefPreview !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setBriefPreview(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Is this the design you mean?</Text>
-              <TouchableOpacity
-                onPress={() => setBriefPreview(null)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Close brief check"
-              >
-                <SvgIcon name="close" size={22} color={colors.textPrimary} />
-              </TouchableOpacity>
+      <BottomSheet visible={pastJobOpen} onClose={() => setPastJobOpen(false)}>
+        <Text style={styles.sheetTitle}>Use a past job as starting point</Text>
+        <Text style={styles.sheetHint}>Copies the outfit, fabric and style. Nothing is locked.</Text>
+        {jobs.slice(0, 30).map((pastJob) => (
+          <TouchableOpacity
+            key={pastJob.id}
+            style={styles.jobRow}
+            onPress={() => { setPastJobOpen(false); startNewChat(pastJob); }}
+            accessibilityRole="button"
+            accessibilityLabel={`Start from ${pastJob.customerName} ${pastJob.outfitType}`}
+          >
+            <OutfitIcon outfitType={pastJob.outfitType} size={22} color={colors.primary} />
+            <View style={styles.jobRowText}>
+              <Text style={styles.jobRowTitle} numberOfLines={1}>
+                {pastJob.customerName} · {pastJob.outfitType}
+              </Text>
+              <Text style={styles.jobRowHint} numberOfLines={1}>
+                {[pastJob.fabric, pastJob.style].filter(Boolean).join(' · ') || 'No fabric noted'}
+              </Text>
             </View>
-            <Text style={styles.briefPreviewText}>{briefPreview}</Text>
-            <Text style={styles.cardHint}>
-              Making samples uses 4 of today’s free samples. Edit the brief first if
-              anything here is not right.
-            </Text>
+            <SvgIcon name="chevron-forward" size={16} color={colors.textTertiary} />
+          </TouchableOpacity>
+        ))}
+        {jobs.length === 0 ? <Text style={styles.sheetHint}>No past jobs yet.</Text> : null}
+      </BottomSheet>
+
+      <BottomSheet visible={saveJobOpen} onClose={() => setSaveJobOpen(false)}>
+        <Text style={styles.sheetTitle}>Save this design to a job</Text>
+        {jobs.slice(0, 30).map((targetJob) => (
+          <TouchableOpacity
+            key={targetJob.id}
+            style={styles.jobRow}
+            onPress={() => saveConceptToJob(targetJob)}
+            accessibilityRole="button"
+            accessibilityLabel={`Save to ${targetJob.customerName} ${targetJob.outfitType}`}
+          >
+            <OutfitIcon outfitType={targetJob.outfitType} size={22} color={colors.primary} />
+            <View style={styles.jobRowText}>
+              <Text style={styles.jobRowTitle} numberOfLines={1}>
+                {targetJob.customerName} · {targetJob.outfitType}
+              </Text>
+              <Text style={styles.jobRowHint} numberOfLines={1}>{targetJob.fabric || 'No fabric noted'}</Text>
+            </View>
+            <SvgIcon name="chevron-forward" size={16} color={colors.textTertiary} />
+          </TouchableOpacity>
+        ))}
+        {jobs.length === 0 ? <Text style={styles.sheetHint}>No jobs yet — create a job first.</Text> : null}
+      </BottomSheet>
+
+
+      <BottomSheet visible={leaveOpen} onClose={() => setLeaveOpen(false)}>
+        <Text style={styles.sheetTitle}>Leave without saving?</Text>
+        <Text style={styles.sheetHint}>
+          This chat will be lost. Save it to keep the conversation and samples.
+        </Text>
+        <TouchableOpacity
+          style={styles.makeSamplesBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Save chat"
+          onPress={async () => {
+            setLeaveOpen(false);
+            await saveChat();
+            allowLeaveRef.current = true;
+            pendingLeaveRef.current?.();
+            pendingLeaveRef.current = null;
+          }}
+        >
+          <Text style={styles.makeSamplesText}>Save chat</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.leaveBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Leave without saving"
+          onPress={async () => {
+            setLeaveOpen(false);
+            await discardUnsaved();
+            allowLeaveRef.current = true;
+            pendingLeaveRef.current?.();
+            pendingLeaveRef.current = null;
+          }}
+        >
+          <Text style={styles.leaveBtnText}>Leave without saving</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.changeBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Stay in chat"
+          onPress={() => { setLeaveOpen(false); pendingLeaveRef.current = null; }}
+        >
+          <Text style={styles.changeText}>Stay</Text>
+        </TouchableOpacity>
+      </BottomSheet>
+
+      <BottomSheet visible={savedListOpen} onClose={() => setSavedListOpen(false)}>
+        <Text style={styles.sheetTitle}>Saved chats</Text>
+        <Text style={styles.sheetHint}>Your saved tinkering chats. Job chats stay with their jobs.</Text>
+        {savedChats.map((thread) => (
+          <View key={thread.threadKey} style={styles.jobRow}>
+            {savedThumbs[thread.threadKey] ? (
+              <Image source={{ uri: savedThumbs[thread.threadKey] }} style={styles.savedThumb} resizeMode="cover" />
+            ) : (
+              <View style={styles.savedThumbEmpty}>
+                <SparkleIcon size={18} color={colors.primary} />
+              </View>
+            )}
             <TouchableOpacity
-              onPress={() => {
-                setBriefPreview(null);
-                runGeneration({});
-              }}
-              style={styles.generateBtn}
-              activeOpacity={Opacity.pressed}
+              style={styles.jobRowText}
+              onPress={() => resumeSavedChat(thread)}
               accessibilityRole="button"
-              accessibilityLabel="Yes, make 4 samples"
+              accessibilityLabel={`Open saved chat ${thread.title}`}
             >
-              <SparkleIcon size={16} color={colors.onPrimary} />
-              <Text style={styles.generateBtnText}>Yes, make 4 samples</Text>
+              <Text style={styles.jobRowTitle} numberOfLines={2}>{thread.title}</Text>
+              <Text style={styles.jobRowHint}>
+                {new Date(thread.updatedAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
+                {thread.threadKey === threadKey ? ' · Open now' : ''}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setBriefPreview(null)}
-              style={styles.previewEditBtn}
-              activeOpacity={Opacity.pressed}
+              style={styles.sampleOptionsBtn}
               accessibilityRole="button"
-              accessibilityLabel="Edit the brief"
+              accessibilityLabel={`Rename ${thread.title}`}
+              onPress={() => { setRenameTarget(thread); setRenameText(thread.title); }}
             >
-              <Text style={styles.previewEditBtnText}>Edit the brief</Text>
+              <SvgIcon name="create-outline" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.sampleOptionsBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${thread.title}`}
+              onPress={() => deleteSavedChat(thread)}
+            >
+              <SvgIcon name="trash-outline" size={18} color={colors.overdue} />
             </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
+        ))}
+        {savedChats.length === 0 ? (
+          <Text style={styles.sheetHint}>No saved chats yet. Save a chat from the options to keep it here.</Text>
+        ) : null}
+      </BottomSheet>
 
-      <Modal visible={pastJobOpen||saveJobOpen} transparent animationType="slide" onRequestClose={()=>{setPastJobOpen(false);setSaveJobOpen(false);}}>
-        <View style={styles.modalOverlay}><View style={styles.modalSheet}>
-          <View style={styles.modalHeaderRow}>
-            <Text style={styles.modalTitle}>{saveJobOpen?'Save design to a job':'Use a past job as starting point'}</Text>
-            <TouchableOpacity onPress={()=>{setPastJobOpen(false);setSaveJobOpen(false);}} hitSlop={{top:8,bottom:8,left:8,right:8}} accessibilityRole="button" accessibilityLabel="Close job picker"><SvgIcon name="close" size={22} color={colors.textPrimary} /></TouchableOpacity>
-          </View>
-          <ScrollView style={{maxHeight:420}}>
-            {jobs.length===0 ? <Text style={styles.emptyText}>No jobs yet. Create a job first, then come back.</Text> :
-              jobs.slice(0,30).map(j=>(
-                <TouchableOpacity key={j.id} onPress={()=>saveJobOpen?saveConceptToJob(j):applyPastJob(j)} style={styles.historyRow} accessibilityRole="button" accessibilityLabel={`${saveJobOpen?'Save to':'Start from'} ${j.customerName} ${j.outfitType}`}>
-                  <View style={styles.historyText}>
-                    <Text style={styles.historyTitle} numberOfLines={1}>{j.customerName} · {j.outfitType}</Text>
-                    <Text style={styles.historySubtitle} numberOfLines={1}>{[j.fabric,j.style].filter(Boolean).join(' · ')||'No fabric recorded'}</Text>
-                  </View>
-                  <SvgIcon name="chevron-forward-outline" size={18} color={colors.textSecondary} />
-                </TouchableOpacity>))}
-          </ScrollView>
-        </View></View>
-      </Modal>
-
-      {/* ─── Compare modal ─── */}
-      <Modal
-        visible={compareOpen && compareConcepts.length === 2}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setCompareOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalTitle}>Compare versions</Text>
-              <TouchableOpacity
-                onPress={() => setCompareOpen(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Close comparison"
-              >
-                <SvgIcon name="close" size={22} color={colors.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.compareRow}>
-              {compareConcepts.map((concept) => {
-                const image = selectedImageOf(concept);
-                const version = concepts.length - concepts.findIndex((c) => c.id === concept.id);
-                return (
-                  <View key={concept.id} style={styles.compareColumn}>
-                    {image ? (
-                      <Image source={{ uri: image.uri }} style={styles.compareImage} resizeMode="cover" />
-                    ) : (
-                      <View style={[styles.compareImage, styles.historyThumbEmpty]}>
-                        <SvgIcon name="image-outline" size={22} color={colors.textTertiary} />
-                      </View>
-                    )}
-                    <Text style={styles.compareLabel} numberOfLines={2}>
-                      Version {version} · {STATUS_LABELS[conceptStatus(concept)]}
-                    </Text>
-                    <Text style={styles.compareSubLabel} numberOfLines={1}>
-                      {concept.parentConceptId ? 'New version' : 'Original'} ·{' '}
-                      {new Date(concept.createdAt).toLocaleDateString([], {
-                        day: 'numeric', month: 'short',
-                      })}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        openConcept(concept);
-                        setCompareOpen(false);
-                      }}
-                      style={styles.compareOpenBtn}
-                      activeOpacity={Opacity.pressed}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open version ${version}`}
-                    >
-                      <Text style={styles.compareOpenBtnText} numberOfLines={1}>Open this version</Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-            <Text style={styles.disclaimer}>{SAMPLE_DISCLAIMER}</Text>
-          </View>
-        </View>
-      </Modal>
+      <BottomSheet visible={!!renameTarget} onClose={() => setRenameTarget(null)}>
+        <Text style={styles.sheetTitle}>Rename chat</Text>
+        <TextInput
+          style={styles.renameInput}
+          value={renameText}
+          onChangeText={setRenameText}
+          placeholder="Chat name"
+          placeholderTextColor={colors.textTertiary}
+          maxLength={80}
+          accessibilityLabel="Chat name"
+        />
+        <TouchableOpacity
+          style={[styles.makeSamplesBtn, !renameText.trim() && styles.btnDisabled]}
+          disabled={!renameText.trim()}
+          onPress={renameSavedChat}
+          accessibilityRole="button"
+          accessibilityLabel="Save chat name"
+        >
+          <Text style={styles.makeSamplesText}>Save name</Text>
+        </TouchableOpacity>
+      </BottomSheet>
     </SafeAreaView>
   );
 };
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-/**
- * One brief decision as a calm option row: icon, label, current value,
- * chevron. Tapping opens that decision's bottom sheet — the brief screen
- * itself holds no chip walls, swatch grids or text fields.
- */
-const BriefOptionRow: React.FC<{
-  icon: string;
-  label: string;
-  value: string;
-  muted?: boolean;
-  locked?: boolean;
-  last?: boolean;
-  colourDots?: string[];
-  photoUris?: string[];
-  onPress?: () => void;
-  styles: ReturnType<typeof createStyles>;
-  colors: ColorPalette;
-}> = ({ icon, label, value, muted, locked, last, colourDots, photoUris, onPress, styles, colors }) => {
-  const content = (
-    <>
-      <View style={styles.optionIcon}>
-        <SvgIcon name={icon} size={20} color={colors.primary} />
-      </View>
-      <View style={styles.optionText}>
-        <Text style={styles.optionLabel}>{label}</Text>
-        <View style={styles.optionValueRow}>
-          {colourDots && colourDots.length > 0 ? (
-            <View style={styles.optionDots}>
-              {colourDots.map((hex, i) => (
-                <View key={`${hex}-${i}`} style={[styles.optionDot, { backgroundColor: hex }]} />
-              ))}
-            </View>
-          ) : null}
-          {photoUris && photoUris.length > 0 ? (
-            <View style={styles.optionDots}>
-              {photoUris.map((uri) => (
-                <Image key={uri} source={{ uri }} style={styles.optionThumb} resizeMode="cover" />
-              ))}
-            </View>
-          ) : null}
-          <Text
-            style={[styles.optionValue, muted && styles.optionValueMuted]}
-            numberOfLines={2}
-          >
-            {value}
-          </Text>
-        </View>
-      </View>
-      {locked ? (
-        <SvgIcon name="lock-closed-outline" size={18} color={colors.textTertiary} />
-      ) : (
-        <SvgIcon name="chevron-forward-outline" size={18} color={colors.textTertiary} />
-      )}
-    </>
-  );
-  if (locked || !onPress) {
-    return (
-      <View
-        style={[styles.optionRow, last && styles.optionRowLast]}
-        accessibilityLabel={`${label}: ${value}`}
-      >
-        {content}
-      </View>
-    );
-  }
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[styles.optionRow, last && styles.optionRowLast]}
-      activeOpacity={Opacity.pressed}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}. Tap to change.`}
-    >
-      {content}
-    </TouchableOpacity>
-  );
-};
-
-const BriefField: React.FC<{
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-  styles: ReturnType<typeof createStyles>;
-  colors: ColorPalette;
-  isDark: boolean;
-}> = ({ label, value, onChangeText, placeholder, styles, colors, isDark }) => (
-  <View style={styles.briefField}>
-    <Text style={styles.fieldLabel}>{label}</Text>
-    <TextInput
-      style={styles.input}
-      placeholder={placeholder}
-      placeholderTextColor={colors.textTertiary}
-      selectionColor={colors.primary}
-      keyboardAppearance={isDark ? 'dark' : 'light'}
-      value={value}
-      onChangeText={onChangeText}
-      autoCapitalize="words"
-      accessibilityLabel={label}
-    />
-  </View>
-);
-
-// ─── Styles (theme tokens only — no hardcoded colours) ────────────────────────
-
 const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    header: { paddingHorizontal: Spacing.base, paddingTop: Spacing.md, paddingBottom: Spacing.sm },
-    headerSubtitle: { fontSize: Typography.xs, color: colors.textSecondary, marginTop: 1 },
-    creditChip: {
-      flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: Spacing.xs,
-      borderRadius: Radius.full, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
-      marginTop: Spacing.sm,
-    },
-    content: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xxxl },
-
-    // Brief option rows — one decision per row, sheets hold the controls.
-    briefSummary: {
-      fontSize: Typography.lg, lineHeight: 26, fontWeight: Typography.semibold,
-      color: colors.textPrimary, marginTop: Spacing.sm,
-    },
-    samplesChip: {
-      flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: Spacing.xs,
-      backgroundColor: colors.primaryFaint, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, marginTop: Spacing.md,
-    },
-    samplesChipText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary },
-    optionList: { marginTop: Spacing.lg },
-    optionRow: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
-      minHeight: 64, paddingVertical: Spacing.md,
-      borderBottomWidth: 1, borderBottomColor: colors.borderLight,
-    },
-    optionRowLast: { borderBottomWidth: 0 },
-    optionIcon: {
-      width: 40, height: 40, borderRadius: Radius.full,
-      alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryFaint,
-    },
-    optionText: { flex: 1 },
-    optionLabel: { fontSize: Typography.base, fontWeight: Typography.semibold, color: colors.textPrimary, lineHeight: 20 },
-    optionValueRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: 2 },
-    optionValue: { flex: 1, fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 18 },
-    optionValueMuted: { color: colors.textTertiary },
-    optionDots: { flexDirection: 'row', gap: 4 },
-    optionDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-    optionThumb: { width: 24, height: 24, borderRadius: Radius.sm, backgroundColor: colors.borderLight },
-    sheetTitle: {
-      fontSize: Typography.lg, fontWeight: Typography.bold,
-      color: colors.textPrimary, marginBottom: Spacing.sm,
-    },
-    sheetDoneBtn: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      backgroundColor: colors.primary, minHeight: ScreenLayout.primaryMinHeight,
-      borderRadius: Radius.lg, marginTop: Spacing.lg, ...shadow.sm,
-    },
-
-    briefPreviewText: { fontSize: Typography.md, lineHeight: 24, color: colors.textPrimary, marginBottom: Spacing.md },
-    previewEditBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm },
-    previewEditBtnText: { color: colors.primary, fontSize: Typography.base, fontWeight: Typography.semibold },
-
-    cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.xs },
-    cardTitle: { fontSize: Typography.base, fontWeight: Typography.semibold, color: colors.textPrimary, flex: 1 },
-    cardHint: { fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
-
-    fieldRow: { flexDirection: 'row', gap: Spacing.md },
-    briefField: { flex: 1 },
-    fieldLabel: {
-      fontSize: Typography.sm, fontWeight: Typography.semibold,
-      color: colors.textSecondary, marginBottom: Spacing.sm, marginTop: Spacing.sm,
-    },
-    input: {
-      borderRadius: Radius.lg,
-      backgroundColor: colors.inputBackground,
-      paddingHorizontal: Spacing.base, minHeight: 52,
-      paddingVertical: Spacing.md,
-      fontSize: Typography.base, color: colors.textPrimary,
-    },
-    notesInput: { minHeight: 64, textAlignVertical: 'top' },
-    privacyLine: {
-      fontSize: Typography.xs, color: colors.textTertiary,
-      marginTop: Spacing.md, lineHeight: 17,
-    },
-
-    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.xs },
-    chip: {
-      minHeight: TouchTarget.minimum, justifyContent: 'center',
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
-      borderRadius: Radius.full, backgroundColor: colors.surface,
-    },
-    chipActive: { backgroundColor: colors.primary },
-    chipText: { fontSize: Typography.sm, fontWeight: Typography.medium, color: colors.textSecondary },
-    chipTextActive: { color: colors.onPrimary, fontWeight: Typography.bold },
-
-    fitBox: {
-      backgroundColor: colors.primaryFaint, borderRadius: Radius.md,
-      padding: Spacing.md, marginTop: Spacing.sm,
-    },
-    fitLabel: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary, marginBottom: 2 },
-    fitText: { fontSize: Typography.sm, color: colors.textPrimary, lineHeight: 19 },
-
-    referenceRow: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.md },
-    referenceSlot: { flex: 1 },
-    referenceThumb: { width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md, backgroundColor: colors.borderLight },
-    referenceRemove: { position: 'absolute', top: 4, right: 4 },
-    referenceLabel: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
-    referenceAdd: {
-      width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border,
-      borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', gap: Spacing.xs,
-      paddingHorizontal: Spacing.sm,
-    },
-    referenceAddText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary, textAlign: 'center' },
-
-    generateBtn: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm,
-      backgroundColor: colors.primary, minHeight: ScreenLayout.primaryMinHeight,
-      borderRadius: Radius.lg, marginTop: Spacing.lg, ...shadow.sm,
-    },
-    generateBtnText: { color: colors.onPrimary, fontSize: Typography.base, fontWeight: Typography.bold },
-    secondaryBtn: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-      minHeight: 48, paddingVertical: Spacing.sm, marginTop: Spacing.sm,
-    },
-    secondaryBtnText: { color: colors.primary, fontSize: Typography.base, fontWeight: Typography.semibold },
-    btnDisabled: { opacity: Opacity.disabled },
-    progressText: {
-      fontSize: Typography.xs, color: colors.textSecondary,
-      textAlign: 'center', marginTop: Spacing.sm, lineHeight: 17,
-    },
-
-    section: { marginBottom: ScreenLayout.sectionGap },
-    sectionHeaderRow: {
+    flex: { flex: 1 },
+    header: { paddingBottom: Spacing.sm },
+    contextRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      marginBottom: Spacing.md,
+      paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.md, gap: Spacing.sm,
     },
-    sectionLabel: {
-      fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.textTertiary,
-      textTransform: 'uppercase', letterSpacing: 0.8,
-    },
-    statusPill: {
+    contextChip: {
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
       backgroundColor: colors.primaryFaint, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
+      paddingHorizontal: Spacing.sm + 2, paddingVertical: Spacing.xs + 2,
+      maxWidth: '74%', flexShrink: 1,
     },
-    statusPillText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary },
-    emptyText: { fontSize: Typography.base, color: colors.textSecondary, lineHeight: 22, marginTop: Spacing.xs },
-
-    sampleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, alignItems: 'stretch' },
+    contextChipText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary },
+    samplesLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+    samplesDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
+    samplesDotWarn: { backgroundColor: colors.overdue },
+    samplesLeftText: { fontSize: Typography.xs - 1, color: colors.textSecondary },
+    threadContent: {
+      paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.sm,
+      paddingBottom: Spacing.lg, gap: Spacing.lg,
+    },
+    aiRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },
+    aiAvatar: {
+      width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primary,
+      alignItems: 'center', justifyContent: 'center', marginTop: 2,
+    },
+    aiColumn: { flex: 1, gap: Spacing.xs },
+    aiBubble: {
+      alignSelf: 'flex-start', maxWidth: '92%',
+      backgroundColor: colors.surface, borderRadius: Radius.xl, borderTopLeftRadius: Radius.sm,
+      paddingHorizontal: Spacing.base, paddingVertical: Spacing.md,
+      borderWidth: 1, borderColor: colors.borderLight, ...shadow.sm,
+    },
+    bubbleText: { fontSize: Typography.base, lineHeight: 23, color: colors.textPrimary },
+    typingBubble: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+    typingText: { fontSize: Typography.sm, color: colors.textSecondary },
+    understandingCard: {
+      alignSelf: 'stretch', backgroundColor: colors.surface, borderRadius: Radius.xl,
+      borderTopLeftRadius: Radius.sm, padding: Spacing.base,
+      borderWidth: 1, borderColor: colors.borderLight, ...shadow.sm,
+    },
+    understandingEyebrow: {
+      fontSize: Typography.xs, fontWeight: Typography.bold, letterSpacing: 1.2,
+      color: colors.primary, marginBottom: Spacing.sm,
+    },
+    understandingText: { fontSize: Typography.lg, lineHeight: 27, color: colors.textPrimary },
+    makeSamplesBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm,
+      backgroundColor: colors.primary, borderRadius: Radius.full,
+      minHeight: 54, marginTop: Spacing.base,
+    },
+    makeSamplesText: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.onPrimary },
+    changeBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2,
+      minHeight: TouchTarget.minimum, marginTop: Spacing.xs,
+    },
+    changeText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
+    retryBtn: {
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
+      minHeight: TouchTarget.minimum, marginTop: Spacing.xs,
+    },
+    retryText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
+    samplesCard: {
+      alignSelf: 'stretch', backgroundColor: colors.surface, borderRadius: Radius.xl,
+      borderTopLeftRadius: Radius.sm, padding: Spacing.base,
+      borderWidth: 1, borderColor: colors.borderLight, ...shadow.sm,
+    },
+    sampleGrid: {
+      flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, marginTop: Spacing.md,
+    },
     sampleTile: {
-      aspectRatio: CardLayout.mediaAspectRatio, borderRadius: CardLayout.radius,
-      overflow: 'hidden', borderWidth: 3, borderColor: 'transparent',
-      backgroundColor: colors.borderLight,
+      flexBasis: '48%', flexGrow: 1, aspectRatio: CardLayout.mediaAspectRatio,
+      borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: colors.primaryFaint,
+      borderWidth: 2, borderColor: 'transparent',
     },
     sampleTileSelected: { borderColor: colors.primary },
-    sampleImage: { width: '100%', height: '100%', backgroundColor: colors.borderLight },
-    sampleTag: {
+    sampleImage: { width: '100%', height: '100%' },
+    sampleLabel: {
       position: 'absolute', left: Spacing.sm, bottom: Spacing.sm,
       backgroundColor: colors.overlay, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.sm, paddingVertical: 2,
+      paddingHorizontal: Spacing.sm, paddingVertical: 3,
     },
-    sampleTagText: { fontSize: 10, fontWeight: Typography.semibold, color: colors.onPrimary },
-    sampleCheck: {
+    sampleLabelText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.onPrimary },
+    sampleTick: {
       position: 'absolute', top: Spacing.sm, right: Spacing.sm,
-      width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary,
+      width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary,
       alignItems: 'center', justifyContent: 'center',
     },
-    disclaimer: {
-      fontSize: Typography.sm, color: colors.textTertiary,
-      lineHeight: 19, marginTop: Spacing.md, marginBottom: Spacing.md,
+    disclaimer: { fontSize: Typography.xs, lineHeight: 17, color: colors.textTertiary, marginTop: Spacing.md },
+    sampleMetaRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      marginTop: Spacing.xs,
     },
-
-
-    historyRow: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 76,
-      paddingVertical: Spacing.md,
+    sampleMeta: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textSecondary },
+    sampleOptionsBtn: {
+      minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    tailorRow: { alignItems: 'flex-end', gap: Spacing.xs },
+    tailorBubble: {
+      maxWidth: '82%', backgroundColor: colors.primary,
+      borderRadius: Radius.xl, borderBottomRightRadius: Radius.sm,
+      paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, ...shadow.sm,
+    },
+    tailorText: { fontSize: Typography.base, lineHeight: 23, color: colors.onPrimary },
+    photoThumb: {
+      width: 180, height: 180, borderRadius: Radius.lg, marginBottom: Spacing.sm,
+    },
+    timeText: { fontSize: Typography.xs, color: colors.textTertiary },
+    timeRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+    composer: {
+      paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.sm,
+      paddingBottom: Spacing.sm, backgroundColor: colors.background,
+    },
+    inputBar: {
+      flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm,
+      backgroundColor: colors.surface, borderRadius: Radius.xl,
+      borderWidth: 1, borderColor: colors.border,
+      paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, ...shadow.sm,
+    },
+    cameraBtn: {
+      width: TouchTarget.minimum, height: TouchTarget.minimum,
+      alignItems: 'center', justifyContent: 'center',
+      backgroundColor: colors.primaryFaint, borderRadius: Radius.full,
+    },
+    input: {
+      flex: 1, fontSize: Typography.base, color: colors.textPrimary,
+      minHeight: TouchTarget.minimum, maxHeight: 110, paddingVertical: Spacing.sm,
+    },
+    sendBtn: {
+      width: TouchTarget.minimum, height: TouchTarget.minimum, borderRadius: Radius.full,
+      backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
+    },
+    btnDisabled: { opacity: Opacity.disabled },
+    collage: { marginTop: Spacing.sm, marginHorizontal: -ScreenLayout.gutter },
+    collageContent: {
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+      paddingHorizontal: ScreenLayout.gutter, paddingVertical: 2,
+    },
+    optionPill: {
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
+      minHeight: 44, paddingHorizontal: Spacing.base, borderRadius: Radius.full,
+      backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, ...shadow.sm,
+    },
+    optionPillSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    optionPillText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textPrimary },
+    optionPillTextSelected: { color: colors.onPrimary },
+    colourDot: {
+      width: 14, height: 14, borderRadius: 7,
+      borderWidth: 1, borderColor: colors.border,
+    },
+    sheetTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.textPrimary, marginBottom: Spacing.xs },
+    sheetHint: { fontSize: Typography.sm, color: colors.textSecondary, marginBottom: Spacing.md },
+    jobRow: {
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+      minHeight: 60, paddingVertical: Spacing.sm,
       borderBottomWidth: 1, borderBottomColor: colors.borderLight,
     },
-    historyRowActive: {},
-    historyMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-    historyThumb: { width: 48, height: 60, borderRadius: Radius.sm, backgroundColor: colors.borderLight },
-    historyThumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-    historyText: { flex: 1 },
-    historyTitle: { fontSize: Typography.sm, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.semibold, color: colors.textPrimary },
-    historySubtitle: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: 2 },
-    compareLink: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
-
-    swatchWrap:{flexDirection:'row',flexWrap:'wrap',gap:Spacing.sm,marginBottom:Spacing.xs},
-    swatch:{flexBasis:'47%',flexGrow:1,minHeight:56,flexDirection:'row',alignItems:'center',gap:Spacing.sm,borderRadius:Radius.lg,backgroundColor:colors.surface,paddingHorizontal:Spacing.md,paddingVertical:Spacing.sm},
-    swatchActive:{backgroundColor:colors.primaryFaint},
-    swatchDot:{width:24,height:24,borderRadius:12,borderWidth:1,borderColor:colors.border},
-    swatchText:{flex:1,fontSize:Typography.sm,lineHeight:18,fontWeight:Typography.semibold,color:colors.textPrimary},
-    smallBtn:{alignSelf:'flex-end',minHeight:TouchTarget.minimum,justifyContent:'center',paddingHorizontal:Spacing.md,marginBottom:Spacing.xs},
-    smallBtnText:{color:colors.primary,fontWeight:Typography.semibold},
-    placementCard:{paddingVertical:Spacing.md,marginBottom:Spacing.md,borderBottomWidth:1,borderBottomColor:colors.borderLight},
-    footnote: {
-      fontSize: Typography.xs, color: colors.textTertiary, textAlign: 'center',
-      paddingHorizontal: Spacing.lg, lineHeight: 17,
+    jobRowText: { flex: 1 },
+    jobRowTitle: { fontSize: Typography.base, fontWeight: Typography.semibold, color: colors.textPrimary },
+    jobRowHint: { fontSize: Typography.sm, color: colors.textSecondary, marginTop: 2 },
+    savedThumb: { width: 52, height: 52, borderRadius: Radius.md, backgroundColor: colors.primaryFaint },
+    savedThumbEmpty: {
+      width: 52, height: 52, borderRadius: Radius.md, backgroundColor: colors.primaryFaint,
+      alignItems: 'center', justifyContent: 'center',
     },
-
-    modalOverlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-    modalSheet: {
-      backgroundColor: colors.background, borderTopLeftRadius: Radius.xxl,
-      borderTopRightRadius: Radius.xxl, paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.lg, paddingBottom: Spacing.xxl,
+    leaveBtn: {
+      alignItems: 'center', justifyContent: 'center', minHeight: 52,
+      marginTop: Spacing.sm, borderRadius: Radius.full,
+      borderWidth: 1, borderColor: colors.overdue,
     },
-    modalHeaderRow: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    leaveBtnText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: colors.overdue },
+    renameInput: {
+      fontSize: Typography.base, color: colors.textPrimary,
+      backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+      borderRadius: Radius.lg, paddingHorizontal: Spacing.base, minHeight: 52,
       marginBottom: Spacing.md,
     },
-    modalTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.textPrimary },
-    // Harmonized compare cards: equal width (flex 1), equal height (row
-    // stretch + fixed-aspect media + reserved text slots), identical
-    // padding/radius, action button pinned to a shared baseline.
-    compareRow: { flexDirection: 'row', gap: CardLayout.gap, alignItems: 'stretch' },
-    compareColumn: {
-      flex: 1, alignSelf: 'stretch', flexDirection: 'column',
-      borderRadius: CardLayout.radius,
-    },
-    compareImage: {
-      width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md,
-      backgroundColor: colors.borderLight,
-    },
-    compareLabel: {
-      fontSize: Typography.sm, lineHeight: CardLayout.titleLineHeight,
-      minHeight: CardLayout.titleLineHeight * 2, fontWeight: Typography.semibold,
-      color: colors.textPrimary, marginTop: Spacing.sm,
-    },
-    compareSubLabel: {
-      fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight,
-      minHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: 2, marginBottom: Spacing.sm,
-    },
-    compareOpenBtn: {
-      minHeight: CardLayout.actionMinHeight, justifyContent: 'center',
-      paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, alignItems: 'center',
-      marginTop: 'auto',
-    },
-    compareOpenBtnText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
   });
 
 export default TailorStudioScreen;

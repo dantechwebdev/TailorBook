@@ -180,7 +180,7 @@ const JobDetailScreen: React.FC = () => {
   const overdueReminderOn = hasRecurringOverdueReminder(jobId);
 
   // ─── Design gallery (job_images: approved designs + other categories) ───
-  // Reloaded on focus so a sample approved in Tailor Studio shows here as
+  // Reloaded on focus so a sample approved in AI Studio shows here as
   // soon as the tailor comes back. Approved designs sort first.
   const [jobImages, setJobImages] = useState<JobImage[]>([]);
   useFocusEffect(
@@ -420,7 +420,7 @@ const JobDetailScreen: React.FC = () => {
         menuActions={[
           { label: 'Edit job', icon: 'create-outline', onPress: () => navigation.navigate('JobEdit', { jobId }) },
           { label: 'Change status', hint: `Now: ${job.status}`, icon: 'swap-vertical-outline', onPress: () => setShowStatusPicker(true) },
-          { label: 'Design Studio', hint: `Make design samples for this ${job.outfitType.toLowerCase()}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }) },
+          { label: 'AI Studio', hint: `Make design samples for this ${job.outfitType.toLowerCase()}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }) },
           { label: 'Job summary', icon: 'document-text-outline', onPress: () => setShowSummary(true) },
           { label: 'Add a reminder', icon: 'notifications-outline', onPress: () => setShowAddReminder(true) },
           { label: 'WhatsApp: order confirmation', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('job_created') },
@@ -530,7 +530,7 @@ const JobDetailScreen: React.FC = () => {
                   activeOpacity={0.85}
                   style={styles.galleryItem}
                   accessibilityRole="button"
-                  accessibilityLabel={`${JOB_IMAGE_LABELS[image.category] ?? 'Design image'} — open Design Studio`}
+                  accessibilityLabel={`${JOB_IMAGE_LABELS[image.category] ?? 'Design image'} — open AI Studio`}
                 >
                   <Image source={{ uri: image.uri }} style={styles.galleryThumb} resizeMode="cover" />
                   <Text style={styles.galleryLabel} numberOfLines={2}>

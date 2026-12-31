@@ -9,6 +9,7 @@ import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 
 export const STUDIO_DIR = `${FileSystem.documentDirectory ?? ''}studio/`;
 
@@ -53,8 +54,14 @@ async function ensureStudioDir(): Promise<string> {
  * and return its file URI for StudioConcept.images / job_images.
  */
 export async function saveGeneratedImage(base64: string, mimeType: string): Promise<string> {
-  const dir = await ensureStudioDir();
   const cleanBase64 = base64.replace(/^data:[^;]+;base64,/, '');
+  if (Platform.OS === 'web' || !FileSystem.documentDirectory) {
+    // Web preview has no permanent file storage; keep the sample as a
+    // data URI so the conversation still works end to end.
+    if (!cleanBase64) throw new Error('The generated image was empty and could not be saved.');
+    return `data:${mimeType};base64,${cleanBase64}`;
+  }
+  const dir = await ensureStudioDir();
   if (!cleanBase64) throw new Error('The generated image was empty and could not be saved.');
   const uri = `${dir}${localId()}.${extensionForMimeType(mimeType)}`;
   await FileSystem.writeAsStringAsync(uri, cleanBase64, {

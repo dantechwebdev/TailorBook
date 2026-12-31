@@ -1,4 +1,4 @@
-import { Customer, Job, Measurements, AppNotification, TailorSettings, JobReminder, ScratchNote, JobImage, StudioConcept } from '../types';
+import { Customer, Job, Measurements, AppNotification, TailorSettings, JobReminder, ScratchNote, JobImage, StudioConcept, StudioChatMessageRecord, StudioChatThreadRecord } from '../types';
 
 const STORAGE_KEY = 'tailorbook_db';
 
@@ -12,14 +12,16 @@ interface DB {
   scratchNotes: ScratchNote[];
   jobImages: JobImage[];
   studioConcepts: StudioConcept[];
+  studioChatMessages: StudioChatMessageRecord[];
+  studioChatThreads: StudioChatThreadRecord[];
 }
 
 function load(): DB {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { settings: {}, jobReminders: [], scratchNotes: [], jobImages: [], studioConcepts: [], ...JSON.parse(raw) };
+    if (raw) return { settings: {}, jobReminders: [], scratchNotes: [], jobImages: [], studioConcepts: [], studioChatMessages: [], studioChatThreads: [], ...JSON.parse(raw) };
   } catch {}
-  return { customers: [], jobs: [], measurements: [], notifications: [], settings: {}, jobReminders: [], scratchNotes: [], jobImages: [], studioConcepts: [] };
+  return { customers: [], jobs: [], measurements: [], notifications: [], settings: {}, jobReminders: [], scratchNotes: [], jobImages: [], studioConcepts: [], studioChatMessages: [], studioChatThreads: [] };
 }
 
 function save(db: DB): void {
@@ -374,4 +376,64 @@ function normalizeConcept(concept: StudioConcept): StudioConcept {
     status: concept.status && statuses.includes(concept.status) ? concept.status : 'draft',
     favourite: concept.favourite === true,
   };
+}
+
+// ─── Studio Chat Thread Operations (web mirror) ───────────────────────────────
+
+export async function getStudioChatMessages(threadKey: string): Promise<StudioChatMessageRecord[]> {
+  const db = load();
+  return (db.studioChatMessages || [])
+    .filter((m) => m.threadKey === threadKey)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+}
+
+export async function addStudioChatMessage(message: StudioChatMessageRecord): Promise<void> {
+  const db = load();
+  db.studioChatMessages = [
+    ...(db.studioChatMessages || []).filter((m) => m.id !== message.id),
+    message,
+  ];
+  save(db);
+}
+
+export async function clearStudioChatThread(threadKey: string): Promise<void> {
+  const db = load();
+  db.studioChatMessages = (db.studioChatMessages || []).filter((m) => m.threadKey !== threadKey);
+  save(db);
+}
+
+export async function getLatestFreeStudioThread(): Promise<string | null> {
+  const db = load();
+  const free = (db.studioChatMessages || [])
+    .filter((m) => m.threadKey.startsWith('free'))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return free[0]?.threadKey ?? null;
+}
+
+export async function upsertStudioChatThread(thread: StudioChatThreadRecord): Promise<void> {
+  const db = load();
+  db.studioChatThreads = [
+    ...(db.studioChatThreads || []).filter((t) => t.threadKey !== thread.threadKey),
+    thread,
+  ];
+  save(db);
+}
+
+export async function getStudioChatThread(threadKey: string): Promise<StudioChatThreadRecord | null> {
+  const db = load();
+  return (db.studioChatThreads || []).find((t) => t.threadKey === threadKey) ?? null;
+}
+
+export async function listSavedStudioChats(): Promise<StudioChatThreadRecord[]> {
+  const db = load();
+  return (db.studioChatThreads || [])
+    .filter((t) => t.saved && t.threadKey.startsWith('free'))
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+}
+
+export async function deleteStudioChatThread(threadKey: string): Promise<void> {
+  const db = load();
+  db.studioChatMessages = (db.studioChatMessages || []).filter((m) => m.threadKey !== threadKey);
+  db.studioChatThreads = (db.studioChatThreads || []).filter((t) => t.threadKey !== threadKey);
+  save(db);
 }

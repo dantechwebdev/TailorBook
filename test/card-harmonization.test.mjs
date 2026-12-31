@@ -16,25 +16,18 @@ test('shared CardLayout tokens exist', () => {
   assert.match(theme, /actionMinHeight: 48/);
 });
 
-test('compare cards: equal height, reserved text slots, pinned button', () => {
-  const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
-  assert.match(studio, /compareRow: \{[^}]*alignItems: 'stretch'/);
-  assert.match(studio, /compareColumn: \{[^}]*flex: 1, alignSelf: 'stretch'/);
-  assert.match(studio, /compareImage: \{[^}]*aspectRatio: CardLayout\.mediaAspectRatio/);
-  assert.match(studio, /compareLabel: \{[^}]*minHeight: CardLayout\.titleLineHeight \* 2/);
-  assert.match(studio, /compareSubLabel: \{[^}]*minHeight: CardLayout\.subtitleLineHeight/);
-  assert.match(studio, /compareOpenBtn: \{[^}]*marginTop: 'auto'/);
-  assert.match(studio, /styles\.compareLabel\} numberOfLines=\{2\}/);
-  assert.match(studio, /styles\.compareSubLabel\} numberOfLines=\{1\}/);
-});
-
-test('sample grid + history rows harmonized; sample actions live in options', () => {
+test('chat sample tiles: equal size, harmonized grid', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.match(studio, /sampleTile: \{[^}]*aspectRatio: CardLayout\.mediaAspectRatio/);
+  assert.match(studio, /sampleTile: \{[^}]*flexBasis: '48%'/);
+  assert.match(studio, /sampleGrid: \{[^}]*gap: CardLayout\.gap/);
+});
+
+test('sample actions live in options sheet, collage pills touch-sized', () => {
+  const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.doesNotMatch(studio, /actionGrid|actionBtn/);
-  assert.match(studio, /sampleActions/);
-  assert.match(studio, /historyRow: \{[^}]*minHeight: 76/);
-  assert.match(studio, /chip: \{[^}]*minHeight: TouchTarget\.minimum/);
+  assert.match(studio, /OptionsSheet/);
+  assert.match(studio, /optionPill: \{[^}]*minHeight: 44/);
 });
 
 test('list cards reserve optional rows so heights stay equal', () => {

@@ -19,6 +19,7 @@
     "src/services/studio/workerUrl.ts",
     "src/services/studio/fitLanguage.ts",
     "src/services/studio/studioLogic.ts",
+    "src/services/studio/studioChat.ts",
     "src/services/scratch/richText.ts",
     "src/services/scratch/templates.ts"
   ]
