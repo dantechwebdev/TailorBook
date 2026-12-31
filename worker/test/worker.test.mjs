@@ -195,8 +195,8 @@ test('buildPrompt is structured, ghost mannequin, no people/text/logos', () => {
   assert.match(prompt, /wedding/);
   assert.match(prompt, /front view/);
   assert.match(prompt, /plain light background/);
-  assert.match(prompt, /No people, no faces/);
-  assert.match(prompt, /no text, no watermark, no logos/);
+  assert.match(prompt, /no head, no face, no neck, no arms, no hands/);
+  assert.match(prompt, /no text, no watermark, no logos/i);
   assert.match(prompt, /not a sewing pattern/);
 });
 

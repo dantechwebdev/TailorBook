@@ -13,6 +13,8 @@
 // { image: "<base64 string>" }. Binary/other shapes are handled
 // defensively in extractImage() below.
 
+import { nigerianPromptHardening } from './nigerianStyles.js';
+
 export const MODEL_ID = '@cf/black-forest-labs/flux-2-klein-4b';
 export const SERVICE_NAME = 'tailorbook-studio';
 
@@ -283,11 +285,15 @@ function cleanText(value) {
 }
 
 const PRESENTATION =
-  'Show the complete garment only, front view, on an invisible ghost mannequin, ' +
-  'centred in frame with the full garment visible, plain light background, ' +
-  'soft even studio lighting, realistic fabric drape, seams and construction detail. ' +
-  'No people, no faces, no body parts, no text, no watermark, no logos, no brand marks, ' +
-  'no sewing pattern, no flat pattern pieces, no measurement markings. ' +
+  'Presentation: invisible ghost mannequin product photography, the garment ' +
+  'holds its worn shape with nobody inside it, front view, centred in frame, ' +
+  'the complete garment fully visible from neckline to hem with breathing room ' +
+  'around it, plain light background, soft even lighting, realistic ' +
+  'fabric drape, seams and construction detail. ' +
+  'Absolutely no person, no head, no face, no neck, no arms, no hands, no legs, ' +
+  'no feet, no skin, no visible mannequin parts, no hanger. ' +
+  'No text, no watermark, no logos, no brand marks, no sewing pattern, ' +
+  'no flat pattern pieces, no measurement markings. ' +
   'This is a visual design concept sample for discussion, not a sewing pattern.';
 
 /**
@@ -299,12 +305,25 @@ export function buildPrompt(brief = {}, options = {}) {
     options;
   const parts = [];
 
+  // Nigerian style glossary hardening (Western Shirt/Trouser/Suit exempt
+  // unless the brief explicitly signals Nigerian styling). Applied to
+  // iteration too, so edits cannot drift into a Western silhouette.
+  const hardening = nigerianPromptHardening(brief, editInstruction || '');
+  const hardeningText = hardening.fragments.length
+    ? `Garment construction: ${hardening.fragments.join('; ')}.`
+    : '';
+  const negativeText = hardening.negatives.length
+    ? `Avoid: ${[...new Set(hardening.negatives)].join('; ')}.`
+    : '';
+
   if (editInstruction && (hasParentImage || referenceRoles.length > 0)) {
     const instruction = cleanText(editInstruction).replace(/\.+$/, '');
     parts.push(
       `Edit the reference design sample: ${instruction}. ` +
         'Change only this; keep fabric pattern, colours, silhouette and all other details identical.',
     );
+    if (hardeningText) parts.push(hardeningText);
+    if (negativeText) parts.push(negativeText);
   } else {
     parts.push('Tailoring design concept sample.');
     for (const [field, label] of BRIEF_FIELDS) {
@@ -313,6 +332,8 @@ export function buildPrompt(brief = {}, options = {}) {
         parts.push(`${label}: ${cleanText(value)}.`);
       }
     }
+    if (hardeningText) parts.push(hardeningText);
+    if (negativeText) parts.push(negativeText);
     if (editInstruction) {
       parts.push(`Requested change: ${cleanText(editInstruction)}.`);
     }
