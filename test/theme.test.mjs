@@ -47,6 +47,7 @@ const ALLOW = [
   'src/screens/jobs/JobCreateScreen.tsx',
   'src/utils/notifications/scheduler.ts', // Android channel light color (brand)
   'App.tsx', // fixed brand splash, deliberately unthemed
+  'src/services/scratch/richText.ts', // PDF print stylesheet — paper is always white
 ];
 function walk(dir) {
   return readdirSync(dir).flatMap((n) => {

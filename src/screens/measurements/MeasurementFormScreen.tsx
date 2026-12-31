@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
 import { MEASUREMENT_FIELDS, TEMPLATE_LABELS } from '../../constants/theme';
@@ -165,6 +166,13 @@ const MeasurementFormScreen: React.FC = () => {
     },
   }), [Colors]);
 
+  const initialRef = React.useRef({ template, data, label });
+  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const { allowLeave } = useUnsavedGuard(
+    navigation,
+    () => JSON.stringify({ template, data, label }) !== JSON.stringify(initialRef.current),
+    async () => { await saveRef.current(); return true; },
+  );
   const handleSave = async () => {
     const hasData = Object.values(data).some((v) => v.trim().length > 0);
     if (!hasData) {
@@ -183,6 +191,7 @@ const MeasurementFormScreen: React.FC = () => {
           data,
           label: autoLabel,
         });
+        allowLeave();
         Alert.alert('Updated!', 'Measurements have been updated.', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
@@ -193,6 +202,7 @@ const MeasurementFormScreen: React.FC = () => {
           data,
           label: autoLabel,
         });
+        allowLeave();
         Alert.alert('Saved!', 'Measurements have been saved.', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
@@ -203,6 +213,7 @@ const MeasurementFormScreen: React.FC = () => {
       setLoading(false);
     }
   };
+  saveRef.current = handleSave;
 
   const handleCopyFromExisting = (existingId: string) => {
     const existing = existingMeasurements.find((m) => m.id === existingId);

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { MenuIcon, ReportsIcon, ChevronRightIcon } from '../../components/common/Icons';
+import { MenuIcon, BackIcon, ReportsIcon, ChevronRightIcon } from '../../components/common/Icons';
 import { formatNaira } from '../../utils/helpers';
 import { sumJobMoney } from '../../utils/money';
 import { Job } from '../../types';
@@ -379,14 +379,16 @@ const FinancialsScreen: React.FC = () => {
       {/* ─── Header — fades in on mount ─── */}
       <Animated.View style={headerAnim.style}>
         <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <MenuIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity onPress={() => navigation.navigate('MainTabs')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityLabel="Back to home">
+              <BackIcon size={22} color={Colors.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} accessibilityLabel="Open menu">
+              <MenuIcon size={22} color={Colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
           <Text style={styles.headerTitle}>Money</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 58 }} />
         </View>
 
         {/* ─── Period Tabs ─── */}

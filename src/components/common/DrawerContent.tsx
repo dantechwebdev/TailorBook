@@ -12,6 +12,7 @@ import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
 import { AppearanceSelector } from './AppearanceSelector';
 import { getInitials, getAvatarColor } from '../../utils/helpers';
+import Constants from 'expo-constants';
 
 const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
   const { navigation, state } = props;
@@ -90,7 +91,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
         <View style={{ marginBottom: Spacing.md }}>
           <AppearanceSelector onDrawer />
         </View>
-        <Text style={styles.footerText}>TailorBook v1.0.2</Text>
+        <Text style={styles.footerText}>TailorBook v{Constants.expoConfig?.version ?? ''}</Text>
         <Text style={styles.footerSub}>Your digital workshop companion</Text>
       </View>
     </View>

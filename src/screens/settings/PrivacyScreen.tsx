@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { Typography, Spacing } from '../../constants/theme';
-import { MenuIcon } from '../../components/common/Icons';
+import { MenuIcon, BackIcon } from '../../components/common/Icons';
 import { Card } from '../../components/common/UI';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -59,14 +59,16 @@ const PrivacyScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <MenuIcon size={22} color={Colors.textPrimary} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity onPress={() => navigation.navigate('MainTabs')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityLabel="Back to home">
+            <BackIcon size={22} color={Colors.textPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} accessibilityLabel="Open menu">
+            <MenuIcon size={22} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
         <Text style={styles.headerTitle}>Privacy</Text>
-        <View style={{ width: 22 }} />
+        <View style={{ width: 58 }} />
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>

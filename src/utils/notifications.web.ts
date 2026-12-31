@@ -22,7 +22,7 @@ export async function sendTestNotification(): Promise<ScheduleOutcome & { fireAt
 export async function openNotificationSettings(): Promise<void> {}
 export async function openExactAlarmSettings(): Promise<void> {}
 export async function cancelAllTailorBookNotifications(): Promise<void> {}
-export function addNotificationResponseListener(_handler: (jobId: string) => void): { remove: () => void } { return { remove: () => {} }; }
+export function addNotificationResponseListener(_handler: (target: any) => void): { remove: () => void } { return { remove: () => {} }; }
 export async function scheduleJobReminder(input: ScheduleReminderInput): Promise<ScheduleReminderResult> {
   return { scheduledAt: input.specificDate ?? new Date(), identifier: null, status: 'unsupported', catchUp: false };
 }
@@ -34,10 +34,10 @@ export async function stopRecurringOverdue(_jobId: string): Promise<void> {}
 export async function reconcileReminders(_jobs: Job[], _reminders: JobReminder[], _scratchNotes: ScratchNote[] = []): Promise<ReconcileReport> {
   return { scheduled: 0, alreadyScheduled: 0, orphansCancelled: 0, failed: 0, permissionDenied: false };
 }
-export async function scheduleScratchReminder(_noteId: string, _scheduledAt: Date, _text: string): Promise<string | null> { return null; }
+export async function scheduleScratchReminder(_noteId: string, _scheduledAt: Date, _text: string): Promise<any> { return null; }
 export async function scheduleScratchReminderDetailed(_noteId: string, _scheduledAt: Date, _text: string): Promise<ScheduleOutcome> {
   return { identifier: null, status: 'unsupported' };
 }
 export async function cancelScratchReminder(_identifier: string): Promise<void> {}
 export async function clearBadge(): Promise<void> {}
-export async function getLastNotificationResponse(): Promise<string | null> { return null; }
+export async function getLastNotificationResponse(): Promise<any> { return null; }

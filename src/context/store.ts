@@ -86,6 +86,8 @@ interface TailorBookState {
   // ── Scratch notes ─────────────────────────────────────────────────────────
   scratchNotes: ScratchNote[];
   addScratchNote: (text: string, reminderAt?: Date) => Promise<{ reminderScheduled: boolean }>;
+  /** Create or update a rich note from the editor; returns the saved note. */
+  saveScratchNote: (fields: { id?: string; title: string; text: string; content: string }) => Promise<ScratchNote>;
   updateScratchNote: (note: ScratchNote, newReminderAt?: Date | null) => Promise<void>;
   toggleScratchNote: (id: string) => Promise<void>;
   deleteScratchNote: (id: string) => Promise<void>;
@@ -539,6 +541,24 @@ export const useStore = create<TailorBookState>((set, get) => ({
     return { reminderScheduled };
   },
 
+  saveScratchNote: async (fields) => {
+    const now = new Date().toISOString();
+    const existing = fields.id ? get().scratchNotes.find((n) => n.id === fields.id) : undefined;
+    if (existing) {
+      const updated: ScratchNote = { ...existing, title: fields.title, text: fields.text, content: fields.content, updatedAt: now };
+      await db.updateScratchNote(updated);
+      set((state) => ({ scratchNotes: [updated, ...state.scratchNotes.filter((n) => n.id !== updated.id)] }));
+      return updated;
+    }
+    const note: ScratchNote = {
+      id: fields.id ?? generateId(), title: fields.title, text: fields.text, content: fields.content,
+      isDone: false, createdAt: now, updatedAt: now,
+    };
+    await db.createScratchNote(note);
+    set((state) => ({ scratchNotes: [note, ...state.scratchNotes] }));
+    return note;
+  },
+
   updateScratchNote: async (note, newReminderAt) => {
     const now = new Date().toISOString();
     let updated = { ...note, updatedAt: now };
@@ -549,7 +569,7 @@ export const useStore = create<TailorBookState>((set, get) => ({
         updated = { ...updated, reminderAt: undefined, notifIdentifier: undefined };
       } else {
         const outcome = get().settings.notificationsEnabled !== '0'
-          ? await scheduleScratchReminderDetailed(note.id, newReminderAt, note.text)
+          ? await scheduleScratchReminderDetailed(note.id, newReminderAt, note.title?.trim() || note.text)
           : { identifier: null, status: 'disabled' as const };
         updated = {
           ...updated,

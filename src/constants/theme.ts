@@ -445,3 +445,13 @@ export const AVATAR_COLORS = [
   '#546E7A',
   '#8D6E63',
 ];
+
+// ─── Note ink colours (Scratch Pad writing colours, readable both themes) ───
+export const NOTE_INK_COLORS = (isDark: boolean) => [
+  { label: 'Ink', value: isDark ? '#F2EFFA' : '#241D33' },
+  { label: 'Purple', value: '#6A5BB5' },
+  { label: 'Gold', value: '#B97A0F' },
+  { label: 'Green', value: '#1E7A3C' },
+  { label: 'Red', value: '#C0392B' },
+  { label: 'Blue', value: '#2456A6' },
+];

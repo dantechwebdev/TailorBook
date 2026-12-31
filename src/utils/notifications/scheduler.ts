@@ -289,13 +289,23 @@ export async function openExactAlarmSettings(): Promise<void> {
   }
 }
 
+export type NotificationTarget =
+  | { kind: 'job'; jobId: string }
+  | { kind: 'note'; noteId: string };
+
+function targetFromData(data: any): NotificationTarget | null {
+  if (data?.jobId) return { kind: 'job', jobId: data.jobId as string };
+  if (data?.noteId) return { kind: 'note', noteId: data.noteId as string };
+  return null;
+}
+
 export function addNotificationResponseListener(
-  handler: (jobId: string) => void
+  handler: (target: NotificationTarget) => void
 ): { remove: () => void } {
   if (!Notifications) return { remove: () => {} };
   return Notifications.addNotificationResponseReceivedListener((response) => {
-    const jobId = response.notification.request.content.data?.jobId;
-    if (jobId) handler(jobId as string);
+    const target = targetFromData(response.notification.request.content.data);
+    if (target) handler(target);
   });
 }
 
@@ -306,12 +316,11 @@ export async function clearBadge(): Promise<void> {
   } catch {}
 }
 
-export async function getLastNotificationResponse(): Promise<string | null> {
+export async function getLastNotificationResponse(): Promise<NotificationTarget | null> {
   if (!Notifications) return null;
   try {
     const response = await Notifications.getLastNotificationResponseAsync();
-    const jobId = response?.notification.request.content.data?.jobId;
-    return (jobId as string) ?? null;
+    return targetFromData(response?.notification.request.content.data);
   } catch {
     return null;
   }

@@ -105,6 +105,8 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
     CREATE TABLE IF NOT EXISTS scratch_notes (
       id TEXT PRIMARY KEY,
       text TEXT NOT NULL,
+      title TEXT,
+      content TEXT,
       reminderAt TEXT,
       notifIdentifier TEXT,
       isDone INTEGER NOT NULL DEFAULT 0,
@@ -168,6 +170,8 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE studio_concepts ADD COLUMN occasion TEXT`,
     `ALTER TABLE studio_concepts ADD COLUMN briefJson TEXT`,
     `ALTER TABLE studio_concepts ADD COLUMN selectedImageId TEXT`,
+    `ALTER TABLE scratch_notes ADD COLUMN title TEXT`,
+    `ALTER TABLE scratch_notes ADD COLUMN content TEXT`,
   ];
   for (const sql of migrations) {
     try { await database.execAsync(sql); } catch (_) {}
@@ -567,16 +571,16 @@ export async function deleteAllJobRemindersForJob(jobId: string): Promise<void> 
 
 export async function getAllScratchNotes(): Promise<ScratchNote[]> {
   const database = await getDatabase();
-  const rows = await database.getAllAsync<any>('SELECT * FROM scratch_notes ORDER BY createdAt DESC');
+  const rows = await database.getAllAsync<any>('SELECT * FROM scratch_notes ORDER BY updatedAt DESC');
   return rows.map((r) => ({ ...r, isDone: r.isDone === 1 }));
 }
 
 export async function createScratchNote(note: ScratchNote): Promise<void> {
   const database = await getDatabase();
   await database.runAsync(
-    `INSERT INTO scratch_notes (id, text, reminderAt, notifIdentifier, isDone, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [note.id, note.text, note.reminderAt ?? null, note.notifIdentifier ?? null,
+    `INSERT INTO scratch_notes (id, text, title, content, reminderAt, notifIdentifier, isDone, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [note.id, note.text, note.title ?? null, note.content ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
      note.isDone ? 1 : 0, note.createdAt, note.updatedAt]
   );
 }
@@ -584,8 +588,8 @@ export async function createScratchNote(note: ScratchNote): Promise<void> {
 export async function updateScratchNote(note: ScratchNote): Promise<void> {
   const database = await getDatabase();
   await database.runAsync(
-    `UPDATE scratch_notes SET text=?, reminderAt=?, notifIdentifier=?, isDone=?, updatedAt=? WHERE id=?`,
-    [note.text, note.reminderAt ?? null, note.notifIdentifier ?? null,
+    `UPDATE scratch_notes SET text=?, title=?, content=?, reminderAt=?, notifIdentifier=?, isDone=?, updatedAt=? WHERE id=?`,
+    [note.text, note.title ?? null, note.content ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
      note.isDone ? 1 : 0, note.updatedAt, note.id]
   );
 }

@@ -723,17 +723,13 @@ const TailorStudioScreen: React.FC = () => {
             onPress={() =>
               navigation.canGoBack()
                 ? navigation.goBack()
-                : navigation.dispatch(DrawerActions.openDrawer())
+                : navigation.navigate('MainTabs')
             }
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel={navigation.canGoBack() ? 'Go back' : 'Open menu'}
+            accessibilityLabel="Go back"
           >
-            {navigation.canGoBack() ? (
-              <BackIcon size={22} color={colors.textPrimary} />
-            ) : (
-              <MenuIcon size={22} color={colors.textPrimary} />
-            )}
+            <BackIcon size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <View style={styles.headerText}>
             <Text style={styles.headerTitle}>Tailor Studio</Text>

@@ -45,13 +45,13 @@ const ScheduleStack = createStackNavigator();
 // ─── Stack Navigators ──────────────────────────────────────────────────────────
 
 const HomeStackNav = () => (
-  <HomeStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
+  <HomeStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
     <HomeStack.Screen name="Home" component={HomeScreen} />
   </HomeStack.Navigator>
 );
 
 const CustomerStackNav = () => (
-  <CustomerStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
+  <CustomerStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
     <CustomerStack.Screen name="CustomerList" component={CustomerListScreen} />
     <CustomerStack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
     <CustomerStack.Screen name="CustomerCreate" component={CustomerCreateScreen} />
@@ -65,7 +65,7 @@ const CustomerStackNav = () => (
 );
 
 const JobStackNav = () => (
-  <JobStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
+  <JobStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
     <JobStack.Screen name="JobList" component={JobListScreen} />
     <JobStack.Screen name="JobDetail" component={JobDetailScreen} />
     <JobStack.Screen name="NewOrderFlow" component={NewOrderFlow} />
@@ -78,7 +78,7 @@ const JobStackNav = () => (
 );
 
 const ScheduleStackNav = () => (
-  <ScheduleStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
+  <ScheduleStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
     <ScheduleStack.Screen name="Schedule" component={ScheduleScreen} />
     <ScheduleStack.Screen name="JobDetail" component={JobDetailScreen} />
     <ScheduleStack.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
@@ -116,8 +116,18 @@ const TabBar: React.FC<any> = ({ state, descriptors, navigation }) => {
 
         const onPress = () => {
           const event = navigation.emit({ type: 'tabPress', target: state.routes[index]?.key, canPreventDefault: true });
-          if (!isFocused && !event.defaultPrevented) {
+          if (event.defaultPrevented) return;
+          if (!isFocused) {
             navigation.navigate(tab.name);
+          } else {
+            // Re-tapping the current tab returns to its first screen —
+            // never stranded deep in a stack.
+            const roots: Record<string, string> = {
+              HomeTab: 'Home', JobsStack: 'JobList',
+              CustomersStack: 'CustomerList', ScheduleTab: 'Schedule',
+            };
+            const root = roots[tab.name];
+            if (root) navigation.navigate(tab.name, { screen: root });
           }
         };
 

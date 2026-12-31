@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useUnsavedGuard } from '../../../navigation/useUnsavedGuard';
 import { Typography, Spacing, Radius } from '../../../constants/theme';
 import { BackIcon } from '../../../components/common/Icons';
 import { Customer, DeliveryType, MeasurementTemplate, OutfitType } from '../../../types';
@@ -115,6 +116,13 @@ const NewOrderFlow: React.FC = () => {
     content: { flex: 1 },
   }), [Colors]);
 
+  const initialDraftRef = React.useRef<string | null>(null);
+  if (initialDraftRef.current === null) initialDraftRef.current = JSON.stringify(draft);
+  const { allowLeave } = useUnsavedGuard(
+    navigation,
+    () => step > 0 || JSON.stringify(draft) !== initialDraftRef.current,
+  );
+
   const updateDraft = (patch: Partial<OrderDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
   };
@@ -168,6 +176,7 @@ const NewOrderFlow: React.FC = () => {
             draft={draft}
             onChange={updateDraft}
             onDone={(jobId) => {
+              allowLeave();
               navigation.reset({
                 index: 0,
                 routes: [
@@ -196,6 +205,7 @@ const NewOrderFlow: React.FC = () => {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={goBack}
+          accessibilityLabel={step === 0 ? 'Leave new order' : 'Back to previous step'}
           style={styles.backBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >

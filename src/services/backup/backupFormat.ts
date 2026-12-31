@@ -41,7 +41,7 @@ export const TABLE_COLUMNS: Record<BackupTable, string[]> = {
   notifications: ['id', 'type', 'title', 'message', 'jobId', 'customerId', 'read', 'createdAt'],
   settings: ['key', 'value'],
   job_reminders: ['id', 'jobId', 'scheduledAt', 'label', 'daysBefore', 'repeatEvery', 'notifIdentifier', 'createdAt'],
-  scratch_notes: ['id', 'text', 'reminderAt', 'notifIdentifier', 'isDone', 'createdAt', 'updatedAt'],
+  scratch_notes: ['id', 'text', 'title', 'content', 'reminderAt', 'notifIdentifier', 'isDone', 'createdAt', 'updatedAt'],
   job_images: ['id', 'jobId', 'category', 'uri', 'caption', 'sourceConceptId', 'createdAt'],
   studio_concepts: [
     'id', 'jobId', 'customerId', 'parentConceptId', 'prompt', 'images', 'outfitType',

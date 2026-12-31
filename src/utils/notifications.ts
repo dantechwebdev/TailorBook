@@ -84,7 +84,7 @@ export async function cancelAllTailorBookNotifications(): Promise<void> {
 }
 
 export function addNotificationResponseListener(
-  handler: (jobId: string) => void
+  handler: (target: any) => void
 ): { remove: () => void } {
   if (isWeb) return { remove: () => {} };
   return scheduler().addNotificationResponseListener(handler);
@@ -147,7 +147,7 @@ export async function scheduleScratchReminder(
   noteId: string,
   scheduledAt: Date,
   text: string
-): Promise<string | null> {
+): Promise<any> {
   if (isWeb) return null;
   const mod = require('./notifications/scratchReminders');
   return mod.scheduleScratchReminder(noteId, scheduledAt, text);
@@ -169,7 +169,7 @@ export async function cancelScratchReminder(identifier: string): Promise<void> {
   return mod.cancelScratchReminder(identifier);
 }
 
-export async function getLastNotificationResponse(): Promise<string | null> {
+export async function getLastNotificationResponse(): Promise<any> {
   if (isWeb) return null;
   return scheduler().getLastNotificationResponse();
 }

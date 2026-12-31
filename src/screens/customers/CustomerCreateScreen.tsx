@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { BackIcon, CustomersIcon } from '../../components/common/Icons';
@@ -85,6 +86,12 @@ const CustomerCreateScreen: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const { allowLeave } = useUnsavedGuard(
+    navigation,
+    () => !!(name.trim() || phone.trim() || notes.trim()),
+    async () => { await saveRef.current(); return true; },
+  );
   const handleSave = async () => {
     if (!validate()) return;
     setLoading(true);
@@ -96,6 +103,7 @@ const CustomerCreateScreen: React.FC = () => {
         avatar: getAvatarColor(name.trim()),
       });
 
+      allowLeave();
       // Prompt to create a job for this customer
       Alert.alert(
         `${name.trim()} added!`,
@@ -109,7 +117,7 @@ const CustomerCreateScreen: React.FC = () => {
           {
             text: 'Create Job',
             onPress: () =>
-              navigation.navigate('JobCreate', { customerId: customer.id }),
+              navigation.navigate('NewOrderFlow', { customerId: customer.id }),
           },
         ]
       );
@@ -119,6 +127,8 @@ const CustomerCreateScreen: React.FC = () => {
       setLoading(false);
     }
   };
+
+  saveRef.current = handleSave;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

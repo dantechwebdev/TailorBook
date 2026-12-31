@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { BackIcon } from '../../components/common/Icons';
@@ -81,6 +82,12 @@ const CustomerEditScreen: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const { allowLeave } = useUnsavedGuard(
+    navigation,
+    () => !!existing && (name !== (existing.name || '') || phone !== (existing.phone || '') || notes !== (existing.notes || '')),
+    async () => { await saveRef.current(); return true; },
+  );
   const handleSave = async () => {
     if (!existing) return;
     if (!validate()) return;
@@ -93,6 +100,7 @@ const CustomerEditScreen: React.FC = () => {
         phone: phone.trim(),
         notes: notes.trim() || undefined,
       });
+      allowLeave();
       navigation.goBack();
     } catch (error) {
       Alert.alert('Error', 'Could not update customer. Please try again.');
@@ -100,6 +108,8 @@ const CustomerEditScreen: React.FC = () => {
       setLoading(false);
     }
   };
+
+  saveRef.current = handleSave;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

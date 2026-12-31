@@ -82,13 +82,21 @@ const splashStyles = StyleSheet.create({
 // that brings a backgrounded app forward, and a tap that cold-starts the app
 // from fully closed (checked once via getLastNotificationResponse on mount,
 // since the live listener alone never fires for that last case).
-function navigateToJob(navRef: ReturnType<typeof useNavigationContainerRef>, jobId: string) {
+type NotificationTarget = { kind: 'job'; jobId: string } | { kind: 'note'; noteId: string };
+
+function navigateToTarget(navRef: ReturnType<typeof useNavigationContainerRef>, target: NotificationTarget) {
   if (!navRef.isReady()) return;
+  const navigate = navRef.navigate as unknown as (name: string, params?: object) => void;
+  if (target.kind === 'note') {
+    // Scratch Pad reminder tap lands on the notes dashboard.
+    navigate('ScratchPadScreen');
+    return;
+  }
   // JobDetail is reachable from either the Jobs tab or Customers tab stack;
   // Jobs is the more direct path for a reminder tap.
-  (navRef.navigate as (name: string, params: object) => void)('MainTabs', {
+  navigate('MainTabs', {
     screen: 'JobsStack',
-    params: { screen: 'JobDetail', params: { jobId } },
+    params: { screen: 'JobDetail', params: { jobId: target.jobId } },
   });
 }
 
@@ -103,7 +111,7 @@ function AppContent() {
   // A notification can be tapped before NavigationContainer finishes mounting
   // (cold start). Queue the target jobId and flush it once nav is ready,
   // instead of silently dropping it.
-  const pendingJobIdRef = useRef<string | null>(null);
+  const pendingTargetRef = useRef<NotificationTarget | null>(null);
 
   useEffect(() => {
     const boot = async () => {
@@ -113,8 +121,8 @@ function AppContent() {
         // Cold start: the app was fully closed and opened by tapping a
         // reminder. The live response listener below never fires for this
         // case — it only catches taps while already running/backgrounded.
-        const coldStartJobId = await getLastNotificationResponse();
-        if (coldStartJobId) pendingJobIdRef.current = coldStartJobId;
+        const coldStartTarget = await getLastNotificationResponse();
+        if (coldStartTarget) pendingTargetRef.current = coldStartTarget;
       } catch (e) {
         // Boot errors are non-fatal — log for debugging in development
         if (__DEV__) console.warn('Boot error:', e);
@@ -154,11 +162,11 @@ function AppContent() {
   // Foreground / background tap: fires immediately since the app is already
   // alive to receive it.
   useEffect(() => {
-    const sub = addNotificationResponseListener((jobId) => {
+    const sub = addNotificationResponseListener((target) => {
       if (navigationRef.isReady()) {
-        navigateToJob(navigationRef, jobId);
+        navigateToTarget(navigationRef, target);
       } else {
-        pendingJobIdRef.current = jobId;
+        pendingTargetRef.current = target;
       }
     });
     return () => sub.remove();
@@ -166,10 +174,10 @@ function AppContent() {
 
   // Flush a queued cold-start (or early) tap once navigation is actually ready.
   const handleNavigationReady = () => {
-    if (pendingJobIdRef.current) {
-      const jobId = pendingJobIdRef.current;
-      pendingJobIdRef.current = null;
-      navigateToJob(navigationRef, jobId);
+    if (pendingTargetRef.current) {
+      const target = pendingTargetRef.current;
+      pendingTargetRef.current = null;
+      navigateToTarget(navigationRef, target);
     }
   };
 

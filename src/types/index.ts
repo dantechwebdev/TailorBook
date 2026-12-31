@@ -165,7 +165,11 @@ export interface ReminderPreset {
 
 export interface ScratchNote {
   id: string;
+  /** Plain-text mirror for search, previews and reminders. */
   text: string;
+  title?: string;
+  /** Sanitized rich-text HTML body. Absent on notes made before the editor. */
+  content?: string;
   reminderAt?: string;
   notifIdentifier?: string;
   isDone: boolean;

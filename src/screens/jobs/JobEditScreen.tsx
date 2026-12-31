@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../../context/store';
 import { persistPhoto } from '../../utils/photoStorage';
@@ -200,6 +201,13 @@ const JobEditScreen: React.FC = () => {
     if (!result.canceled) setSamplePhotoUri(await persistPhoto(result.assets[0].uri));
   };
 
+  const initialRef = React.useRef({ outfitType, customOutfitType, style, fabric, deliveryDate, price, deposit, notes, samplePhotoUri, selectedMeasurementId });
+  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const { allowLeave } = useUnsavedGuard(
+    navigation,
+    () => JSON.stringify({ outfitType, customOutfitType, style, fabric, deliveryDate, price, deposit, notes, samplePhotoUri, selectedMeasurementId }) !== JSON.stringify(initialRef.current),
+    async () => { await saveRef.current(); return true; },
+  );
   const handleSave = async () => {
     setLoading(true);
     try {
@@ -221,6 +229,7 @@ const JobEditScreen: React.FC = () => {
         notes: notes.trim() || undefined,
       });
 
+      allowLeave();
       navigation.goBack();
     } catch (error) {
       Alert.alert('Error', 'Could not update job. Please try again.');
@@ -228,6 +237,8 @@ const JobEditScreen: React.FC = () => {
       setLoading(false);
     }
   };
+
+  saveRef.current = handleSave;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

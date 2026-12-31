@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { MenuIcon, SvgIcon } from '../../components/common/Icons';
+import { MenuIcon, BackIcon, SvgIcon } from '../../components/common/Icons';
 import { Card, Divider, Button } from '../../components/common/UI';
 import { useStore } from '../../context/store';
 import { TailorSettings } from '../../types';
@@ -309,14 +309,16 @@ const AccountScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <MenuIcon size={22} color={Colors.textPrimary} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity onPress={() => navigation.navigate('MainTabs')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityLabel="Back to home">
+            <BackIcon size={22} color={Colors.textPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} accessibilityLabel="Open menu">
+            <MenuIcon size={22} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
         <Text style={styles.headerTitle}>Account</Text>
-        <View style={{ width: 22 }} />
+        <View style={{ width: 58 }} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
