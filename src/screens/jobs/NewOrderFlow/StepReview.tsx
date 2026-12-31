@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { computeBalance } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { useStore } from '../../../context/store';
@@ -39,25 +39,23 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
     container: { flex: 1, backgroundColor: Colors.background },
     content: { paddingBottom: 100 },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
     subtitle: { fontSize: Typography.base, color: Colors.textSecondary },
     card: {
-      marginHorizontal: Spacing.base,
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.xl,
-      padding: Spacing.base,
-      ...shadow.md,
+      marginHorizontal: ScreenLayout.gutter,
     },
-    reviewSection: { marginBottom: Spacing.md },
+    reviewSection: { marginBottom: Spacing.lg },
     reviewSectionTitle: {
       fontSize: Typography.sm,
       fontWeight: Typography.bold,
@@ -92,13 +90,8 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
     divider: { height: 1, backgroundColor: Colors.borderLight, marginVertical: Spacing.md },
     notesText: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
     aiCard: {
-      marginHorizontal: Spacing.base,
-      marginTop: Spacing.lg,
-      backgroundColor: Colors.primaryFaint,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
-      borderLeftWidth: 3,
-      borderLeftColor: Colors.primary,
+      marginHorizontal: ScreenLayout.gutter,
+      marginTop: Spacing.xl,
     },
     aiLabel: {
       fontSize: Typography.sm,
@@ -114,15 +107,16 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
       fontStyle: 'italic',
     },
     footer: {
-      padding: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.xxl,
       alignItems: 'center',
     },
     createBtn: {
       width: '100%',
-      backgroundColor: Colors.ready,
-      paddingVertical: Spacing.lg,
+      backgroundColor: Colors.primary,
+      minHeight: ScreenLayout.primaryMinHeight,
+      justifyContent: 'center',
       borderRadius: Radius.lg,
       alignItems: 'center',
       ...shadow.md,
@@ -248,8 +242,8 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.promptBlock}>
-        <Text style={styles.question}>Review Order</Text>
-        <Text style={styles.subtitle}>Check everything before creating the job</Text>
+        <Text style={styles.question}>Check the order</Text>
+        <Text style={styles.subtitle}>One last look before it becomes a job.</Text>
       </View>
 
       {/* ─── Summary Card ─── */}
@@ -294,10 +288,10 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
         <View style={styles.divider} />
 
         <ReviewSection title="Delivery">
-          <ReviewRow label="Due Date" value={formatDate(draft.deliveryDate)} />
+          <ReviewRow label="Due date" value={formatDate(draft.deliveryDate)} />
           <ReviewRow
             label="Method"
-            value={draft.deliveryType === 'waybill' ? 'Waybill' : 'Pickup from Shop'}
+            value={draft.deliveryType === 'waybill' ? 'Waybill' : 'Pickup from shop'}
           />
           {draft.deliveryType === 'waybill' && draft.deliveryAddress ? (
             <ReviewRow label="Destination" value={draft.deliveryAddress} />
@@ -307,11 +301,11 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
         <View style={styles.divider} />
 
         <ReviewSection title="Payment">
-          <ReviewRow label="Total Price" value={formatNaira(price)} />
+          <ReviewRow label="Total price" value={formatNaira(price)} />
           <ReviewRow label="Deposit" value={formatNaira(deposit)} valueColor={Colors.ready} />
           <View style={styles.divider} />
           <ReviewRow
-            label="Balance Due"
+            label="Balance due"
             value={formatNaira(balance)}
             valueColor={balance > 0 ? Colors.overdue : Colors.ready}
             bold
@@ -344,16 +338,19 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
         <TouchableOpacity
           onPress={handleCreate}
           disabled={isCreating}
+          accessibilityRole="button"
+          accessibilityLabel="Create order"
+          accessibilityState={{ disabled: isCreating, busy: isCreating }}
           activeOpacity={0.88}
           style={[styles.createBtn, isCreating && styles.createBtnLoading]}
         >
           {isCreating ? (
             <ActivityIndicator color={Colors.onPrimary} />
           ) : (
-            <Text style={styles.createBtnText}>Create Order</Text>
+            <Text style={styles.createBtnText}>Create order</Text>
           )}
         </TouchableOpacity>
-        <Text style={styles.footerHint}>Job will appear in your workbench immediately</Text>
+        <Text style={styles.footerHint}>The job will appear in your Jobs list straight away.</Text>
       </View>
     </ScrollView>
   );

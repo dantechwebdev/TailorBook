@@ -8,8 +8,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useUnsavedGuard } from '../../../navigation/useUnsavedGuard';
-import { Typography, Spacing, Radius } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { BackIcon } from '../../../components/common/Icons';
+import { OptionsMenu } from '../../../components/common/OptionsMenu';
 import { Customer, DeliveryType, MeasurementTemplate, OutfitType } from '../../../types';
 import { useStore } from '../../../context/store';
 import { useTheme } from '../../../context/ThemeContext';
@@ -85,26 +86,30 @@ const NewOrderFlow: React.FC = () => {
     container: { flex: 1, backgroundColor: Colors.background },
     header: {
       flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
+      alignItems: 'flex-start',
+      paddingHorizontal: ScreenLayout.gutter,
+      paddingTop: ScreenLayout.headerTop,
+      paddingBottom: Spacing.md,
+      gap: Spacing.sm,
     },
-    backBtn: { width: 40, alignItems: 'flex-start' },
-    headerCenter: { flex: 1, alignItems: 'center' },
+    backBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -Spacing.sm, marginTop: 2 },
+    headerCenter: { flex: 1 },
     headerTitle: {
-      fontSize: Typography.md,
-      fontWeight: Typography.bold,
+      fontSize: ScreenLayout.titleSize,
+      lineHeight: ScreenLayout.titleLineHeight,
+      fontWeight: Typography.extrabold,
+      letterSpacing: -0.4,
       color: Colors.textPrimary,
     },
     headerStep: {
-      fontSize: Typography.xs,
+      fontSize: Typography.base,
       color: Colors.textSecondary,
       marginTop: 2,
     },
     progressTrack: {
       height: 3,
       backgroundColor: Colors.borderLight,
-      marginHorizontal: Spacing.base,
+      marginHorizontal: ScreenLayout.gutter,
       borderRadius: Radius.full,
       overflow: 'hidden',
     },
@@ -213,17 +218,25 @@ const NewOrderFlow: React.FC = () => {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>New Order</Text>
+          <Text style={styles.headerTitle} accessibilityRole="header">New order</Text>
           <Text style={styles.headerStep}>
             Step {step + 1} of {STEPS.length} · {STEPS[step]}
           </Text>
         </View>
 
-        <View style={{ width: 40 }} />
+        <OptionsMenu
+          title="New order"
+          accessibilityLabel="More options for new order"
+          style={{ marginRight: -Spacing.sm, marginTop: 2 }}
+          actions={[
+            ...(step > 0 ? [{ label: 'Back to previous step', icon: 'chevron-back', onPress: goBack }] : []),
+            { label: 'Leave this order', hint: 'Anything typed will be checked before leaving', icon: 'close', destructive: true, onPress: () => navigation.goBack() },
+          ]}
+        />
       </View>
 
       {/* ─── Progress Bar ─── */}
-      <View style={styles.progressTrack}>
+      <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityLabel={`Step ${step + 1} of ${STEPS.length}, ${STEPS[step]}`} accessibilityValue={{ min: 0, max: STEPS.length, now: step + 1 }}>
         <View
           style={[
             styles.progressFill,

@@ -20,12 +20,13 @@ import {
   IconProps,
 } from '../../../assets/icons/custom';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow, Opacity, getJobStatusConfig, CardLayout } from '../../constants/theme';
+import { Typography, Spacing, Radius, Shadow, Opacity, getJobStatusConfig, CardLayout, ScreenLayout } from '../../constants/theme';
 import { MenuIcon, NotificationsIcon, ChevronRightIcon, SvgIcon } from '../../components/common/Icons';
 import { getFirstName, formatNaira } from '../../utils/helpers';
 import { Job } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import BackupStatusCard from '../../components/home/BackupStatusCard';
+import { OptionsMenu } from '../../components/common/OptionsMenu';
 import {
   useEntrance, useSpringScale, useBellShake, useFloatLoop, useShimmerPress, useFadeIn,
 } from '../../utils/animations';
@@ -156,14 +157,9 @@ const HomeScreen: React.FC = () => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-    },
-    topBarCenter: { flex: 1, alignItems: 'center' },
-    topBarDate: {
-      fontSize: Typography.sm,
-      color: Colors.textSecondary,
-      fontWeight: Typography.medium,
+      paddingHorizontal: ScreenLayout.gutter,
+      paddingTop: Spacing.sm,
+      paddingBottom: Spacing.xs,
     },
     iconBtn: { position: 'relative', padding: Spacing.xs },
     badge: {
@@ -180,8 +176,8 @@ const HomeScreen: React.FC = () => {
     scroll: { paddingBottom: Spacing.xxl },
 
     greetingBlock: {
-      paddingTop: Spacing.sm,
-      paddingHorizontal: Spacing.base,
+      paddingTop: Spacing.md,
+      paddingHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.xl,
     },
     greetingRow: {
@@ -191,8 +187,10 @@ const HomeScreen: React.FC = () => {
     },
     greetingText: { flex: 1, marginRight: Spacing.md },
     greetingName: {
-      fontSize: Typography.xxl,
+      fontSize: ScreenLayout.titleSize,
+      lineHeight: ScreenLayout.titleLineHeight,
       fontWeight: Typography.extrabold,
+      letterSpacing: -0.4,
       color: Colors.textPrimary,
       marginBottom: 4,
     },
@@ -213,19 +211,16 @@ const HomeScreen: React.FC = () => {
 
     // Business Snapshot — revenue/overdue/due-today at a glance
     snapshotRow: {
+      // Quiet inline figures, not a card: the numbers are the content.
       flexDirection: 'row',
       alignItems: 'stretch',
-      backgroundColor: isDark ? Colors.surfaceElevated : Colors.surface,
-      borderRadius: CardLayout.radius,
-      marginHorizontal: Spacing.base,
-      marginTop: Spacing.md,
-      marginBottom: Spacing.lg,
-      paddingVertical: Spacing.md,
-      ...shadow.sm,
+      marginHorizontal: ScreenLayout.gutter,
+      marginBottom: ScreenLayout.sectionGap,
+      paddingVertical: Spacing.xs,
     },
     snapshotStat: {
       flex: 1,
-      alignItems: 'center',
+      alignItems: 'flex-start',
       justifyContent: 'center',
       minHeight: 48,
       paddingHorizontal: Spacing.xs,
@@ -247,39 +242,14 @@ const HomeScreen: React.FC = () => {
       backgroundColor: Colors.border,
     },
 
-    newOrderBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: Colors.primary,
-      borderRadius: Radius.xl,
-      paddingVertical: Spacing.lg,
-      marginBottom: Spacing.xxl,
-      marginHorizontal: Spacing.base,
-      gap: Spacing.md,
-      ...shadow.md,
-    },
-    newOrderPlus: {
-      fontSize: 28,
-      fontWeight: Typography.bold,
-      color: Colors.onPrimary,
-      lineHeight: 30,
-      marginTop: -2,
-    },
-    newOrderLabel: {
-      fontSize: Typography.lg,
-      fontWeight: Typography.bold,
-      color: Colors.onPrimary,
-      letterSpacing: 0.2,
-    },
 
-    section: { marginBottom: Spacing.xxl },
+    section: { marginBottom: ScreenLayout.sectionGap },
     sectionHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       marginBottom: Spacing.md,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
     },
     sectionTitleRow: {
       flexDirection: 'row',
@@ -287,14 +257,11 @@ const HomeScreen: React.FC = () => {
       gap: Spacing.sm,
     },
     sectionTitle: {
-      fontSize: Typography.md,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-    },
-    viewAllText: {
       fontSize: Typography.sm,
-      color: Colors.primary,
-      fontWeight: Typography.medium,
+      fontWeight: Typography.bold,
+      letterSpacing: 0.8,
+      textTransform: 'uppercase',
+      color: Colors.textTertiary,
     },
     taskCountBadge: {
       minWidth: 22, height: 22,
@@ -306,21 +273,16 @@ const HomeScreen: React.FC = () => {
     taskCountText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
 
     taskList: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      overflow: 'hidden',
-      marginHorizontal: Spacing.base,
-      ...shadow.sm,
+      marginHorizontal: ScreenLayout.gutter,
     },
     taskCard: {
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: 72,
-      padding: CardLayout.padding,
-      paddingLeft: CardLayout.padding,
+      paddingVertical: Spacing.md,
       borderLeftWidth: 3,
+      paddingLeft: Spacing.md,
       gap: Spacing.md,
-      backgroundColor: Colors.surface,
     },
     taskCardBorder: {
       borderBottomWidth: 1,
@@ -341,12 +303,9 @@ const HomeScreen: React.FC = () => {
     },
 
     emptyTaskCard: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.xl,
-      alignItems: 'center',
-      marginHorizontal: Spacing.base,
-      ...shadow.sm,
+      paddingVertical: Spacing.xl,
+      alignItems: 'flex-start',
+      marginHorizontal: ScreenLayout.gutter,
     },
     emptyTaskTitle: {
       fontSize: Typography.md,
@@ -355,13 +314,13 @@ const HomeScreen: React.FC = () => {
       marginBottom: 4,
     },
     emptyTaskSubtext: {
-      fontSize: Typography.sm,
+      fontSize: Typography.base,
       color: Colors.textSecondary,
-      textAlign: 'center',
+      lineHeight: 22,
     },
 
     recentJobsScroll: {
-      paddingLeft: Spacing.base,
+      paddingLeft: ScreenLayout.gutter,
       paddingRight: Spacing.sm,
       gap: CardLayout.rowGap,
       alignItems: 'stretch',
@@ -413,7 +372,7 @@ const HomeScreen: React.FC = () => {
     },
     compactRowMain: {
       flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 64,
-      padding: CardLayout.padding, gap: Spacing.md,
+      paddingVertical: Spacing.md, gap: Spacing.md,
     },
     compactRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
     compactDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
@@ -427,83 +386,12 @@ const HomeScreen: React.FC = () => {
       fontSize: Typography.sm, color: Colors.overdue, fontWeight: Typography.bold,
     },
     balanceWaBtn: {
-      width: 36, height: 36, borderRadius: 18,
+      width: 44, height: 44, borderRadius: 22,
       // WhatsApp-tinted pill — adapts light/dark, brand green  stays fixed
       backgroundColor: Colors.whatsappSurface,
       alignItems: 'center', justifyContent: 'center',
       marginLeft: Spacing.sm,
     },
-
-    // Improvement #6 — WhatsApp Digest: branded green pill icon, stronger identity.
-    // Background/border/text tints adapt per theme; the whatsapp token.
-    digestCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: Colors.whatsappSurfaceAlt,
-      borderWidth: 1.5,
-      borderColor: Colors.whatsappBorder,
-      borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-      marginHorizontal: Spacing.base,
-      marginBottom: Spacing.xl,
-      gap: Spacing.md,
-      // Subtle green shadow — brand color, theme-independent
-      shadowColor: Colors.whatsapp,
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.12,
-      shadowRadius: 8,
-      elevation: 3,
-    },
-    digestIconWrap: {
-      width: 40, height: 40, borderRadius: 20,
-      backgroundColor: Colors.whatsapp,
-      alignItems: 'center', justifyContent: 'center',
-      flexShrink: 0,
-    },
-    digestLeft: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.md,
-    },
-    digestTitle: {
-      fontSize: Typography.base,
-      fontWeight: Typography.bold,
-      color: Colors.whatsappText,
-    },
-    digestSub: {
-      fontSize: Typography.xs,
-      color: Colors.whatsappTextMuted,
-      marginTop: 2,
-      lineHeight: 16,
-    },
-
-    quickRow: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      gap: CardLayout.gap,
-      paddingHorizontal: Spacing.base,
-      marginBottom: Spacing.xl,
-    },
-    quickBtn: {
-      flex: 1,
-      minHeight: 88,
-      justifyContent: 'center',
-      backgroundColor: Colors.surface,
-      borderRadius: CardLayout.radius,
-      padding: CardLayout.padding,
-      alignItems: 'center',
-      ...shadow.sm,
-    },
-    quickBtnEmoji: { fontSize: 20, marginBottom: 4 },  // #14
-    quickBtnLabel: {
-      fontSize: Typography.sm,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-      marginBottom: 2,
-    },
-    quickBtnSub: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: Colors.textTertiary, textAlign: 'center' },
 
     // Improvement #5 — persistent floating action button
     fab: {
@@ -524,12 +412,6 @@ const HomeScreen: React.FC = () => {
       position: 'absolute',
       bottom: 80,
       alignSelf: 'center',
-    },
-    fabPlus: {
-      fontSize: 22,
-      fontWeight: Typography.extrabold,
-      color: Colors.onPrimary,
-      lineHeight: 24,
     },
     fabLabel: {
       fontSize: Typography.base,
@@ -638,24 +520,26 @@ const HomeScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ─── Top Bar ─── */}
+      {/* ─── Top Bar: menu, alerts, and everything else behind ⋯ ─── */}
       <View style={styles.topBar}>
         <TouchableOpacity
           onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-          style={styles.iconBtn}
+          style={[styles.iconBtn, { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -Spacing.sm }]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Open menu"
         >
           <MenuIcon size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
 
-        <View style={styles.topBarCenter}>
-          <Text style={styles.topBarDate}>{today}</Text>
-        </View>
+        <View style={{ flex: 1 }} />
 
         <TouchableOpacity
           onPress={() => navigation.navigate('NotificationsScreen')}
-          style={styles.iconBtn}
+          style={[styles.iconBtn, { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={unreadNotificationCount > 0 ? `Alerts, ${unreadNotificationCount} unread` : 'Alerts'}
         >
           <Animated.View style={bell.style}>
             <NotificationsIcon size={22} color={Colors.textPrimary} />
@@ -668,6 +552,20 @@ const HomeScreen: React.FC = () => {
             </View>
           )}
         </TouchableOpacity>
+
+        <OptionsMenu
+          title="Home"
+          accessibilityLabel="More options for Home"
+          style={{ marginRight: -Spacing.sm }}
+          actions={[
+            { label: 'Send today’s summary', hint: 'WhatsApp the daily digest to yourself', icon: 'logo-whatsapp', onPress: handleSendDigest },
+            { label: 'Notes', hint: 'Scratch pad, invoices and price lists', icon: 'document-text-outline', onPress: () => navigation.navigate('ScratchPadScreen') },
+            { label: 'Design Studio', hint: 'Make design samples for a job', icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen') },
+            { label: 'Money', hint: 'Revenue and outstanding balances', icon: 'wallet-outline', onPress: () => navigation.navigate('FinancialsScreen') },
+            { label: 'All jobs', icon: 'briefcase-outline', onPress: () => navigation.navigate('JobsStack', { screen: 'JobList' }) },
+            { label: 'Account', hint: 'Your details, saved copy and settings', icon: 'person-outline', onPress: () => navigation.navigate('AccountScreen') },
+          ]}
+        />
       </View>
 
       <ScrollView
@@ -689,15 +587,18 @@ const HomeScreen: React.FC = () => {
                 Hi, {tailorFirstName}
               </Text>
               <Text style={styles.greetingSubtext}>
+                {today}
                 {tasks.length === 0
-                  ? "You're all caught up. Great work!"
-                  : `${tasks.length} thing${tasks.length === 1 ? '' : 's'} to handle today.`}
+                  ? ' · All caught up.'
+                  : ` · ${tasks.length} thing${tasks.length === 1 ? '' : 's'} to handle.`}
               </Text>
             </View>
             {photoUri ? (
               <TouchableOpacity
                 onPress={() => navigation.navigate('AccountScreen')}
                 activeOpacity={Opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel="Account"
               >
                 <Image
                   source={{ uri: photoUri }}
@@ -753,7 +654,7 @@ const HomeScreen: React.FC = () => {
 
         {/* ─── Cloud Status Card — follows greeting ─── */}
         <Animated.View style={cloudAnim.style}>
-        <BackupStatusCard onOpenAccount={() => navigation.navigate('AccountScreen')} />
+        <BackupStatusCard onlyWhenNever onOpenAccount={() => navigation.navigate('AccountScreen')} />
         </Animated.View>
 
         {/* ─── Today's Tasks — staggered below cloud ─── */}
@@ -792,11 +693,6 @@ const HomeScreen: React.FC = () => {
           <Animated.View style={[styles.section, recentAnim.style]}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>Recent Jobs</Text>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('JobsStack', { screen: 'JobList' })}
-              >
-                <Text style={styles.viewAllText}>See all →</Text>
-              </TouchableOpacity>
             </View>
             <ScrollView
               horizontal
@@ -909,6 +805,8 @@ const HomeScreen: React.FC = () => {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleBalanceWhatsApp}
+                      accessibilityRole="button"
+                      accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} about the ${formatNaira(job.balance)} balance`}
                       style={styles.balanceWaBtn}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
@@ -921,65 +819,6 @@ const HomeScreen: React.FC = () => {
           </View>
         )}
 
-        {/* ─── Improvement #6: WhatsApp Digest — stronger branding ─── */}
-        <TouchableOpacity
-          onPress={handleSendDigest}
-          activeOpacity={0.85}
-          style={styles.digestCard}
-        >
-          <View style={styles.digestIconWrap}>
-            <SvgIcon name="logo-whatsapp" size={24} color={Colors.onPrimary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.digestTitle}>Send Daily Digest</Text>
-            <Text style={styles.digestSub}>
-              {(() => {
-                const total =
-                  overdueJobs.length +
-                  dueToday.length +
-                  readyJobs.length +
-                  outstandingBalances.length;
-                return total > 0
-                  ? `${total} item${total > 1 ? 's' : ''} — WhatsApp today's summary to yourself`
-                  : 'All clear today — send a status update to yourself';
-              })()}
-            </Text>
-          </View>
-          <SvgIcon name="chevron-forward" size={18} color={Colors.whatsapp} />
-        </TouchableOpacity>
-
-        {/* ─── Quick Links — Improvement #14: add ScratchPad ─── */}
-        <View style={styles.quickRow}>
-          <TouchableOpacity
-            style={styles.quickBtn}
-            onPress={() => navigation.navigate('CustomersStack')}
-            activeOpacity={0.85}
-          >
-            <SvgIcon name="people-outline" size={26} color={Colors.primary} />
-            <Text style={styles.quickBtnLabel} numberOfLines={1}>Customers</Text>
-            <Text style={styles.quickBtnSub} numberOfLines={1}>Browse all</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.quickBtn}
-            onPress={() => navigation.navigate('JobsStack', { screen: 'JobList' })}
-            activeOpacity={0.85}
-          >
-            <SvgIcon name="cube-outline" size={26} color={Colors.primary} />
-            <Text style={styles.quickBtnLabel} numberOfLines={1}>All Jobs</Text>
-            <Text style={styles.quickBtnSub} numberOfLines={1}>Full list</Text>
-          </TouchableOpacity>
-          {/* Improvement #14 — ScratchPad promoted from drawer to home */}
-          <TouchableOpacity
-            style={styles.quickBtn}
-            onPress={() => navigation.navigate('ScratchPadScreen')}
-            activeOpacity={0.85}
-          >
-            <SvgIcon name="document-text-outline" size={26} color={Colors.primary} />
-            <Text style={styles.quickBtnLabel} numberOfLines={1}>Notes</Text>
-            <Text style={styles.quickBtnSub} numberOfLines={1}>Scratch pad</Text>
-          </TouchableOpacity>
-        </View>
-
         <View style={{ height: Spacing.xxxl * 2 }} />
       </ScrollView>
 
@@ -989,11 +828,11 @@ const HomeScreen: React.FC = () => {
           onPress={startNewOrder}
           activeOpacity={0.88}
           style={styles.fab}
-          accessibilityLabel="Start new order"
+          accessibilityLabel="New order"
           accessibilityRole="button"
         >
-          <Text style={styles.fabPlus}>+</Text>
-          <Text style={styles.fabLabel}>New Order</Text>
+          <SvgIcon name="add-outline" size={22} color={Colors.onPrimary} />
+          <Text style={styles.fabLabel}>New order</Text>
         </TouchableOpacity>
       </Animated.View>
 
@@ -1054,6 +893,8 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
         onPress={onPress}
         activeOpacity={1}
         {...handlers}
+        accessibilityRole="button"
+        accessibilityLabel={`${job.customerName}, ${job.outfitType}, ${job.status}`}
         style={styles.recentCard}
       >
         {/* ─── Photo / Fallback ─── */}
@@ -1116,6 +957,9 @@ const TaskCard: React.FC<{ task: Task; isLast: boolean; onPress: () => void; sty
         onPress={onPress}
         activeOpacity={1}
         {...handlers}
+        accessibilityRole="button"
+        accessibilityLabel={task.label}
+        accessibilityHint={task.subLabel}
         style={[styles.taskCard, { borderLeftColor: cfg.border }, !isLast && styles.taskCardBorder]}
       >
         <View style={[styles.taskDot, { backgroundColor: cfg.dot }]} />

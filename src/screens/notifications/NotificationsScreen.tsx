@@ -11,11 +11,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
 import {
   NotificationsIcon, MenuIcon, CheckIcon, AlertCircleIcon, ClockIcon,
 } from '../../components/common/Icons';
-import { EmptyState } from '../../components/common/UI';
+import { OptionsMenu } from '../../components/common/OptionsMenu';
 import { AppNotification, NotificationType } from '../../types';
 import { formatDateTime } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
@@ -70,6 +70,8 @@ const NotificationsScreen: React.FC = () => {
       <TouchableOpacity
         onPress={() => handlePress(item)}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}. ${item.message}`}
         style={[styles.card, !item.read && styles.cardUnread]}
       >
         {/* Left accent indicator */}
@@ -88,7 +90,7 @@ const NotificationsScreen: React.FC = () => {
             </Text>
             <Text style={styles.time}>{formatDateTime(item.createdAt)}</Text>
           </View>
-          <Text style={styles.message} numberOfLines={1}>{item.message}</Text>
+          <Text style={styles.message} numberOfLines={2}>{item.message}</Text>
         </View>
 
         {/* Unread dot */}
@@ -102,20 +104,30 @@ const NotificationsScreen: React.FC = () => {
       {/* Header + tabs fade in on mount */}
       <Animated.View style={headerAnim.style}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
+          <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top:8,bottom:8,left:8,right:8 }} accessibilityRole="button" accessibilityLabel="Open menu" style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -Spacing.sm, marginTop: 2 }}>
             <MenuIcon size={22} color={C.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Notifications</Text>
-          {unreadCount > 0 && (
-            <TouchableOpacity onPress={markAllRead} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
-              <Text style={styles.markAll}>Mark all read</Text>
-            </TouchableOpacity>
-          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle} accessibilityRole="header">Alerts</Text>
+            <Text style={styles.headerSub}>{unreadCount > 0 ? `${unreadCount} unread` : 'You are all caught up'}</Text>
+          </View>
+          <OptionsMenu
+            title="Alerts"
+            accessibilityLabel="More options for Alerts"
+            style={{ marginRight: -Spacing.sm, marginTop: 2 }}
+            actions={[
+              ...(unreadCount > 0 ? [{ label: 'Mark all read', icon: 'checkmark-done-outline', onPress: markAllRead }] : []),
+              ...TABS.map((t) => ({ label: `Show ${t.toLowerCase()}`, icon: 'list-outline', selected: tab === t, onPress: () => setTab(t) })),
+            ]}
+          />
         </View>
         <View style={styles.tabs}>
           {TABS.map(t => (
             <TouchableOpacity
               key={t} onPress={() => setTab(t)} activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${t.toLowerCase()} alerts`}
+              accessibilityState={{ selected: tab === t }}
               style={[styles.tabBtn, tab === t && styles.tabBtnActive]}
             >
               <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t}</Text>
@@ -135,7 +147,7 @@ const NotificationsScreen: React.FC = () => {
           initialNumToRender={15}
           maxToRenderPerBatch={10}
           windowSize={5}
-          ItemSeparatorComponent={() => <View style={{ height: 6 }} />}
+          
           ListEmptyComponent={<AnimatedEmptyNotif C={C} styles={styles} />}
         />
       </Animated.View>
@@ -146,30 +158,30 @@ const NotificationsScreen: React.FC = () => {
 function makeStyles(C: any, shadow: any) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: C.background },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md },
-    headerTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: C.textPrimary },
-    markAll: { fontSize: Typography.sm, color: C.primary, fontWeight: Typography.semibold },
-    tabs: { flexDirection: 'row', paddingHorizontal: Spacing.base, marginBottom: Spacing.md, gap: Spacing.sm },
-    tabBtn: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: Radius.full, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.border },
-    tabBtnActive: { backgroundColor: C.primaryFaint, borderColor: C.primary },
+    header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: ScreenLayout.gutter, paddingTop: ScreenLayout.headerTop, paddingBottom: Spacing.md, gap: Spacing.sm },
+    headerTitle: { fontSize: ScreenLayout.titleSize, lineHeight: ScreenLayout.titleLineHeight, fontWeight: Typography.extrabold, letterSpacing: -0.4, color: C.textPrimary },
+    headerSub: { fontSize: Typography.base, color: C.textSecondary, marginTop: 2 },
+    tabs: { flexDirection: 'row', paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.md, gap: Spacing.sm },
+    tabBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.base, borderRadius: Radius.full, backgroundColor: C.surface },
+    tabBtnActive: { backgroundColor: C.primary },
     tabText: { fontSize: Typography.sm, color: C.textSecondary, fontWeight: Typography.medium },
-    tabTextActive: { color: C.primary, fontWeight: Typography.semibold },
-    list: { paddingHorizontal: Spacing.base, paddingBottom: 120, flexGrow: 1 },
+    tabTextActive: { color: C.onPrimary, fontWeight: Typography.bold },
+    list: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: 120, flexGrow: 1 },
     // Compact card — improvement #9
     card: {
       flexDirection: 'row', alignItems: 'center',
-      backgroundColor: C.surface, borderRadius: Radius.lg,
-      paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md,
-      gap: Spacing.sm, ...shadow.sm, overflow: 'hidden',
+      paddingVertical: Spacing.md, minHeight: 72,
+      borderBottomWidth: 1, borderBottomColor: C.borderLight,
+      gap: Spacing.md, overflow: 'hidden',
     },
-    cardUnread: { backgroundColor: C.onPrimary },
+    cardUnread: {},
     unreadBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-    iconPill: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+    iconPill: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
     content: { flex: 1 },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
-    title: { flex: 1, fontSize: Typography.sm, color: C.textSecondary, fontWeight: Typography.medium },
-    time: { fontSize: 10, color: C.textTertiary, flexShrink: 0 },
-    message: { fontSize: Typography.xs, color: C.textSecondary, marginTop: 2 },
+    title: { flex: 1, fontSize: Typography.base, lineHeight: 20, color: C.textSecondary, fontWeight: Typography.medium },
+    time: { fontSize: Typography.xs, color: C.textTertiary, flexShrink: 0 },
+    message: { fontSize: Typography.sm, lineHeight: 19, color: C.textSecondary, marginTop: 2 },
     dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   });
 }

@@ -31,16 +31,11 @@ import {
   ShadowTokens,
   CardLayout,
   TouchTarget,
+  ScreenLayout,
 } from '../../constants/theme';
-import {
-  BackIcon,
-  EditIcon,
-  TrashIcon,
-  CheckIcon,
-  ScissorsIcon,
-  HomeIcon,
-  SparkleIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
-import { Avatar, StatusBadge, Card, Button } from '../../components/common/UI';
+import { BackIcon, CheckIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
+import { Avatar, StatusBadge, Button } from '../../components/common/UI';
+import { ScreenHeader, OptionsMenu, CollapsibleSection } from '../../components/common/OptionsMenu';
 import { formatDeliveryDate, formatDate, formatDateTime, formatNaira, getDeliveryUrgency, getFirstName } from '../../utils/helpers';
 import { JobStatus, JobReminder, JobImage } from '../../types';
 import * as db from '../../utils/database';
@@ -415,30 +410,34 @@ const JobDetailScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ─── Header ─── */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <BackIcon size={22} color={Colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Job Details</Text>
-        <View style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'center' }}>
-          <TouchableOpacity onPress={() => navigation.navigate('HomeTab')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <HomeIcon size={20} color={Colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate('JobEdit', { jobId })} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <EditIcon size={20} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleDelete} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <TrashIcon size={20} color={Colors.overdue} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      {/* ─── Header: back, big title, everything else behind ⋯ ─── */}
+      <ScreenHeader
+        title={`${getFirstName(job.customerName)}'s ${job.outfitType}`}
+        subtitle={`${job.status} · Due ${formatDeliveryDate(job.deliveryDate)}${job.balance > 0 ? ` · ${formatNaira(job.balance)} to collect` : ''}`}
+        onBack={() => navigation.goBack()}
+        backLabel="Back to jobs"
+        menuTitle={`${job.customerName} · ${job.outfitType}`}
+        menuActions={[
+          { label: 'Edit job', icon: 'create-outline', onPress: () => navigation.navigate('JobEdit', { jobId }) },
+          { label: 'Change status', hint: `Now: ${job.status}`, icon: 'swap-vertical-outline', onPress: () => setShowStatusPicker(true) },
+          { label: 'Design Studio', hint: `Make design samples for this ${job.outfitType.toLowerCase()}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }) },
+          { label: 'Job summary', icon: 'document-text-outline', onPress: () => setShowSummary(true) },
+          { label: 'Add a reminder', icon: 'notifications-outline', onPress: () => setShowAddReminder(true) },
+          { label: 'WhatsApp: order confirmation', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('job_created') },
+          { label: job.deliveryType === 'waybill' ? 'WhatsApp: ready to dispatch' : 'WhatsApp: ready for pickup', icon: 'logo-whatsapp', onPress: () => handleWhatsApp(primaryWaType) },
+          ...(job.balance > 0 ? [{ label: 'WhatsApp: payment reminder', hint: `Balance ${formatNaira(job.balance)}`, icon: 'logo-whatsapp', onPress: () => handleWhatsApp('payment_reminder') }] : []),
+          { label: 'WhatsApp: delivery complete', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('delivery_complete') },
+          { label: `New order for ${getFirstName(job.customerName)}`, icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', { customerId: job.customerId }) },
+          { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('HomeTab') },
+          { label: 'Delete job', hint: 'This cannot be undone', icon: 'trash-outline', destructive: true, onPress: handleDelete },
+        ]}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
 
         {/* ─── Contextual Notify Banner (Ready) ─── */}
         {job.status === 'Ready' && (
-          <TouchableOpacity onPress={() => handleWhatsApp(primaryWaType)} activeOpacity={0.88} style={styles.notifyBanner}>
+          <TouchableOpacity onPress={() => handleWhatsApp(primaryWaType)} activeOpacity={0.88} style={styles.notifyBanner} accessibilityRole="button" accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} that the order is ready`}>
             <View style={styles.notifyBannerLeft}>
               <SvgIcon name="logo-whatsapp" size={22} color={Colors.whatsapp} />
               <View style={{ flex: 1 }}>
@@ -456,14 +455,15 @@ const JobDetailScreen: React.FC = () => {
 
         {/* ─── Hero — slides up on mount ─── */}
         <Animated.View style={heroAnim.style}>
-        <Card style={styles.heroCard}>
+        <View style={styles.heroCard}>
           <View style={styles.heroTop}>
             <View style={styles.heroLeft}>
-              <Text style={styles.outfitType}>{job.outfitType}</Text>
-              {job.style && <Text style={styles.outfitStyle}>{job.style}</Text>}
+              {job.style ? <Text style={styles.outfitStyle}>{job.style}</Text> : null}
               <TouchableOpacity
                 onPress={() => navigation.navigate('CustomerDetail', { customerId: job.customerId })}
                 style={styles.customerLink}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${job.customerName}'s profile`}
               >
                 <Avatar name={job.customerName} size={24} />
                 <Text style={styles.customerLinkText}>{job.customerName}</Text>
@@ -515,30 +515,8 @@ const JobDetailScreen: React.FC = () => {
               <Text style={styles.destinationValue}>{job.deliveryAddress}</Text>
             </View>
           )}
-        </Card>
+        </View>
         </Animated.View>
-
-        {/* ─── Design Studio entry ─── */}
-        <TouchableOpacity
-          onPress={() => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId })}
-          activeOpacity={0.85}
-          style={[styles.studioCard, { marginBottom: Spacing.xl }]}
-          accessibilityRole="button"
-          accessibilityLabel="Open Design Studio for this job"
-        >
-          <View style={styles.studioLeft}>
-            <View style={styles.studioIconWrap}>
-              <SparkleIcon size={20} color={Colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.studioTitle} numberOfLines={1}>Design Studio</Text>
-              <Text style={styles.studioSubtitle} numberOfLines={2}>
-                Generate AI design samples for this {job.outfitType.toLowerCase()}
-              </Text>
-            </View>
-          </View>
-          <SvgIcon name="chevron-forward" size={18} color={Colors.textTertiary} />
-        </TouchableOpacity>
 
         {/* ─── Design gallery (approved designs first) ─── */}
         {jobImages.length > 0 && (
@@ -570,7 +548,7 @@ const JobDetailScreen: React.FC = () => {
         {/* ─── Progress — Improvement #3: tappable inline status rail ─── */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Progress</Text>
-          <Card>
+          <View>
             <StatusRail
               currentStatus={job.status}
               onChangeStatus={handleStatusChange}
@@ -578,35 +556,49 @@ const JobDetailScreen: React.FC = () => {
               colors={Colors}
               styles={styles}
             />
-          </Card>
+          </View>
         </View>
 
         {/* ─── Payment ─── */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Payment</Text>
-          <Card>
-            <PaymentRow label="Total Price"      value={formatNaira(job.price)} colors={Colors} styles={styles} />
-            <PaymentRow label="Deposit Paid"     value={formatNaira(job.deposit)} valueColor={Colors.ready} colors={Colors} styles={styles} />
+          <Text style={styles.sectionTitle}>Money</Text>
+          <View>
+            <PaymentRow label="Total price"      value={formatNaira(job.price)} colors={Colors} styles={styles} />
+            <PaymentRow label="Deposit paid"     value={formatNaira(job.deposit)} valueColor={Colors.ready} colors={Colors} styles={styles} />
             <View style={styles.paymentDivider} />
-            <PaymentRow label="Balance Remaining" value={formatNaira(job.balance)} valueColor={job.balance > 0 ? Colors.overdue : Colors.ready} bold colors={Colors} styles={styles} />
-          </Card>
+            <PaymentRow label="Balance remaining" value={formatNaira(job.balance)} valueColor={job.balance > 0 ? Colors.overdue : Colors.ready} bold colors={Colors} styles={styles} />
+          </View>
+          {job.balance > 0 && (
+            <TouchableOpacity
+              onPress={() => handleWhatsApp('payment_reminder')}
+              accessibilityRole="button"
+              accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} a payment reminder for ${formatNaira(job.balance)}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48, marginTop: Spacing.xs }}
+            >
+              <SvgIcon name="logo-whatsapp" size={20} color={Colors.whatsapp} />
+              <Text style={{ fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.whatsappText }}>
+                Remind {getFirstName(job.customerName)} about the balance
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* ─── Details ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Details</Text>
-          <Card>
+        {/* ─── Details, measurements, notes — folded away until needed ─── */}
+        <CollapsibleSection
+          title="Details"
+          subtitle={[job.fabric, measurements ? 'Measurements saved' : null, job.notes ? 'Has notes' : null].filter(Boolean).join(' · ') || 'Fabric, dates and notes'}
+          icon="document-text-outline"
+          style={styles.section}
+        >
             {job.fabric && <InfoRow label="Fabric"   value={job.fabric} colors={Colors} styles={styles} />}
             <InfoRow label="Created"  value={formatDate(job.createdAt)} colors={Colors} styles={styles} />
             <InfoRow label="Delivery" value={formatDeliveryDate(job.deliveryDate)} last colors={Colors} styles={styles} />
-          </Card>
-        </View>
 
         {/* ─── Measurements ─── */}
         {measurements && (
-          <View style={styles.section}>
+          <View style={{ marginTop: Spacing.lg }}>
             <Text style={styles.sectionTitle}>Measurements</Text>
-            <Card>
+            <View>
               <Text style={{ fontSize: Typography.sm, color: Colors.textTertiary, marginBottom: Spacing.md }}>
                 {measurements.label || measurements.template}
               </Text>
@@ -616,26 +608,32 @@ const JobDetailScreen: React.FC = () => {
                   <Text style={styles.measureValue}>{value}"</Text>
                 </View>
               ))}
-            </Card>
+            </View>
           </View>
         )}
 
         {/* ─── Notes ─── */}
         {job.notes && (
-          <View style={styles.section}>
+          <View style={{ marginTop: Spacing.lg }}>
             <Text style={styles.sectionTitle}>Notes</Text>
-            <Card>
+            <View>
               <Text style={{ fontSize: Typography.base, color: Colors.textSecondary, lineHeight: 22 }}>
                 {job.notes}
               </Text>
-            </Card>
+            </View>
           </View>
         )}
 
+        </CollapsibleSection>
+
         {/* ─── Reminders ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Reminders</Text>
-          <Card padding={0}>
+        <CollapsibleSection
+          title="Reminders"
+          subtitle={customReminders.length > 0 ? `${customReminders.length} set for this job` : 'None set yet'}
+          icon="notifications-outline"
+          style={styles.section}
+        >
+          <View>
             {/* Custom reminders */}
             {customReminders.map((r, idx) => {
               const date = new Date(r.scheduledAt);
@@ -663,9 +661,11 @@ const JobDetailScreen: React.FC = () => {
                         <Text style={styles.reminderAutoText}>Auto</Text>
                       </View>
                     )}
-                    <TouchableOpacity onPress={() => handleDeleteReminder(r.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <SvgIcon name="trash-outline" size={16} color={Colors.overdue} />
-                    </TouchableOpacity>
+                    <OptionsMenu
+                      title={r.label || 'Reminder'}
+                      accessibilityLabel={`Options for reminder ${r.label || ''}`}
+                      actions={[{ label: 'Delete reminder', icon: 'trash-outline', destructive: true, onPress: () => handleDeleteReminder(r.id) }]}
+                    />
                   </View>
                   {idx < customReminders.length - 1 && <View style={styles.waDivider} />}
                 </View>
@@ -674,11 +674,11 @@ const JobDetailScreen: React.FC = () => {
 
             {/* Add reminder button */}
             {customReminders.length > 0 && <View style={styles.waDivider} />}
-            <TouchableOpacity onPress={() => setShowAddReminder(true)} style={styles.addReminderBtn}>
+            <TouchableOpacity onPress={() => setShowAddReminder(true)} style={styles.addReminderBtn} accessibilityRole="button" accessibilityLabel="Add a reminder">
               <SvgIcon name="add-circle-outline" size={18} color={Colors.primary} />
-              <Text style={styles.addReminderText}>Add Custom Reminder</Text>
+              <Text style={styles.addReminderText}>Add a reminder</Text>
             </TouchableOpacity>
-          </Card>
+          </View>
 
           {job.status !== 'Ready' && job.status !== 'Delivered' && (
             <View style={styles.overdueToggleRow}>
@@ -695,91 +695,39 @@ const JobDetailScreen: React.FC = () => {
               />
             </View>
           )}
-        </View>
-
-        {/* ─── WhatsApp Actions ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>WhatsApp</Text>
-          <Card padding={0}>
-            <WhatsAppRow
-              label="Order confirmation"
-              subtitle="Acknowledge receipt of this order"
-              iconName="document-text-outline"
-              onPress={() => handleWhatsApp('job_created')}
-              colors={Colors}
-              styles={styles}
-            />
-            <View style={styles.waDivider} />
-            <WhatsAppRow
-              label={job.deliveryType === 'waybill' ? 'Ready to dispatch' : 'Ready for pickup'}
-              subtitle={job.deliveryType === 'waybill' ? 'Notify customer to expect shipment' : 'Tell customer their outfit is ready'}
-              iconName={job.deliveryType === 'waybill' ? 'cube-outline' : 'bag-check-outline'}
-              highlight={job.status === 'Ready'}
-              onPress={() => handleWhatsApp(primaryWaType)}
-              colors={Colors}
-              styles={styles}
-            />
-            <View style={styles.waDivider} />
-            <WhatsAppRow
-              label="Payment reminder"
-              subtitle={job.balance > 0 ? `Balance: ${formatNaira(job.balance)}` : 'No outstanding balance'}
-              iconName="wallet-outline"
-              disabled={job.balance === 0}
-              onPress={() => handleWhatsApp('payment_reminder')}
-              colors={Colors}
-              styles={styles}
-            />
-            <View style={styles.waDivider} />
-            <WhatsAppRow
-              label="Delivery complete"
-              subtitle="Thank customer after handoff"
-              iconName="checkmark-done-outline"
-              onPress={() => handleWhatsApp('delivery_complete')}
-              colors={Colors}
-              styles={styles}
-            />
-          </Card>
-        </View>
-
+        </CollapsibleSection>
 
         <View style={{ height: 120 }} />
         </Animated.View>
       </ScrollView>
 
-      {/* ─── Growth Loop: post-delivery suggestion ─── */}
-      {job.status === 'Delivered' && customer && (
-        <View style={styles.growthBar}>
-          <Text style={styles.growthText}>Start another order for {customer.name}?</Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('NewOrderFlow', { customerId: job.customerId })}
-            style={styles.growthBtn}
-          >
-            <Text style={styles.growthBtnText}>New Order</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* ─── Bottom Bar: Next Step ─── */}
+      {/* ─── Bottom bar: the one next step ─── */}
       <View style={styles.bottomBar}>
         {nextStep ? (
           <TouchableOpacity
             onPress={handleNextStep}
             disabled={statusLoading}
             activeOpacity={0.88}
+            accessibilityRole="button"
+            accessibilityLabel={nextStep.label}
+            accessibilityState={{ disabled: statusLoading, busy: statusLoading }}
             style={[styles.nextStepBtn, statusLoading && { opacity: 0.7 }]}
           >
-            <SvgIcon name={nextStep.icon} size={18} color={Colors.onPrimary} />
+            <SvgIcon name={nextStep.icon} size={20} color={Colors.onPrimary} />
             <Text style={styles.nextStepText}>{nextStep.label}</Text>
           </TouchableOpacity>
         ) : (
-          <View style={[styles.nextStepBtn, { backgroundColor: Colors.delivered }]}>
-            <SvgIcon name="checkmark-done" size={18} color={Colors.onPrimary} />
-            <Text style={styles.nextStepText}>Delivered</Text>
-          </View>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('NewOrderFlow', { customerId: job.customerId })}
+            activeOpacity={0.88}
+            accessibilityRole="button"
+            accessibilityLabel={`Delivered. Start another order for ${getFirstName(job.customerName)}`}
+            style={styles.nextStepBtn}
+          >
+            <SvgIcon name="add-outline" size={20} color={Colors.onPrimary} />
+            <Text style={styles.nextStepText}>New order for {getFirstName(job.customerName)}</Text>
+          </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={() => setShowSummary(true)} style={styles.summaryBtn}>
-          <Text style={styles.summaryBtnText}>Summary</Text>
-        </TouchableOpacity>
       </View>
 
       {/* ─── WhatsApp Message Preview Modal ─── */}
@@ -1094,42 +1042,6 @@ const StatusRail: React.FC<{
   );
 };
 
-const StatusPipeline: React.FC<{
-  currentStatus: JobStatus;
-  colors: ColorPalette;
-  styles: ReturnType<typeof createStyles>;
-}> = ({ currentStatus, colors, styles }) => {
-  const currentIdx = STATUS_PIPELINE.indexOf(currentStatus);
-  const statusConfig = useMemo(() => getJobStatusConfig(colors), [colors]);
-  return (
-    <View style={styles.pipeline}>
-      {STATUS_PIPELINE.map((s, idx) => {
-        const config = statusConfig[s];
-        const isPast    = idx < currentIdx;
-        const isCurrent = idx === currentIdx;
-        return (
-          <View key={s} style={styles.pipelineStep}>
-            <View style={[
-              styles.pipelineDot,
-              isPast    && { backgroundColor: colors.ready, borderColor: colors.ready },
-              isCurrent && { backgroundColor: config.color, borderColor: config.color, width: 16, height: 16 },
-            ]}>
-              {isPast && <CheckIcon size={8} color={colors.onPrimary} strokeWidth={3} />}
-            </View>
-            {idx < STATUS_PIPELINE.length - 1 && (
-              <View style={[styles.pipelineLine, isPast && { backgroundColor: colors.ready }]} />
-            )}
-            <Text style={[
-              styles.pipelineLabel,
-              isCurrent && { color: config.color, fontWeight: Typography.bold },
-            ]}>{s}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-};
-
 const PaymentRow: React.FC<{
   label: string; value: string; valueColor?: string; bold?: boolean;
   colors: ColorPalette; styles: ReturnType<typeof createStyles>;
@@ -1152,28 +1064,6 @@ const InfoRow: React.FC<{
   </View>
 );
 
-const WhatsAppRow: React.FC<{
-  label: string; subtitle?: string; iconName: string; highlight?: boolean; disabled?: boolean; onPress: () => void;
-  colors: ColorPalette; styles: ReturnType<typeof createStyles>;
-}> = ({ label, subtitle, iconName, highlight = false, disabled = false, onPress, colors, styles }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    style={[styles.waRow, highlight && styles.waRowHighlight, disabled && styles.waRowDisabled]}
-    activeOpacity={disabled ? 1 : 0.8}
-    disabled={disabled}
-  >
-    {/* WhatsApp brand green via theme token */}
-    <View style={[styles.waIcon, highlight && { backgroundColor: colors.whatsapp }]}>
-      <SvgIcon name={iconName} size={20} color={highlight ? colors.onPrimary : colors.whatsapp} />
-    </View>
-    <View style={{ flex: 1 }}>
-      <Text style={[styles.waLabel, disabled && { color: colors.textTertiary }]}>{label}</Text>
-      {subtitle ? <Text style={[styles.waSubLabel, disabled && { color: colors.borderLight }]}>{subtitle}</Text> : null}
-    </View>
-    <SvgIcon name="chevron-forward" size={16} color={disabled ? colors.borderLight : highlight ? colors.whatsapp : colors.textTertiary} />
-  </TouchableOpacity>
-);
-
 const SummaryItem: React.FC<{
   label: string; value: string; valueColor?: string;
   styles: ReturnType<typeof createStyles>;
@@ -1191,19 +1081,17 @@ const SummaryItem: React.FC<{
 const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowTokens) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md },
-  headerTitle: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.textPrimary },
-  scroll: { paddingHorizontal: Spacing.base, paddingBottom: Spacing.xxxl },
+  scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xxxl },
 
   // WhatsApp-tinted notify banner — background/text adapt per theme; brand green stays fixed
-  notifyBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.readyLight, borderWidth: 1.5, borderColor: Colors.whatsappBorder, borderRadius: Radius.lg, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, marginBottom: Spacing.md, gap: Spacing.md },
+  notifyBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.readyLight, borderRadius: Radius.lg, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, marginBottom: Spacing.xl, gap: Spacing.md, minHeight: 64 },
   notifyBannerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   notifyBannerTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.ready },
   notifyBannerSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
 
-  heroCard: { marginBottom: Spacing.xl },
+  heroCard: { marginBottom: ScreenLayout.sectionGap },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: Spacing.md },
   heroLeft: { flex: 1, paddingRight: Spacing.md },
-  outfitType: { fontSize: Typography.xxl, fontWeight: Typography.extrabold, color: Colors.textPrimary, marginBottom: 4 },
   outfitStyle: { fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.sm },
   customerLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.sm },
   customerLinkText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.medium },
@@ -1250,13 +1138,6 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
     alignItems: 'center',
     justifyContent: 'center',
   },
-  railLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: Colors.border,
-    marginHorizontal: 2,
-    marginBottom: 18, // align with dot centres
-  },
   railLabel: {
     fontSize: 9,
     fontWeight: Typography.medium,
@@ -1280,16 +1161,9 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   destinationLabel: { fontSize: Typography.sm, color: Colors.textSecondary },
   destinationValue: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textPrimary },
 
-  section: { marginBottom: Spacing.xl },
-  sectionTitle: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.textPrimary, marginBottom: Spacing.md },
+  section: { marginBottom: ScreenLayout.sectionGap },
+  sectionTitle: { fontSize: Typography.sm, fontWeight: Typography.bold, letterSpacing: 0.8, textTransform: 'uppercase', color: Colors.textTertiary, marginBottom: Spacing.md },
 
-  pipeline: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginBottom: Spacing.md },
-  pipelineStep: { flex: 1, alignItems: 'center' },
-  pipelineDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: Colors.border, backgroundColor: Colors.onPrimary, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
-  pipelineLine: { position: 'absolute', top: 6, left: '50%', right: '-50%', height: 2, backgroundColor: Colors.border, zIndex: 0 },
-  pipelineLabel: { fontSize: 9, fontWeight: Typography.medium, color: Colors.textSecondary, marginTop: 6, textAlign: 'center' },
-  changeStatusBtn: { paddingVertical: Spacing.sm, alignItems: 'center' },
-  changeStatusText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.medium },
 
   paymentRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm },
   paymentLabel: { fontSize: Typography.sm, color: Colors.textSecondary },
@@ -1305,44 +1179,30 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   measureValue: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textPrimary },
 
   // Reminders
-  reminderRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, gap: Spacing.md },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.sm, gap: Spacing.md, minHeight: 56 },
   reminderRowPast: { opacity: 0.55 },
   reminderIconWrap: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   reminderLabel: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.textPrimary },
   reminderDate: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
   reminderAutoTag: { backgroundColor: Colors.borderLight, paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.full },
   reminderAutoText: { fontSize: 10, color: Colors.textTertiary, fontWeight: Typography.medium },
-  addReminderBtn: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md },
+  addReminderBtn: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48, paddingVertical: Spacing.sm },
   addReminderText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semibold },
   overdueToggleRow: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Colors.surface, borderRadius: Radius.md,
-    padding: Spacing.md, marginTop: Spacing.sm,
-    borderWidth: 1, borderColor: Colors.border,
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+    paddingVertical: Spacing.md, marginTop: Spacing.sm, minHeight: 56,
   },
   overdueToggleLabel: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textPrimary },
   overdueToggleSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
 
   // WhatsApp rows
-  waRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md + 2, gap: Spacing.md },
-  waRowHighlight: { backgroundColor: Colors.readyLight },
-  waRowDisabled: { opacity: 0.5 },
   // WhatsApp mint tints via theme tokens
-  waIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.readyLight, alignItems: 'center', justifyContent: 'center' },
-  waLabel: { fontSize: Typography.base, color: Colors.textPrimary, fontWeight: Typography.medium },
-  waSubLabel: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
-  waDivider: { height: 1, backgroundColor: Colors.borderLight, marginHorizontal: Spacing.base },
+  waDivider: { height: 1, backgroundColor: Colors.borderLight },
 
-  growthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, backgroundColor: Colors.cuttingLight, borderTopWidth: 1, borderTopColor: Colors.borderLight },
-  growthText: { flex: 1, fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semibold, marginRight: Spacing.sm },
-  growthBtn: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.md },
-  growthBtnText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.bold },
 
-  bottomBar: { flexDirection: 'row', paddingHorizontal: Spacing.base, paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.base, paddingTop: Spacing.sm, backgroundColor: Colors.background, borderTopWidth: 1, borderTopColor: Colors.borderLight, gap: Spacing.md },
-  nextStepBtn: { flex: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primary, paddingVertical: Spacing.md, borderRadius: Radius.lg, gap: Spacing.sm },
+  bottomBar: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.base, paddingTop: Spacing.md, backgroundColor: Colors.background },
+  nextStepBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primary, minHeight: ScreenLayout.primaryMinHeight, borderRadius: Radius.lg, gap: Spacing.sm },
   nextStepText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.onPrimary },
-  summaryBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.md, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.border },
-  summaryBtnText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
 
   modalOverlay: { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: Colors.background, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.base, paddingBottom: 32 },
@@ -1384,26 +1244,6 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   statusOptionText: { flex: 1, fontSize: Typography.base, color: Colors.textPrimary },
 
-  // Studio
-  studioCard: {
-    minHeight: 76,
-    backgroundColor: Colors.surface,
-    borderRadius: CardLayout.radius,
-    padding: CardLayout.padding,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    ...shadow.sm,
-    borderWidth: 1,
-    borderColor: Colors.primaryFaint,
-  },
-  studioLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, flex: 1 },
-  studioIconWrap: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primaryFaint,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  studioTitle: { fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.bold, color: Colors.textPrimary },
-  studioSubtitle: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight * 2, color: Colors.textSecondary, marginTop: 2 },
   galleryItem: { marginRight: CardLayout.rowGap, width: 84, alignSelf: 'stretch' },
   galleryThumb: { width: 84, aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md, backgroundColor: Colors.borderLight },
   galleryLabel: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight * 2, color: Colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },

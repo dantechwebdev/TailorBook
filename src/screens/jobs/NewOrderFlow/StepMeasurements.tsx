@@ -7,7 +7,7 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
-import { Typography, Spacing, Radius, Shadow, MEASUREMENT_FIELDS, TEMPLATE_LABELS } from '../../../constants/theme';
+import { Typography, Spacing, Radius, MEASUREMENT_FIELDS, TEMPLATE_LABELS, ScreenLayout } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { MeasurementTemplate, Measurements } from '../../../types';
 import { useStore } from '../../../context/store';
@@ -54,13 +54,15 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
     container: { flex: 1, backgroundColor: Colors.background },
     content: { paddingBottom: 120 },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
@@ -68,7 +70,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
 
     modeRow: {
       flexDirection: 'row',
-      marginHorizontal: Spacing.base,
+      marginHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.lg,
       backgroundColor: Colors.borderLight,
       borderRadius: Radius.full,
@@ -85,7 +87,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
     modeBtnText: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.textSecondary },
     modeBtnTextActive: { color: Colors.primary, fontWeight: Typography.semibold },
 
-    section: { paddingHorizontal: Spacing.base, marginBottom: Spacing.lg },
+    section: { paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.lg },
     subSectionTitle: {
       fontSize: Typography.xs,
       fontWeight: Typography.bold,
@@ -179,7 +181,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
     footer: {
       flexDirection: 'row',
       gap: Spacing.md,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingBottom: Spacing.xxl,
       paddingTop: Spacing.md,
     },
@@ -196,7 +198,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
     nextBtn: {
       flex: 2,
       backgroundColor: Colors.primary,
-      paddingVertical: Spacing.md,
+      minHeight: ScreenLayout.primaryMinHeight,
       borderRadius: Radius.lg,
       alignItems: 'center',
       justifyContent: 'center',
@@ -414,7 +416,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
               activeOpacity={0.85}
             >
               <Text style={styles.nextBtnText}>
-                {selectedId ? 'Continue →' : 'Skip & Continue →'}
+                {selectedId ? 'Continue' : 'Skip & Continue'}
               </Text>
             </TouchableOpacity>
           </>
@@ -432,7 +434,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
               style={styles.nextBtn}
               activeOpacity={0.85}
             >
-              <Text style={styles.nextBtnText}>Save & Continue →</Text>
+              <Text style={styles.nextBtnText}>Save & Continue</Text>
             </TouchableOpacity>
           </>
         )}

@@ -14,9 +14,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { MenuIcon, BackIcon, SvgIcon } from '../../components/common/Icons';
-import { Card, Divider, Button } from '../../components/common/UI';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
+import { SvgIcon } from '../../components/common/Icons';
+import { ScreenHeader, CollapsibleSection } from '../../components/common/OptionsMenu';
 import { useStore } from '../../context/store';
 import { TailorSettings } from '../../types';
 import { getInitials, getAvatarColor } from '../../utils/helpers';
@@ -70,71 +70,34 @@ const AccountScreen: React.FC = () => {
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md },
-    headerTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.textPrimary },
-    scroll: { paddingHorizontal: Spacing.base },
+    scroll: { paddingHorizontal: ScreenLayout.gutter },
 
-    profileCard: { marginBottom: Spacing.xl },
+    profileCard: { marginBottom: ScreenLayout.sectionGap },
     profileRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
     profileInfo: { flex: 1 },
-    profileName: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textPrimary },
-    profileRole: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
-    profileLocation: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 2 },
-    editProfileBtn: {
-      paddingVertical: Spacing.sm,
-      paddingHorizontal: Spacing.md,
-      borderRadius: Radius.lg,
-      backgroundColor: Colors.primaryFaint,
-    },
-    editProfileText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semibold },
+    profileName: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.textPrimary },
+    profileRole: { fontSize: Typography.base, color: Colors.textSecondary, marginTop: 2 },
+    profileLocation: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
     statsRow: { flexDirection: 'row' },
-    statDivider: { width: 1, backgroundColor: Colors.borderLight },
 
-    workDayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
-    workDayChip: {
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
-      borderRadius: Radius.full,
-      backgroundColor: Colors.background,
-      borderWidth: 1.5,
-      borderColor: Colors.border,
-    },
-    workDayChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
-    workDayText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: Colors.textTertiary },
-    workDayTextActive: { color: Colors.primary },
-    editScheduleLink: { alignSelf: 'flex-start' },
-    editScheduleLinkText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.medium },
 
-    section: { marginBottom: Spacing.xl },
-    sectionLabel: {
-      fontSize: Typography.xs,
-      fontWeight: Typography.bold,
-      color: Colors.textTertiary,
-      textTransform: 'uppercase',
-      letterSpacing: 1,
-      marginBottom: Spacing.sm,
-    },
+    section: { marginBottom: Spacing.lg },
     settingRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 14,
-      paddingHorizontal: Spacing.base,
+      minHeight: 56,
+      paddingVertical: Spacing.sm,
+      gap: Spacing.md,
     },
     settingLabel: { fontSize: Typography.base, color: Colors.textPrimary, fontWeight: Typography.medium },
-    settingSubtitle: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 2 },
+    settingSubtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, lineHeight: 18 },
 
-    planRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
-    planBadge: {
-      backgroundColor: Colors.borderLight, paddingHorizontal: 10,
-      paddingVertical: 4, borderRadius: Radius.full,
-    },
-    planBadgeText: { fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.textSecondary, letterSpacing: 1 },
-    planName: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.textPrimary },
-    planDesc: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 2 },
+    planDesc: { fontSize: Typography.base, color: Colors.textSecondary, lineHeight: 22 },
     upgradeBtn: {
-      backgroundColor: Colors.primary, borderRadius: Radius.md,
-      paddingVertical: 12, alignItems: 'center',
+      backgroundColor: Colors.primary, borderRadius: Radius.lg,
+      minHeight: ScreenLayout.primaryMinHeight, alignItems: 'center', justifyContent: 'center',
     },
-    upgradeText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.semibold },
+    upgradeText: { color: Colors.onPrimary, fontSize: Typography.base, fontWeight: Typography.bold },
 
     versionText: {
       textAlign: 'center', fontSize: Typography.xs,
@@ -203,29 +166,24 @@ const AccountScreen: React.FC = () => {
 
     daysRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
     dayChip: {
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md, minHeight: 44, justifyContent: 'center',
       borderRadius: Radius.full,
       backgroundColor: Colors.surface,
-      borderWidth: 1.5,
-      borderColor: Colors.border,
     },
-    dayChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
+    dayChipActive: { backgroundColor: Colors.primary },
     dayChipText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary },
-    dayChipTextActive: { color: Colors.primary },
+    dayChipTextActive: { color: Colors.onPrimary },
 
     // Currency modal
     currencyRow: {
       flexDirection: 'row', alignItems: 'center',
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.base,
-      borderWidth: 2,
-      borderColor: 'transparent',
-      ...shadow.sm,
+      minHeight: 64,
+      paddingVertical: Spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.borderLight,
       gap: Spacing.md,
-      marginBottom: Spacing.sm,
     },
-    currencyRowSelected: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
+    currencyRowSelected: {},
     currencySymbol: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textPrimary, width: 36 },
     currencyLabel: { flex: 1, fontSize: Typography.base, color: Colors.textSecondary },
   }), [Colors, shadow]);
@@ -308,140 +266,103 @@ const AccountScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity onPress={() => navigation.navigate('MainTabs')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityLabel="Back to home">
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} accessibilityLabel="Open menu">
-            <MenuIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.headerTitle}>Account</Text>
-        <View style={{ width: 58 }} />
-      </View>
+      <ScreenHeader
+        title="Account"
+        subtitle={`${displayName} · ${displayLocation}`}
+        onBack={() => navigation.navigate('MainTabs')}
+        backLabel="Back to home"
+        menuTitle="Account"
+        menuActions={[
+          { label: 'Edit profile', hint: 'Name, shop, phone, photo and working days', icon: 'create-outline', onPress: () => setEditingProfile(true) },
+          { label: 'Change currency', hint: `Now ${settings?.currency || '₦'}`, icon: 'cash-outline', onPress: () => setShowCurrencyPicker(true) },
+          { label: 'Save a copy of my records', icon: 'download-outline', onPress: doExport },
+          { label: 'Bring back my records', hint: 'Use the copy you saved earlier', icon: 'folder-outline', onPress: doRestore },
+          { label: 'Help and answers', icon: 'help-circle-outline', onPress: () => navigation.navigate('HelpScreen') },
+          { label: 'Privacy', hint: 'Where your records live', icon: 'shield-outline', onPress: () => navigation.navigate('PrivacyScreen') },
+          { label: 'Open menu', icon: 'list-outline', onPress: () => navigation.dispatch(DrawerActions.openDrawer()) },
+        ]}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        {/* ─── Profile Card ─── */}
-        <Card style={styles.profileCard}>
+        {/* ─── Who you are ─── */}
+        <View style={styles.profileCard}>
           <View style={styles.profileRow}>
-            {/* Avatar / Photo */}
             <ProfileAvatar photoUri={photoUri} name={displayName} size={64} Colors={Colors} />
-
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{displayName}</Text>
               <Text style={styles.profileRole}>{displayRole}</Text>
-              <Text style={styles.profileLocation}>
-                <SvgIcon name="location-outline" size={12} color={Colors.textTertiary} />
-                {' '}{displayLocation}
-              </Text>
+              <Text style={styles.profileLocation}>{displayLocation}</Text>
             </View>
-            <TouchableOpacity
-              onPress={() => setEditingProfile(true)}
-              style={styles.editProfileBtn}
-            >
-              <Text style={styles.editProfileText}>Edit</Text>
-            </TouchableOpacity>
           </View>
-          <Divider style={{ marginVertical: Spacing.md }} />
-          <View style={styles.statsRow}>
+          <View style={[styles.statsRow, { marginTop: Spacing.xl }]}>
             <StatItem label="Customers" value={String(customers.length)} Colors={Colors} />
-            <View style={styles.statDivider} />
-            <StatItem label="Total Jobs" value={String(jobs.length)} Colors={Colors} />
-            <View style={styles.statDivider} />
-            <StatItem
-              label="Delivered"
-              value={String(jobs.filter((j) => j.status === 'Delivered').length)}
-              Colors={Colors}
-            />
+            <StatItem label="Jobs" value={String(jobs.length)} Colors={Colors} />
+            <StatItem label="Delivered" value={String(jobs.filter((j) => j.status === 'Delivered').length)} Colors={Colors} />
           </View>
-        </Card>
-
-        {/* ─── Work Schedule ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Work Schedule</Text>
-          <Card>
-            <View style={styles.workDayRow}>
-              {DAYS.map((day) => {
-                const isActive = parsedWorkDays.includes(day);
-                return (
-                  <View
-                    key={day}
-                    style={[styles.workDayChip, isActive && styles.workDayChipActive]}
-                  >
-                    <Text style={[styles.workDayText, isActive && styles.workDayTextActive]}>
-                      {day}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <TouchableOpacity
-              onPress={() => setEditingProfile(true)}
-              style={styles.editScheduleLink}
-            >
-              <Text style={styles.editScheduleLinkText}>Edit schedule →</Text>
-            </TouchableOpacity>
-          </Card>
         </View>
 
-        {/* ─── Preferences ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Preferences</Text>
-          <Card>
-            <Text style={styles.planDesc}>Appearance — Light, Dark, or follow your phone. Applies everywhere, immediately.</Text>
-            <View style={{ marginTop: Spacing.sm }}>
-              <AppearanceSelector />
-            </View>
-          </Card>
-          <Card padding={0} style={{ marginTop: Spacing.md }}>
+        {/* ─── Grouped settings: one quiet row each, detail on tap ─── */}
+        <CollapsibleSection
+          title="Your shop"
+          subtitle={parsedWorkDays.length ? `Working ${parsedWorkDays.join(', ')}` : 'Profile and working days'}
+          icon="storefront-outline"
+          style={styles.section}
+        >
+          <SettingRow label="Edit profile" subtitle="Name, shop, phone and photo" styles={styles} Colors={Colors} onPress={() => setEditingProfile(true)} />
+          <SettingRow label="Working days" subtitle={parsedWorkDays.join(', ') || 'Not set'} styles={styles} Colors={Colors} onPress={() => setEditingProfile(true)} />
+        </CollapsibleSection>
 
-            <SettingRow
-              label="Currency"
-              subtitle={`${settings?.currency || '₦'} — tap to change`}
-              styles={styles}
-              Colors={Colors}
-              onPress={() => setShowCurrencyPicker(true)}
-            />
-          </Card>
-        </View>
-        {/* ─── Notifications ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Notifications</Text>
+        <CollapsibleSection
+          title="Appearance and currency"
+          subtitle={`Currency ${settings?.currency || '₦'}`}
+          icon="color-palette-outline"
+          style={styles.section}
+        >
+          <Text style={styles.planDesc}>Light, dark, or follow your phone. Applies everywhere, immediately.</Text>
+          <View style={{ marginTop: Spacing.md, marginBottom: Spacing.sm }}>
+            <AppearanceSelector />
+          </View>
+          <SettingRow label="Currency" subtitle={`${settings?.currency || '₦'} — tap to change`} styles={styles} Colors={Colors} onPress={() => setShowCurrencyPicker(true)} />
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title="Notifications"
+          subtitle="Delivery reminders on this phone"
+          icon="notifications-outline"
+          style={styles.section}
+        >
           <NotificationSettingsCard />
-        </View>
+        </CollapsibleSection>
 
-        {/* ─── Backup & Restore ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Your records</Text>
-          <Card>
-            <Text style={styles.planDesc}>
-              {lastBackupAt
-                ? `Last copy saved: ${new Date(lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Your records live on this phone — keep your saved copy somewhere safe.`
-                : 'No saved copy yet. Your records live only on this phone. Save one file with all your customers, jobs, measurements and photos, and keep it somewhere safe.'}
-            </Text>
-            <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.md }]} activeOpacity={0.85} onPress={doExport} disabled={backupBusy !== null}>
-              {backupBusy === 'export'
-                ? <ActivityIndicator color={Colors.onPrimary} size="small" />
-                : <Text style={styles.upgradeText}>Save a copy of my records</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.sm, backgroundColor: Colors.primaryFaint }]} activeOpacity={0.85} onPress={doRestore} disabled={backupBusy !== null}>
-              {backupBusy === 'restore'
-                ? <ActivityIndicator color={Colors.primary} size="small" />
-                : <Text style={[styles.upgradeText, { color: Colors.primary }]}>Bring back my records</Text>}
-            </TouchableOpacity>
-          </Card>
-        </View>
+        <CollapsibleSection
+          title="Your records"
+          subtitle={lastBackupAt ? `Copy saved ${new Date(lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'No saved copy yet'}
+          icon="shield-outline"
+          defaultOpen={!lastBackupAt}
+          style={styles.section}
+        >
+          <Text style={styles.planDesc}>
+            {lastBackupAt
+              ? 'Your records live on this phone. Keep your saved copy somewhere safe, and save a fresh one after busy days.'
+              : 'Your records live only on this phone. Save one file with all your customers, jobs, measurements and photos, and keep it somewhere safe.'}
+          </Text>
+          <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.lg }]} activeOpacity={0.85} onPress={doExport} disabled={backupBusy !== null} accessibilityRole="button" accessibilityLabel="Save a copy of my records">
+            {backupBusy === 'export'
+              ? <ActivityIndicator color={Colors.onPrimary} size="small" />
+              : <Text style={styles.upgradeText}>Save a copy of my records</Text>}
+          </TouchableOpacity>
+          <SettingRow label="Bring back my records" subtitle="Use the copy you saved earlier" styles={styles} Colors={Colors} onPress={doRestore} />
+        </CollapsibleSection>
 
-        {/* ─── Support ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Support</Text>
-          <Card padding={0}>
-            <SettingRow label="Help & FAQ" styles={styles} Colors={Colors} onPress={() => navigation.navigate('HelpScreen')} />
-            <Divider />
-            <SettingRow label="Privacy" subtitle="Where your records live" styles={styles} Colors={Colors} onPress={() => navigation.navigate('PrivacyScreen')} />
-          </Card>
-        </View>
+        <CollapsibleSection
+          title="Help and privacy"
+          subtitle="Answers, and where your records live"
+          icon="help-circle-outline"
+          style={styles.section}
+        >
+          <SettingRow label="Help and answers" styles={styles} Colors={Colors} onPress={() => navigation.navigate('HelpScreen')} />
+          <SettingRow label="Privacy" subtitle="Where your records live" styles={styles} Colors={Colors} onPress={() => navigation.navigate('PrivacyScreen')} />
+        </CollapsibleSection>
 
         <Text style={styles.versionText}>TailorBook v1.0.4 · Made for African tailors and designers</Text>
         <View style={{ height: Spacing.xxxl }} />
@@ -451,10 +372,10 @@ const AccountScreen: React.FC = () => {
       <Modal visible={showCurrencyPicker} animationType="slide" presentationStyle="pageSheet">
         <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setShowCurrencyPicker(false)}>
+            <TouchableOpacity onPress={() => setShowCurrencyPicker(false)} accessibilityRole="button" accessibilityLabel="Cancel" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={styles.modalCancel}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Select Currency</Text>
+            <Text style={styles.modalTitle}>Currency</Text>
             <View style={{ width: 50 }} />
           </View>
           <ScrollView style={{ flex: 1, padding: Spacing.base }}>
@@ -486,11 +407,11 @@ const AccountScreen: React.FC = () => {
       <Modal visible={editingProfile} animationType="slide" presentationStyle="pageSheet">
         <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setEditingProfile(false)}>
+            <TouchableOpacity onPress={() => setEditingProfile(false)} accessibilityRole="button" accessibilityLabel="Cancel editing profile" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={styles.modalCancel}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Edit Profile</Text>
-            <TouchableOpacity onPress={handleSaveProfile}>
+            <Text style={styles.modalTitle}>Edit profile</Text>
+            <TouchableOpacity onPress={handleSaveProfile} accessibilityRole="button" accessibilityLabel="Save profile" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={styles.modalSave}>Save</Text>
             </TouchableOpacity>
           </View>
@@ -556,6 +477,9 @@ const AccountScreen: React.FC = () => {
                     <TouchableOpacity
                       key={day}
                       onPress={() => toggleDay(day)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${day} ${isOn ? 'working' : 'off'}`}
+                      accessibilityState={{ selected: isOn }}
                       activeOpacity={0.8}
                       style={[styles.dayChip, isOn && styles.dayChipActive]}
                     >
@@ -634,12 +558,14 @@ const SettingRow: React.FC<{
     style={styles.settingRow}
     activeOpacity={onPress ? 0.7 : 1}
     disabled={!onPress && !right}
+    accessibilityRole="button"
+    accessibilityLabel={subtitle ? `${label}. ${subtitle}` : label}
   >
     <View style={{ flex: 1 }}>
       <Text style={styles.settingLabel}>{label}</Text>
       {subtitle && <Text style={styles.settingSubtitle}>{subtitle}</Text>}
     </View>
-    {right ?? (onPress && <Text style={{ color: Colors.textTertiary, fontSize: 18 }}>›</Text>)}
+    {right ?? (onPress && <SvgIcon name="chevron-forward" size={18} color={Colors.textTertiary} />)}
   </TouchableOpacity>
 );
 
@@ -666,6 +592,7 @@ const ProfileField: React.FC<{
       onChangeText={onChangeText}
       keyboardType={keyboardType || 'default'}
       autoCapitalize="words"
+      accessibilityLabel={label}
     />
   </View>
   );

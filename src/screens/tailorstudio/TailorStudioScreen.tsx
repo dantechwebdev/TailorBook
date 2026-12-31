@@ -29,14 +29,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { useNavigation, useRoute, useFocusEffect, DrawerActions } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import {
-  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget,
+  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget, ScreenLayout,
 } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useStore } from '../../context/store';
-import { MenuIcon, SparkleIcon, BackIcon, SvgIcon } from '../../components/common/Icons';
-import { Card } from '../../components/common/UI';
+import { SparkleIcon, SvgIcon } from '../../components/common/Icons';
+import { ScreenHeader, OptionsMenu, OptionsSheet, CollapsibleSection, OptionAction } from '../../components/common/OptionsMenu';
 import * as db from '../../utils/database';
 import { generateId } from '../../utils/helpers';
 import { persistPhoto } from '../../utils/photoStorage';
@@ -270,6 +270,7 @@ const TailorStudioScreen: React.FC = () => {
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [sampleMenuOpen, setSampleMenuOpen] = useState(false);
   const activeConceptIdRef = useRef<string | null>(null);
   activeConceptIdRef.current = activeConceptId;
 
@@ -754,78 +755,47 @@ const TailorStudioScreen: React.FC = () => {
   const knownZeroCredits = !!credits && credits.remainingToday <= 0;
   const generateDisabled = isGenerating || previewBusy || knownZeroCredits;
 
-  const tileWidth = Math.floor((windowWidth - Spacing.base * 2 - CardLayout.gap) / 2);
+  // Every secondary sample action lives in one menu (section ⋯, header ⋯,
+  // or long-press a sample). Approve is the only standing action.
+  const sampleActions: OptionAction[] = activeConcept ? [
+    { label: isFavourite(activeConcept) ? 'Remove favourite' : 'Favourite', icon: isFavourite(activeConcept) ? 'star' : 'star-outline', disabled: !!actionBusy, onPress: handleToggleFavourite },
+    { label: 'Share on WhatsApp', hint: 'Send the selected sample to the customer', icon: 'logo-whatsapp', disabled: !!actionBusy || !selectedImage, onPress: handleShare },
+    { label: 'Download sample', icon: 'download-outline', disabled: !!actionBusy || !selectedImage, onPress: handleDownload },
+    ...(!jobId ? [{ label: 'Save to a job', icon: 'briefcase-outline', disabled: !selectedImage, onPress: () => setSaveJobOpen(true) }] : []),
+    { label: feedbackGiven[activeConcept.id] === 'approved' ? 'Liked — thanks' : 'This works', hint: 'Tell Studio this direction is right', icon: 'thumbs-up-outline', disabled: !!feedbackGiven[activeConcept.id], onPress: () => { setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'approved' })); sendStudioFeedback('approved'); } },
+    { label: feedbackGiven[activeConcept.id] === 'rejected' ? 'Noted — thanks' : 'Not right', hint: 'Tell Studio this direction missed', icon: 'thumbs-down-outline', disabled: !!feedbackGiven[activeConcept.id], onPress: () => { setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'rejected' })); sendStudioFeedback('rejected'); } },
+  ] : [];
+
+  const tileWidth = Math.floor((windowWidth - ScreenLayout.gutter * 2 - CardLayout.gap) / 2);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ─── Header ─── */}
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity
-            onPress={() =>
-              navigation.canGoBack()
-                ? navigation.goBack()
-                : navigation.navigate('MainTabs')
-            }
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <BackIcon size={22} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Tailor Studio</Text>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle}</Text>
-          </View>
-          <SparkleIcon size={22} color={colors.primary} />
-        </View>
-        <View
-          style={[
-            styles.creditChip,
-            creditChip.tone === 'ok' && { backgroundColor: colors.readyLight },
-            creditChip.tone === 'warn' && { backgroundColor: colors.dueSoonLight },
-            creditChip.tone === 'muted' && { backgroundColor: colors.borderLight },
-          ]}
-          accessibilityLabel={creditChip.label}
-        >
-          <SvgIcon
-            name={creditChip.tone === 'ok' ? 'sparkles-outline' : 'information-circle-outline'}
-            size={14}
-            color={
-              creditChip.tone === 'ok'
-                ? colors.ready
-                : creditChip.tone === 'warn'
-                  ? colors.dueSoon
-                  : colors.textSecondary
-            }
-          />
-          <Text
-            style={[
-              styles.creditChipText,
-              creditChip.tone === 'ok' && { color: colors.ready },
-              creditChip.tone === 'warn' && { color: colors.dueSoon },
-            ]}
-          >
-            {creditChip.label}
-          </Text>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Design Studio"
+        subtitle={`${headerSubtitle} · ${creditChip.label}`}
+        onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs')}
+        backLabel="Back"
+        menuTitle="Design Studio"
+        menuActions={[
+          ...(entryMode === 'free' ? [{ label: 'Use a past job as starting point', icon: 'briefcase-outline', onPress: () => setPastJobOpen(true) }] : []),
+          ...sampleActions,
+          ...(compareConcepts.length === 2 ? [{ label: 'Compare selected versions', icon: 'layers-outline', onPress: () => setCompareOpen(true) }] : []),
+          { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('MainTabs') },
+        ]}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ─── Brief confirmation ─── */}
-        <Card style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <SparkleIcon size={18} color={colors.primary} />
-            <Text style={styles.cardTitle}>
-              {job ? `Design brief for this ${job.outfitType}` : 'Design brief'}
-            </Text>
-          </View>
-          <Text style={styles.cardHint}>
-            Check the brief before generating — edit anything that is not right.
+        {/* ─── Brief: the essentials up front, detail folded below ─── */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>
+            {job ? `Brief for this ${job.outfitType}` : 'Brief'}
+          </Text>
+          <Text style={[styles.cardHint, { marginTop: Spacing.sm }]}>
+            Check it over, change anything that is not right, then make samples.
           </Text>
 
           <View style={styles.fieldRow}>
@@ -848,12 +818,6 @@ const TailorStudioScreen: React.FC = () => {
               isDark={isDark}
             />
           </View>
-          {entryMode==='free' && (
-            <TouchableOpacity onPress={()=>setPastJobOpen(true)} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Use a past job as starting point">
-              <SvgIcon name="briefcase-outline" size={16} color={colors.primary} />
-              <Text style={styles.secondaryBtnText}>Use a past job as starting point</Text>
-            </TouchableOpacity>
-          )}
           {fabricLocked ? (
             <View>
               <Text style={styles.fieldLabel}>Fabric for this job</Text>
@@ -902,6 +866,12 @@ const TailorStudioScreen: React.FC = () => {
               <Text style={styles.smallBtnText}>Use</Text>
             </TouchableOpacity>
           </View>
+          <CollapsibleSection
+            title="More detail"
+            subtitle={[placements.length ? `${placements.length} placement${placements.length !== 1 ? 's' : ''}` : null, occasion || null, references.length ? `${references.length} photo${references.length !== 1 ? 's' : ''}` : null].filter(Boolean).join(' · ') || 'Placement, occasion, notes and photos'}
+            icon="list-outline"
+            style={{ marginTop: Spacing.md }}
+          >
           <TouchableOpacity onPress={()=>setPlacementsOpen(o=>!o)} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Design placement tweaks" accessibilityState={{expanded:placementsOpen}}>
             <SvgIcon name={placementsOpen?'chevron-up-outline':'chevron-down-outline'} size={16} color={colors.primary} />
             <Text style={styles.secondaryBtnText}>Where should the design sit?{placements.length?` (${placements.length})`:''}</Text>
@@ -1040,6 +1010,8 @@ const TailorStudioScreen: React.FC = () => {
             })}
           </View>
 
+          </CollapsibleSection>
+
           <TouchableOpacity
             onPress={handleGenerate}
             disabled={generateDisabled}
@@ -1067,7 +1039,7 @@ const TailorStudioScreen: React.FC = () => {
                 : 'Daily limit reached — more samples unlock tomorrow.'}
             </Text>
           ) : null}
-        </Card>
+        </View>
 
         {/* ─── Active concept ─── */}
         {activeConcept && (
@@ -1077,10 +1049,18 @@ const TailorStudioScreen: React.FC = () => {
                 {activeConcept.parentConceptId ? 'New version' : 'Samples'}
                 {activeVersion ? ` · Version ${activeVersion}` : ''}
               </Text>
-              <View style={styles.statusPill}>
-                <Text style={styles.statusPillText}>
-                  {STATUS_LABELS[conceptStatus(activeConcept)]}
-                </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+                <View style={styles.statusPill}>
+                  <Text style={styles.statusPillText}>
+                    {STATUS_LABELS[conceptStatus(activeConcept)]}
+                  </Text>
+                </View>
+                <OptionsMenu
+                  title="Sample options"
+                  accessibilityLabel="More options for this sample"
+                  actions={sampleActions}
+                  style={{ marginRight: -Spacing.sm }}
+                />
               </View>
             </View>
 
@@ -1091,6 +1071,8 @@ const TailorStudioScreen: React.FC = () => {
                   <TouchableOpacity
                     key={image.id}
                     onPress={() => handleSelectImage(activeConcept, image)}
+                    onLongPress={() => { handleSelectImage(activeConcept, image); setSampleMenuOpen(true); }}
+                    accessibilityHint="Long press for sample options"
                     style={[
                       styles.sampleTile,
                       { width: tileWidth },
@@ -1120,75 +1102,56 @@ const TailorStudioScreen: React.FC = () => {
             </View>
             <Text style={styles.disclaimer}>{SAMPLE_DISCLAIMER}</Text>
 
-            {/* Selected-sample actions */}
-            <View style={styles.actionGrid}>
-              <ActionButton
-                icon={isFavourite(activeConcept) ? 'star' : 'star-outline'}
-                label={isFavourite(activeConcept) ? 'Favourited' : 'Favourite'}
-                onPress={handleToggleFavourite}
-                busy={actionBusy === 'favourite'}
-                disabled={!!actionBusy}
-                styles={styles}
-                colors={colors}
-              />
-              <ActionButton
-                icon="checkmark-circle-outline"
-                label="Approve"
-                onPress={handleApprove}
-                busy={actionBusy === 'approve'}
-                disabled={!!actionBusy || !selectedImage}
-                styles={styles}
-                colors={colors}
-              />
-              <ActionButton
-                icon="download-outline"
-                label="Download"
-                onPress={handleDownload}
-                busy={actionBusy === 'download'}
-                disabled={!!actionBusy || !selectedImage}
-                styles={styles}
-                colors={colors}
-              />
-              <ActionButton
-                icon="logo-whatsapp"
-                label="Share"
+            {/* One standing action; the rest live behind ⋯ / long-press */}
+            {conceptStatus(activeConcept) === 'approved' ? (
+              <TouchableOpacity
                 onPress={handleShare}
-                busy={actionBusy === 'share'}
                 disabled={!!actionBusy || !selectedImage}
-                styles={styles}
-                colors={colors}
-              />
-              {!jobId && (
-                <ActionButton icon="briefcase-outline" label="Save to a job" onPress={()=>setSaveJobOpen(true)} busy={false} disabled={!selectedImage} styles={styles} colors={colors} />
-              )}
-              <ActionButton
-                icon="thumbs-up-outline"
-                label={feedbackGiven[activeConcept.id] === 'approved' ? 'Liked' : 'This works'}
-                onPress={() => {
-                  setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'approved' }));
-                  sendStudioFeedback('approved');
-                }}
-                busy={false}
-                disabled={!!feedbackGiven[activeConcept.id]}
-                styles={styles}
-                colors={colors}
-              />
-              <ActionButton
-                icon="thumbs-down-outline"
-                label={feedbackGiven[activeConcept.id] === 'rejected' ? 'Noted' : 'Not right'}
-                onPress={() => {
-                  setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'rejected' }));
-                  sendStudioFeedback('rejected');
-                }}
-                busy={false}
-                disabled={!!feedbackGiven[activeConcept.id]}
-                styles={styles}
-                colors={colors}
-              />
-            </View>
+                style={[styles.generateBtn, (!!actionBusy || !selectedImage) && styles.btnDisabled]}
+                activeOpacity={Opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel="Share approved sample on WhatsApp"
+                accessibilityState={{ disabled: !!actionBusy || !selectedImage }}
+              >
+                {actionBusy === 'share' ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <>
+                    <SvgIcon name="logo-whatsapp" size={18} color={colors.onPrimary} />
+                    <Text style={styles.generateBtnText}>Share approved sample</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={handleApprove}
+                disabled={!!actionBusy || !selectedImage}
+                style={[styles.generateBtn, (!!actionBusy || !selectedImage) && styles.btnDisabled]}
+                activeOpacity={Opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel="Approve selected sample"
+                accessibilityState={{ disabled: !!actionBusy || !selectedImage }}
+              >
+                {actionBusy === 'approve' ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <>
+                    <SvgIcon name="checkmark-circle-outline" size={18} color={colors.onPrimary} />
+                    <Text style={styles.generateBtnText}>Approve this sample</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+            <Text style={styles.progressText}>
+              Favourite, share, download and feedback are in the sample options (⋯).
+            </Text>
 
-            {/* Status tracking */}
-            <Text style={styles.fieldLabel}>Customer response</Text>
+            <CollapsibleSection
+              title="Customer response"
+              subtitle={STATUS_LABELS[conceptStatus(activeConcept)]}
+              icon="chat-outline"
+              style={{ marginTop: Spacing.lg }}
+            >
             <View style={styles.chipWrap}>
               {(['sent', 'approved', 'changes_requested'] as ConceptStatus[]).map((status) => {
                 const isActive = conceptStatus(activeConcept) === status;
@@ -1215,10 +1178,15 @@ const TailorStudioScreen: React.FC = () => {
                 );
               })}
             </View>
+            </CollapsibleSection>
 
             {/* Fine-tune */}
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Fine-tune this sample</Text>
+            <CollapsibleSection
+              title="Fine-tune this sample"
+              subtitle="Change one thing, make a new version"
+              icon="create-outline"
+              style={{ marginTop: Spacing.lg }}
+            >
               <Text style={styles.cardHint}>
                 Tap a chip to add that change, or type your own below. The selected sample
                 is sent as the starting point for the new version.
@@ -1258,7 +1226,7 @@ const TailorStudioScreen: React.FC = () => {
                 onPress={handleFineTune}
                 disabled={generateDisabled || !selectedImage}
                 style={[
-                  styles.secondaryBtn,
+                  styles.generateBtn,
                   (generateDisabled || !selectedImage) && styles.btnDisabled,
                 ]}
                 activeOpacity={Opacity.pressed}
@@ -1267,15 +1235,15 @@ const TailorStudioScreen: React.FC = () => {
                 accessibilityState={{ disabled: generateDisabled || !selectedImage }}
               >
                 {isGenerating ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
                   <>
-                    <SvgIcon name="refresh-outline" size={16} color={colors.primary} />
-                    <Text style={styles.secondaryBtnText}>Generate new version</Text>
+                    <SvgIcon name="refresh-outline" size={18} color={colors.onPrimary} />
+                    <Text style={styles.generateBtnText}>Make new version</Text>
                   </>
                 )}
               </TouchableOpacity>
-            </Card>
+            </CollapsibleSection>
           </View>
         )}
 
@@ -1289,6 +1257,7 @@ const TailorStudioScreen: React.FC = () => {
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel="Compare the two selected versions"
+                style={{ minHeight: 44, justifyContent: 'center' }}
               >
                 <Text style={styles.compareLink}>Compare selected</Text>
               </TouchableOpacity>
@@ -1342,25 +1311,25 @@ const TailorStudioScreen: React.FC = () => {
                       <SvgIcon name="star" size={16} color={colors.accent} />
                     )}
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => toggleCompare(concept.id)}
-                    style={[styles.compareToggle, inCompare && styles.compareToggleActive]}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${inCompare ? 'Remove version' : 'Select version'} ${version} for comparison`}
-                    accessibilityState={{ selected: inCompare }}
-                  >
-                    <Text style={[styles.compareToggleText, inCompare && styles.compareToggleTextActive]}>
-                      Compare
-                    </Text>
-                  </TouchableOpacity>
+                  {inCompare ? (
+                    <SvgIcon name="checkmark-circle" size={20} color={colors.primary} />
+                  ) : null}
+                  <OptionsMenu
+                    title={`Version ${version}`}
+                    accessibilityLabel={`Options for version ${version}`}
+                    actions={[
+                      { label: 'Open this version', icon: 'image-outline', onPress: () => openConcept(concept) },
+                      { label: inCompare ? 'Remove from comparison' : 'Select for comparison', hint: 'Pick two versions to see side by side', icon: 'layers-outline', selected: inCompare, onPress: () => toggleCompare(concept.id) },
+                      ...(compareConcepts.length === 2 ? [{ label: 'Compare selected versions', icon: 'eye-outline', onPress: () => setCompareOpen(true) }] : []),
+                    ]}
+                  />
                 </View>
               );
             })
           )}
           {concepts.length > 1 && compareConcepts.length < 2 && (
             <Text style={styles.emptyText}>
-              Tap Compare on two versions to view them side by side.
+              Use a version's options (⋯) to pick two versions to view side by side.
             </Text>
           )}
         </View>
@@ -1371,6 +1340,13 @@ const TailorStudioScreen: React.FC = () => {
           </Text>
         )}
       </ScrollView>
+
+      <OptionsSheet
+        visible={sampleMenuOpen}
+        onClose={() => setSampleMenuOpen(false)}
+        title="Sample options"
+        actions={sampleActions}
+      />
 
             {/* ─── Brief confirmation sheet ─── */}
       <Modal
@@ -1536,66 +1512,27 @@ const BriefField: React.FC<{
   </View>
 );
 
-const ActionButton: React.FC<{
-  icon: string;
-  label: string;
-  onPress: () => void;
-  busy: boolean;
-  disabled: boolean;
-  styles: ReturnType<typeof createStyles>;
-  colors: ColorPalette;
-}> = ({ icon, label, onPress, busy, disabled, styles, colors }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    disabled={disabled}
-    style={[styles.actionBtn, disabled && styles.btnDisabled]}
-    activeOpacity={Opacity.pressed}
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    accessibilityState={{ disabled }}
-  >
-    {busy ? (
-      <ActivityIndicator size="small" color={colors.primary} />
-    ) : (
-      <SvgIcon name={icon} size={18} color={colors.primary} />
-    )}
-    <Text style={styles.actionBtnText} numberOfLines={1}>{label}</Text>
-  </TouchableOpacity>
-);
-
 // ─── Styles (theme tokens only — no hardcoded colours) ────────────────────────
 
 const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { paddingHorizontal: Spacing.base, paddingTop: Spacing.md, paddingBottom: Spacing.sm },
-    headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-    headerText: { flex: 1 },
-    headerTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.textPrimary },
     headerSubtitle: { fontSize: Typography.xs, color: colors.textSecondary, marginTop: 1 },
     creditChip: {
       flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: Spacing.xs,
       borderRadius: Radius.full, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
       marginTop: Spacing.sm,
     },
-    creditChipText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.textSecondary },
-    content: { padding: Spacing.base, paddingBottom: Spacing.xxxl },
+    content: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xxxl },
 
     briefPreviewText: { fontSize: Typography.md, lineHeight: 24, color: colors.textPrimary, marginBottom: Spacing.md },
     previewEditBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm },
     previewEditBtnText: { color: colors.primary, fontSize: Typography.base, fontWeight: Typography.semibold },
-    setupTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.textPrimary, marginBottom: Spacing.xs },
-    setupText: { fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
-    setupBtn: {
-      backgroundColor: colors.primary, borderRadius: Radius.md,
-      paddingVertical: Spacing.md, alignItems: 'center', ...shadow.sm,
-    },
-    setupBtnText: { color: colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.bold },
 
-    card: { marginBottom: Spacing.lg },
     cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.xs },
     cardTitle: { fontSize: Typography.base, fontWeight: Typography.semibold, color: colors.textPrimary, flex: 1 },
-    cardHint: { fontSize: Typography.xs, color: colors.textTertiary, lineHeight: 17, marginBottom: Spacing.md },
+    cardHint: { fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
 
     fieldRow: { flexDirection: 'row', gap: Spacing.md },
     briefField: { flex: 1 },
@@ -1604,9 +1541,10 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       color: colors.textSecondary, marginBottom: Spacing.sm, marginTop: Spacing.sm,
     },
     input: {
-      borderWidth: 1, borderColor: colors.border, borderRadius: Radius.md,
+      borderRadius: Radius.lg,
       backgroundColor: colors.inputBackground,
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm + 2,
+      paddingHorizontal: Spacing.base, minHeight: 52,
+      paddingVertical: Spacing.md,
       fontSize: Typography.base, color: colors.textPrimary,
     },
     notesInput: { minHeight: 64, textAlignVertical: 'top' },
@@ -1619,12 +1557,11 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     chip: {
       minHeight: TouchTarget.minimum, justifyContent: 'center',
       paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
-      borderRadius: Radius.full, borderWidth: 1.5,
-      borderColor: colors.border, backgroundColor: colors.surface,
+      borderRadius: Radius.full, backgroundColor: colors.surface,
     },
-    chipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaint },
+    chipActive: { backgroundColor: colors.primary },
     chipText: { fontSize: Typography.sm, fontWeight: Typography.medium, color: colors.textSecondary },
-    chipTextActive: { color: colors.primary, fontWeight: Typography.semibold },
+    chipTextActive: { color: colors.onPrimary, fontWeight: Typography.bold },
 
     fitBox: {
       backgroundColor: colors.primaryFaint, borderRadius: Radius.md,
@@ -1647,14 +1584,13 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
 
     generateBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm,
-      backgroundColor: colors.primary, paddingVertical: Spacing.md,
-      borderRadius: Radius.md, marginTop: Spacing.sm, ...shadow.sm,
+      backgroundColor: colors.primary, minHeight: ScreenLayout.primaryMinHeight,
+      borderRadius: Radius.lg, marginTop: Spacing.lg, ...shadow.sm,
     },
     generateBtnText: { color: colors.onPrimary, fontSize: Typography.base, fontWeight: Typography.bold },
     secondaryBtn: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm,
-      borderWidth: 1.5, borderColor: colors.primary, paddingVertical: Spacing.md,
-      borderRadius: Radius.md, marginTop: Spacing.md,
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+      minHeight: 48, paddingVertical: Spacing.sm, marginTop: Spacing.sm,
     },
     secondaryBtnText: { color: colors.primary, fontSize: Typography.base, fontWeight: Typography.semibold },
     btnDisabled: { opacity: Opacity.disabled },
@@ -1663,26 +1599,26 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       textAlign: 'center', marginTop: Spacing.sm, lineHeight: 17,
     },
 
-    section: { marginBottom: Spacing.xl },
+    section: { marginBottom: ScreenLayout.sectionGap },
     sectionHeaderRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       marginBottom: Spacing.md,
     },
     sectionLabel: {
-      fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textSecondary,
-      textTransform: 'uppercase', letterSpacing: 0.5,
+      fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.textTertiary,
+      textTransform: 'uppercase', letterSpacing: 0.8,
     },
     statusPill: {
       backgroundColor: colors.primaryFaint, borderRadius: Radius.full,
       paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
     },
     statusPillText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary },
-    emptyText: { fontSize: Typography.sm, color: colors.textTertiary, lineHeight: 19, marginTop: Spacing.xs },
+    emptyText: { fontSize: Typography.base, color: colors.textSecondary, lineHeight: 22, marginTop: Spacing.xs },
 
     sampleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, alignItems: 'stretch' },
     sampleTile: {
       aspectRatio: CardLayout.mediaAspectRatio, borderRadius: CardLayout.radius,
-      overflow: 'hidden', borderWidth: 2, borderColor: colors.border,
+      overflow: 'hidden', borderWidth: 3, borderColor: 'transparent',
       backgroundColor: colors.borderLight,
     },
     sampleTileSelected: { borderColor: colors.primary },
@@ -1699,53 +1635,36 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       alignItems: 'center', justifyContent: 'center',
     },
     disclaimer: {
-      fontSize: Typography.xs, color: colors.textTertiary,
-      lineHeight: 17, marginTop: Spacing.sm, marginBottom: Spacing.md,
+      fontSize: Typography.sm, color: colors.textTertiary,
+      lineHeight: 19, marginTop: Spacing.md, marginBottom: Spacing.md,
     },
 
-    actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, marginBottom: Spacing.sm, alignItems: 'stretch' },
-    actionBtn: {
-      flexGrow: 1, flexBasis: '45%', minHeight: 52, flexDirection: 'row', alignItems: 'center',
-      justifyContent: 'center', gap: Spacing.sm, backgroundColor: colors.surface,
-      borderWidth: 1, borderColor: colors.border, borderRadius: Radius.md,
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.md,
-    },
-    actionBtnText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textPrimary },
 
     historyRow: {
       flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 76,
-      backgroundColor: colors.surface, borderRadius: CardLayout.radius,
-      padding: CardLayout.compactPadding, marginBottom: CardLayout.gap,
-      borderWidth: 1, borderColor: colors.border,
+      paddingVertical: Spacing.md,
+      borderBottomWidth: 1, borderBottomColor: colors.borderLight,
     },
-    historyRowActive: { borderColor: colors.primary, borderWidth: 1.5 },
+    historyRowActive: {},
     historyMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
     historyThumb: { width: 48, height: 60, borderRadius: Radius.sm, backgroundColor: colors.borderLight },
     historyThumbEmpty: { alignItems: 'center', justifyContent: 'center' },
     historyText: { flex: 1 },
     historyTitle: { fontSize: Typography.sm, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.semibold, color: colors.textPrimary },
     historySubtitle: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: 2 },
-    compareToggle: {
-      minWidth: 76, minHeight: 36, alignItems: 'center', justifyContent: 'center',
-      borderWidth: 1, borderColor: colors.border, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
-    },
-    compareToggleActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaint },
-    compareToggleText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.textSecondary },
-    compareToggleTextActive: { color: colors.primary },
     compareLink: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
 
-    lockedField:{flexDirection:'row',alignItems:'center',gap:Spacing.sm,minHeight:TouchTarget.minimum,borderWidth:1,borderColor:colors.border,borderRadius:Radius.md,backgroundColor:colors.primaryFaint,paddingHorizontal:Spacing.md,paddingVertical:Spacing.sm},
+    lockedField:{flexDirection:'row',alignItems:'center',gap:Spacing.sm,minHeight:52,borderRadius:Radius.lg,backgroundColor:colors.primaryFaint,paddingHorizontal:Spacing.base,paddingVertical:Spacing.sm},
     lockedFieldText:{flex:1,fontSize:Typography.base,fontWeight:Typography.semibold,color:colors.textPrimary},
     fromPhotoChip:{fontSize:Typography.xs,fontWeight:Typography.semibold,color:colors.primary},
     swatchWrap:{flexDirection:'row',flexWrap:'wrap',gap:Spacing.sm,marginBottom:Spacing.xs},
-    swatch:{flexBasis:'30%',flexGrow:1,minHeight:52,flexDirection:'row',alignItems:'center',gap:Spacing.sm,borderWidth:1,borderColor:colors.border,borderRadius:Radius.md,backgroundColor:colors.surface,paddingHorizontal:Spacing.sm,paddingVertical:Spacing.sm},
-    swatchActive:{borderColor:colors.primary,borderWidth:2,backgroundColor:colors.primaryFaint},
+    swatch:{flexBasis:'30%',flexGrow:1,minHeight:52,flexDirection:'row',alignItems:'center',gap:Spacing.sm,borderRadius:Radius.lg,backgroundColor:colors.surface,paddingHorizontal:Spacing.sm,paddingVertical:Spacing.sm},
+    swatchActive:{backgroundColor:colors.primaryFaint},
     swatchDot:{width:24,height:24,borderRadius:12,borderWidth:1,borderColor:colors.border},
     swatchText:{flex:1,fontSize:Typography.xs,fontWeight:Typography.semibold,color:colors.textPrimary},
-    smallBtn:{alignSelf:'flex-end',minHeight:TouchTarget.minimum,justifyContent:'center',borderWidth:1.5,borderColor:colors.primary,borderRadius:Radius.md,paddingHorizontal:Spacing.lg,marginBottom:Spacing.xs},
+    smallBtn:{alignSelf:'flex-end',minHeight:TouchTarget.minimum,justifyContent:'center',paddingHorizontal:Spacing.md,marginBottom:Spacing.xs},
     smallBtnText:{color:colors.primary,fontWeight:Typography.semibold},
-    placementCard:{borderWidth:1,borderColor:colors.border,borderRadius:CardLayout.radius,padding:CardLayout.padding,marginBottom:CardLayout.gap,backgroundColor:colors.surface},
+    placementCard:{paddingVertical:Spacing.md,marginBottom:Spacing.md,borderBottomWidth:1,borderBottomColor:colors.borderLight},
     footnote: {
       fontSize: Typography.xs, color: colors.textTertiary, textAlign: 'center',
       paddingHorizontal: Spacing.lg, lineHeight: 17,
@@ -1753,8 +1672,8 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
 
     modalOverlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
     modalSheet: {
-      backgroundColor: colors.background, borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl, padding: Spacing.base, paddingBottom: Spacing.xxl,
+      backgroundColor: colors.background, borderTopLeftRadius: Radius.xxl,
+      borderTopRightRadius: Radius.xxl, paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.lg, paddingBottom: Spacing.xxl,
     },
     modalHeaderRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -1767,8 +1686,7 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     compareRow: { flexDirection: 'row', gap: CardLayout.gap, alignItems: 'stretch' },
     compareColumn: {
       flex: 1, alignSelf: 'stretch', flexDirection: 'column',
-      backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight,
-      borderRadius: CardLayout.radius, padding: CardLayout.compactPadding,
+      borderRadius: CardLayout.radius,
     },
     compareImage: {
       width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md,
@@ -1785,7 +1703,6 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     },
     compareOpenBtn: {
       minHeight: CardLayout.actionMinHeight, justifyContent: 'center',
-      borderWidth: 1.5, borderColor: colors.primary, borderRadius: Radius.md,
       paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, alignItems: 'center',
       marginTop: 'auto',
     },

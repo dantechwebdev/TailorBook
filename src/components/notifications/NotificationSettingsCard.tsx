@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { Typography, Spacing, Radius } from '../../constants/theme';
-import { Card } from '../common/UI';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -55,7 +54,7 @@ const NotificationSettingsCard: React.FC = () => {
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        desc: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 2, lineHeight: 17 },
+        desc: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, lineHeight: 20 },
         statusLine: {
           fontSize: Typography.sm,
           color: Colors.textPrimary,
@@ -71,15 +70,15 @@ const NotificationSettingsCard: React.FC = () => {
         },
         rowLabel: { fontSize: Typography.sm, color: Colors.textPrimary, fontWeight: Typography.medium },
         btn: {
-          marginTop: Spacing.sm,
-          paddingVertical: Spacing.md,
-          borderRadius: Radius.lg,
+          flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: Colors.primary,
+          gap: Spacing.md,
+          minHeight: 52,
+          paddingVertical: Spacing.sm,
         },
-        btnSecondary: { backgroundColor: Colors.primaryFaint },
-        btnText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.semibold },
-        btnTextSecondary: { color: Colors.primary },
+        btnSecondary: {},
+        btnText: { color: Colors.primary, fontSize: Typography.base, fontWeight: Typography.semibold },
+        btnTextSecondary: { color: Colors.textPrimary, fontWeight: Typography.medium },
       }),
     [Colors]
   );
@@ -154,7 +153,7 @@ const NotificationSettingsCard: React.FC = () => {
           : 'Reminders are blocked in phone settings, so they cannot reach you.';
 
   return (
-    <Card>
+    <View>
       <Text style={styles.desc}>
         Delivery reminders fire on this phone at 8:00 AM — 7 days, 3 days and 1 day
         before delivery, on delivery day, then daily while a job is overdue.
@@ -181,8 +180,9 @@ const NotificationSettingsCard: React.FC = () => {
         onPress={handleTest}
         disabled={busy !== null || !enabled}
       >
+        <SvgIcon name="notifications-outline" size={20} color={Colors.primary} />
         {busy === 'test' ? (
-          <ActivityIndicator color={Colors.onPrimary} size="small" />
+          <ActivityIndicator color={Colors.primary} size="small" />
         ) : (
           <Text style={styles.btnText}>
             Try a reminder in 10 seconds
@@ -196,7 +196,7 @@ const NotificationSettingsCard: React.FC = () => {
           activeOpacity={0.85}
           onPress={openNotificationSettings}
         >
-          <Text style={[styles.btnText, styles.btnTextSecondary]}>Open phone reminder settings</Text>
+          <SvgIcon name="list-outline" size={20} color={Colors.textSecondary} /><Text style={[styles.btnText, styles.btnTextSecondary]}>Open phone reminder settings</Text>
         </TouchableOpacity>
       )}
 
@@ -206,9 +206,7 @@ const NotificationSettingsCard: React.FC = () => {
           activeOpacity={0.85}
           onPress={openExactAlarmSettings}
         >
-          <Text style={[styles.btnText, styles.btnTextSecondary]}>
-            Remind me exactly on time
-          </Text>
+          <SvgIcon name="time-outline" size={20} color={Colors.textSecondary} /><Text style={[styles.btnText, styles.btnTextSecondary]}>Remind me exactly on time</Text>
         </TouchableOpacity>
       )}
 
@@ -218,13 +216,14 @@ const NotificationSettingsCard: React.FC = () => {
         onPress={handleRepair}
         disabled={busy !== null || !enabled}
       >
+        <SvgIcon name="refresh-outline" size={20} color={Colors.textSecondary} />
         {busy === 'repair' ? (
           <ActivityIndicator color={Colors.primary} size="small" />
         ) : (
           <Text style={[styles.btnText, styles.btnTextSecondary]}>Check my reminders</Text>
         )}
       </TouchableOpacity>
-    </Card>
+    </View>
   );
 };
 

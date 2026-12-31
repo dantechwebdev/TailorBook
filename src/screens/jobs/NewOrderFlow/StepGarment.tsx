@@ -21,7 +21,7 @@ import {
   TrouserIcon,
   IconProps,
 } from '../../../../assets/icons/custom';
-import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { OutfitType } from '../../../types';
 import { OrderDraft } from './index';
@@ -70,13 +70,15 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     container: { flex: 1, backgroundColor: Colors.background },
     content: { paddingBottom: 100 },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
@@ -84,7 +86,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       gap: Spacing.md,
     },
     garmentCard: {
@@ -104,7 +106,6 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       borderColor: Colors.primary,
       backgroundColor: Colors.primaryFaint,
     },
-    garmentEmoji: { fontSize: 28, marginBottom: Spacing.sm },
     garmentName: {
       fontSize: Typography.base,
       fontWeight: Typography.bold,
@@ -130,10 +131,9 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tickText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     customInputBlock: {
       marginTop: Spacing.lg,
-      marginHorizontal: Spacing.base,
+      marginHorizontal: ScreenLayout.gutter,
       backgroundColor: Colors.surface,
       borderRadius: Radius.xl,
       borderWidth: 2,
@@ -161,7 +161,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     },
     optionalBlock: {
       marginTop: Spacing.xl,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
     },
     optionalTitle: {
       fontSize: Typography.sm,
@@ -181,7 +181,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     input: {
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingVertical: Spacing.md,
       fontSize: Typography.base,
       color: Colors.textPrimary,
@@ -233,7 +233,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
   const canProceed = !!selected;
 
   const continueLabel = selected
-    ? `Continue with ${selected} →`
+    ? `Continue with ${selected}`
     : isCustom
     ? 'Enter garment name to continue'
     : 'Select a garment to continue';

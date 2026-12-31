@@ -6,8 +6,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { MenuIcon, BackIcon, ReportsIcon, ChevronRightIcon } from '../../components/common/Icons';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
+import { ChevronRightIcon } from '../../components/common/Icons';
+import { ScreenHeader, CollapsibleSection } from '../../components/common/OptionsMenu';
 import { formatNaira } from '../../utils/helpers';
 import { sumJobMoney } from '../../utils/money';
 import { Job } from '../../types';
@@ -39,74 +40,31 @@ const FinancialsScreen: React.FC = () => {
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-    },
-    headerTitle: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-    },
-    periodRow: {
-      flexDirection: 'row',
-      marginHorizontal: Spacing.base,
-      marginBottom: Spacing.base,
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: 3,
-      ...shadow.sm,
-    },
-    periodTab: {
-      flex: 1,
-      paddingVertical: Spacing.sm,
-      borderRadius: Radius.md,
-      alignItems: 'center',
-    },
-    periodTabActive: {
-      backgroundColor: Colors.primary,
-    },
-    periodTabText: {
-      fontSize: Typography.sm,
-      color: Colors.textSecondary,
-      fontWeight: Typography.medium,
-    },
-    periodTabTextActive: {
-      color: Colors.onPrimary,
-      fontWeight: Typography.semibold,
-    },
     scroll: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingBottom: Spacing.xxxl,
     },
     statsGrid: {
       flexDirection: 'row',
-      gap: Spacing.md,
+      gap: Spacing.xl,
       marginBottom: Spacing.md,
     },
     section: {
-      marginBottom: Spacing.xl,
+      marginBottom: ScreenLayout.sectionGap,
     },
     sectionTitle: {
       fontSize: Typography.sm,
-      fontWeight: Typography.semibold,
-      color: Colors.textSecondary,
+      fontWeight: Typography.bold,
+      color: Colors.textTertiary,
       textTransform: 'uppercase',
-      letterSpacing: 0.5,
+      letterSpacing: 0.8,
       marginBottom: Spacing.md,
     },
     emptyCard: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.xl,
-      padding: Spacing.xl,
-      alignItems: 'center',
+      paddingVertical: Spacing.xl,
+      alignItems: 'flex-start',
       gap: Spacing.sm,
-      ...shadow.sm,
     },
-    emptyIcon: { fontSize: 28 },
     emptyText: {
       fontSize: Typography.base,
       fontWeight: Typography.semibold,
@@ -120,12 +78,11 @@ const FinancialsScreen: React.FC = () => {
     rowCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
-      marginBottom: Spacing.sm,
+      paddingVertical: Spacing.md,
+      minHeight: 64,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.borderLight,
       gap: Spacing.md,
-      ...shadow.sm,
     },
     rowAvatar: {
       width: 40,
@@ -161,11 +118,8 @@ const FinancialsScreen: React.FC = () => {
       color: Colors.overdue,
     },
     barCard: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.xl,
-      padding: Spacing.base,
       gap: Spacing.md,
-      ...shadow.sm,
+      paddingTop: Spacing.sm,
     },
     barRow: {
       flexDirection: 'row',
@@ -209,11 +163,8 @@ const FinancialsScreen: React.FC = () => {
       textAlign: 'right',
     },
     rateCard: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.xl,
-      padding: Spacing.base,
       gap: Spacing.md,
-      ...shadow.sm,
+      paddingTop: Spacing.sm,
     },
     rateTrack: {
       height: 14,
@@ -255,11 +206,9 @@ const FinancialsScreen: React.FC = () => {
     },
     statCard: {
       flex: 1,
-      borderRadius: Radius.xl,
-      padding: Spacing.base,
-      minHeight: 100,
+      minHeight: 92,
       justifyContent: 'space-between',
-      ...shadow.sm,
+      paddingVertical: Spacing.md,
     },
     statLabel: {
       fontSize: Typography.xs,
@@ -280,19 +229,12 @@ const FinancialsScreen: React.FC = () => {
     },
     // Improvement #7
     insightCard: {
-      backgroundColor: Colors.primaryFaint,
-      borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-      marginBottom: Spacing.md,
-      borderLeftWidth: 3,
-      borderLeftColor: Colors.primary,
+      marginBottom: Spacing.xl,
     },
     insightText: {
-      fontSize: Typography.sm,
-      color: Colors.primary,
-      fontWeight: Typography.medium,
-      lineHeight: 20,
+      fontSize: Typography.base,
+      color: Colors.textSecondary,
+      lineHeight: 23,
     },
   }), [Colors, shadow]);
 
@@ -376,36 +318,18 @@ const FinancialsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ─── Header — fades in on mount ─── */}
       <Animated.View style={headerAnim.style}>
-        <View style={styles.header}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <TouchableOpacity onPress={() => navigation.navigate('MainTabs')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityLabel="Back to home">
-              <BackIcon size={22} color={Colors.textPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} accessibilityLabel="Open menu">
-              <MenuIcon size={22} color={Colors.textPrimary} />
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.headerTitle}>Money</Text>
-          <View style={{ width: 58 }} />
-        </View>
-
-        {/* ─── Period Tabs ─── */}
-        <View style={styles.periodRow}>
-          {PERIODS.map((p) => (
-            <TouchableOpacity
-              key={p.key}
-              onPress={() => setPeriod(p.key)}
-              style={[styles.periodTab, period === p.key && styles.periodTabActive]}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.periodTabText, period === p.key && styles.periodTabTextActive]}>
-                {p.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <ScreenHeader
+          title="Money"
+          subtitle={`${PERIODS.find((x) => x.key === period)?.label} · ${formatNaira(stats.totalOutstanding)} outstanding`}
+          onBack={() => navigation.navigate('MainTabs')}
+          backLabel="Back to home"
+          menuTitle="Show money for"
+          menuActions={[
+            ...PERIODS.map((x) => ({ label: x.label, icon: 'calendar-outline', selected: period === x.key, onPress: () => setPeriod(x.key) })),
+            { label: 'Open menu', icon: 'list-outline', onPress: () => navigation.dispatch(DrawerActions.openDrawer()) },
+          ]}
+        />
       </Animated.View>
 
       <ScrollView
@@ -439,7 +363,7 @@ const FinancialsScreen: React.FC = () => {
         <Animated.View style={statsAnim.style}>
         <View style={styles.statsGrid}>
           <AnimatedStatCard
-            label="Total Revenue"
+            label="Total revenue"
             value={stats.totalRevenue}
             sub={`${stats.jobCount} job${stats.jobCount !== 1 ? 's' : ''}`}
             bg={Colors.primaryFaint}
@@ -465,7 +389,7 @@ const FinancialsScreen: React.FC = () => {
             styles={styles}
           />
           <AnimatedStatCard
-            label="Avg. Job Value"
+            label="Average job"
             value={stats.avgJobValue}
             sub="per job"
             bg={Colors.accentLight}
@@ -477,7 +401,7 @@ const FinancialsScreen: React.FC = () => {
 
         {/* ─── Outstanding by Customer ─── */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Outstanding Balances</Text>
+          <Text style={styles.sectionTitle}>Outstanding balances</Text>
           {customerBalances.length === 0 ? (
             <View style={styles.emptyCard}>
               <SvgIcon name="checkmark-circle-outline" size={40} color={Colors.ready} />
@@ -490,6 +414,8 @@ const FinancialsScreen: React.FC = () => {
                 key={c.customerId}
                 style={styles.rowCard}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.name} owes ${formatNaira(c.balance)}`}
                 onPress={() => navigation.navigate('CustomersStack', {
                   screen: 'CustomerDetail',
                   params: { customerId: c.customerId },
@@ -516,8 +442,7 @@ const FinancialsScreen: React.FC = () => {
         </View>
 
         {/* ─── Revenue by Garment ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Revenue by Garment</Text>
+        <CollapsibleSection title="Revenue by garment" subtitle={garmentBreakdown[0] ? `Top: ${garmentBreakdown[0].type}` : 'No jobs in this period'} icon="shirt-outline" style={styles.section}>
           {garmentBreakdown.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>No jobs in this period</Text>
@@ -544,12 +469,11 @@ const FinancialsScreen: React.FC = () => {
               })}
             </View>
           )}
-        </View>
+        </CollapsibleSection>
 
         {/* ─── Collection Rate ─── */}
         {stats.totalRevenue > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Collection Rate</Text>
+          <CollapsibleSection title="Collection rate" subtitle={`${Math.round((stats.totalCollected / stats.totalRevenue) * 100)}% collected`} icon="wallet-outline" style={styles.section}>
             <View style={styles.rateCard}>
               <View style={styles.rateTrack}>
                 <View
@@ -580,7 +504,7 @@ const FinancialsScreen: React.FC = () => {
                 </View>
               </View>
             </View>
-          </View>
+          </CollapsibleSection>
         )}
       </ScrollView>
 
@@ -603,7 +527,7 @@ const AnimatedStatCard: React.FC<{
 }> = ({ label, value, sub, bg, color, styles }) => {
   const countedValue = useCountUp(value, 550, 160);
   return (
-    <View style={[styles.statCard, { backgroundColor: bg }]}>
+    <View style={styles.statCard}>
       <Text style={[styles.statLabel, { color }]}>{label}</Text>
       <Text
         style={[styles.statValue, { color }]}

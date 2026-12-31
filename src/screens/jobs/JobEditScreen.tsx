@@ -20,7 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../../context/store';
 import { persistPhoto } from '../../utils/photoStorage';
 import { computeBalance } from '../../utils/money';
-import { Typography, Spacing, Radius, OUTFIT_TYPES } from '../../constants/theme';
+import { Typography, Spacing, Radius, OUTFIT_TYPES, ScreenLayout } from '../../constants/theme';
 import {
   BackIcon,
   CameraIcon,
@@ -29,7 +29,8 @@ import {
   MeasurementsIcon,
   CheckIcon,
 } from '../../components/common/Icons';
-import { Button, InputField, Chip, Avatar } from '../../components/common/UI';
+import { InputField, Chip, Avatar } from '../../components/common/UI';
+import { ScreenHeader, CollapsibleSection, PrimaryBar, OptionsSheet } from '../../components/common/OptionsMenu';
 import {
   addDaysISO,
   formatDeliveryDate,
@@ -41,9 +42,9 @@ import { useTheme } from '../../context/ThemeContext';
 
 const DELIVERY_PRESETS = [
   { label: 'Tomorrow', getValue: () => addDaysISO(1) },
-  { label: '3 Days', getValue: () => addDaysISO(3) },
-  { label: '1 Week', getValue: () => addDaysISO(7) },
-  { label: '2 Weeks', getValue: () => addDaysISO(14) },
+  { label: 'In 3 days', getValue: () => addDaysISO(3) },
+  { label: 'In 1 week', getValue: () => addDaysISO(7) },
+  { label: 'In 2 weeks', getValue: () => addDaysISO(14) },
 ];
 
 const JobEditScreen: React.FC = () => {
@@ -57,35 +58,23 @@ const JobEditScreen: React.FC = () => {
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-    },
-    headerTitle: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.textPrimary },
-    scroll: { paddingHorizontal: Spacing.base, paddingBottom: Spacing.xl },
-    formSection: { marginBottom: Spacing.xl },
+    scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xl },
+    formSection: { marginBottom: ScreenLayout.sectionGap },
     formSectionTitle: {
       fontSize: Typography.xs, fontWeight: Typography.bold, color: Colors.textTertiary,
       textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.md,
     },
     selectorRow: {
       flexDirection: 'row', alignItems: 'center',
-      backgroundColor: Colors.surface, borderRadius: Radius.md,
-      borderWidth: 1.5, borderColor: Colors.border,
-      paddingHorizontal: Spacing.md, paddingVertical: 14,
+      minHeight: ScreenLayout.optionsRowMinHeight,
       justifyContent: 'space-between',
     },
     selectorValue: { fontSize: Typography.base, color: Colors.textPrimary, fontWeight: Typography.medium },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap' },
     customOutfitWrap: {
       marginTop: Spacing.md,
-      backgroundColor: Colors.surface,
+      backgroundColor: Colors.inputBackground,
       borderRadius: Radius.lg,
-      borderWidth: 1.5,
-      borderColor: Colors.primary,
       padding: Spacing.md,
     },
     customOutfitLabel: {
@@ -105,36 +94,34 @@ const JobEditScreen: React.FC = () => {
     },
     presetRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md, flexWrap: 'wrap' },
     presetBtn: {
-      paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
-      borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface,
+      paddingHorizontal: Spacing.md, minHeight: 44, justifyContent: 'center',
+      borderRadius: Radius.full, backgroundColor: Colors.surface,
     },
-    presetBtnActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
+    presetBtnActive: { backgroundColor: Colors.primary },
     presetText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
-    presetTextActive: { color: Colors.primary, fontWeight: Typography.semibold },
+    presetTextActive: { color: Colors.onPrimary, fontWeight: Typography.semibold },
     dateDisplayRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.sm },
     dateLabel: { fontSize: Typography.sm, color: Colors.textSecondary },
     dateValue: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.primary },
     measureRow: {
       flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
-      paddingVertical: Spacing.md, paddingHorizontal: Spacing.md,
-      borderRadius: Radius.md, borderWidth: 1.5, borderColor: Colors.border,
-      backgroundColor: Colors.surface, marginBottom: Spacing.sm,
+      minHeight: ScreenLayout.optionsRowMinHeight,
+      borderBottomWidth: 1, borderBottomColor: Colors.borderLight,
     },
-    measureRowActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
+    measureRowActive: { backgroundColor: Colors.primaryFaint, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
     measureLabel: { flex: 1, fontSize: Typography.base, color: Colors.textSecondary, fontWeight: Typography.medium },
     photoRow: { flexDirection: 'row', gap: Spacing.md },
     photoBtn: {
       flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-      gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: Radius.md,
-      borderWidth: 1.5, borderColor: Colors.border, borderStyle: 'dashed', backgroundColor: Colors.surface,
+      gap: Spacing.sm, minHeight: ScreenLayout.optionsRowMinHeight, borderRadius: Radius.lg,
+      backgroundColor: Colors.surface,
     },
     photoBtnText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
     photoPreview: { width: '100%', height: 200, borderRadius: Radius.lg, resizeMode: 'cover' },
     photoChangeHint: { fontSize: Typography.xs, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.sm },
     balanceRow: {
       flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-      paddingVertical: Spacing.md, paddingHorizontal: Spacing.md,
-      backgroundColor: Colors.borderLight, borderRadius: Radius.md, marginBottom: Spacing.md,
+      minHeight: 52, marginBottom: Spacing.md,
     },
     balanceLabel: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
     balanceValue: { fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.ready },
@@ -153,6 +140,7 @@ const JobEditScreen: React.FC = () => {
   const [samplePhotoUri, setSamplePhotoUri] = useState<string | undefined>(job?.photoUris?.[0]);
   const [selectedMeasurementId, setSelectedMeasurementId] = useState<string | undefined>(job?.measurementId);
   const [loading, setLoading] = useState(false);
+  const [photoOptionsOpen, setPhotoOptionsOpen] = useState(false);
 
   const customerMeasurements = job ? getMeasurementsByCustomer(job.customerId) : [];
 
@@ -165,11 +153,7 @@ const JobEditScreen: React.FC = () => {
   if (!job) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Edit job" onBack={() => navigation.goBack()} backLabel="Back" />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: Colors.textSecondary }}>Job not found.</Text>
         </View>
@@ -246,13 +230,24 @@ const JobEditScreen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Edit Job</Text>
-          <View style={{ width: 22 }} />
-        </View>
+        <ScreenHeader
+          title="Edit job"
+          subtitle={`${job.customerName} · ${job.outfitType}`}
+          onBack={() => navigation.goBack()}
+          backLabel="Back"
+          menuActions={[
+            { label: 'Take a sample photo', icon: 'camera', onPress: handleTakePhoto },
+            { label: 'Choose a sample photo', icon: 'image-outline', onPress: handlePickPhoto },
+            ...(samplePhotoUri
+              ? [{
+                  label: 'Remove sample photo',
+                  icon: 'trash-outline',
+                  destructive: true,
+                  onPress: () => setSamplePhotoUri(undefined),
+                }]
+              : []),
+          ]}
+        />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -273,7 +268,7 @@ const JobEditScreen: React.FC = () => {
 
           {/* Outfit Type */}
           <View style={styles.formSection}>
-            <Text style={styles.formSectionTitle}>Outfit Type</Text>
+            <Text style={styles.formSectionTitle}>Outfit</Text>
             <View style={styles.chipWrap}>
               {OUTFIT_TYPES.map((type) => (
                 <Chip
@@ -299,7 +294,7 @@ const JobEditScreen: React.FC = () => {
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
                   style={styles.customOutfitInput}
-                  placeholder="e.g. Babariga, Jumpsuit, Corset..."
+                  placeholder="e.g. Babariga, Jumpsuit, Corset"
                   placeholderTextColor={Colors.textTertiary}
                   value={customOutfitType}
                   onChangeText={setCustomOutfitType}
@@ -319,7 +314,7 @@ const JobEditScreen: React.FC = () => {
 
           {/* Delivery Date */}
           <View style={styles.formSection}>
-            <Text style={styles.formSectionTitle}>Delivery Date</Text>
+            <Text style={styles.formSectionTitle}>Due date</Text>
             <View style={styles.presetRow}>
               {DELIVERY_PRESETS.map((preset) => {
                 const val = preset.getValue();
@@ -329,6 +324,9 @@ const JobEditScreen: React.FC = () => {
                     onPress={() => setDeliveryDate(val)}
                     style={[styles.presetBtn, deliveryDate === val && styles.presetBtnActive]}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Due ${preset.label.toLowerCase()}`}
+                    accessibilityState={{ selected: deliveryDate === val }}
                   >
                     <Text style={[styles.presetText, deliveryDate === val && styles.presetTextActive]}>
                       {preset.label}
@@ -345,14 +343,25 @@ const JobEditScreen: React.FC = () => {
 
           {/* Measurements */}
           {customerMeasurements.length > 0 && (
-            <View style={styles.formSection}>
-              <Text style={styles.formSectionTitle}>Measurements</Text>
+            <CollapsibleSection
+              title="Measurements"
+              subtitle={
+                selectedMeasurementId
+                  ? customerMeasurements.find((m) => m.id === selectedMeasurementId)?.label || 'One set chosen'
+                  : 'None chosen for this job'
+              }
+              icon="ruler-outline"
+              style={styles.formSection}
+            >
               {customerMeasurements.map((m) => (
                 <TouchableOpacity
                   key={m.id}
                   onPress={() => setSelectedMeasurementId(selectedMeasurementId === m.id ? undefined : m.id)}
                   style={[styles.measureRow, selectedMeasurementId === m.id && styles.measureRowActive]}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use measurements ${m.label || m.template}`}
+                  accessibilityState={{ selected: selectedMeasurementId === m.id }}
                 >
                   <MeasurementsIcon size={16} color={selectedMeasurementId === m.id ? Colors.primary : Colors.textTertiary} />
                   <Text style={[styles.measureLabel, selectedMeasurementId === m.id && { color: Colors.primary }]}>
@@ -361,36 +370,44 @@ const JobEditScreen: React.FC = () => {
                   {selectedMeasurementId === m.id && <CheckIcon size={16} color={Colors.primary} />}
                 </TouchableOpacity>
               ))}
-            </View>
+            </CollapsibleSection>
           )}
 
           {/* Sample Photo */}
           <View style={styles.formSection}>
-            <Text style={styles.formSectionTitle}>Sample Reference</Text>
+            <Text style={styles.formSectionTitle}>Sample photo</Text>
             {samplePhotoUri ? (
               <TouchableOpacity
-                onPress={() =>
-                  Alert.alert('Sample Photo', '', [
-                    { text: 'Take New Photo', onPress: handleTakePhoto },
-                    { text: 'Choose from Gallery', onPress: handlePickPhoto },
-                    { text: 'Remove Photo', style: 'destructive', onPress: () => setSamplePhotoUri(undefined) },
-                    { text: 'Cancel', style: 'cancel' },
-                  ])
-                }
+                onPress={() => setPhotoOptionsOpen(true)}
+                onLongPress={() => setPhotoOptionsOpen(true)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Sample photo. Tap for photo options"
               >
                 <Image source={{ uri: samplePhotoUri }} style={styles.photoPreview} />
-                <Text style={styles.photoChangeHint}>Tap to change</Text>
+                <Text style={styles.photoChangeHint}>Tap the photo for options</Text>
               </TouchableOpacity>
             ) : (
               <View style={styles.photoRow}>
-                <TouchableOpacity onPress={handleTakePhoto} style={styles.photoBtn} activeOpacity={0.8}>
+                <TouchableOpacity
+                  onPress={handleTakePhoto}
+                  style={styles.photoBtn}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Take a sample photo"
+                >
                   <CameraIcon size={20} color={Colors.textSecondary} />
-                  <Text style={styles.photoBtnText}>Take Photo</Text>
+                  <Text style={styles.photoBtnText}>Take photo</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={handlePickPhoto} style={styles.photoBtn} activeOpacity={0.8}>
+                <TouchableOpacity
+                  onPress={handlePickPhoto}
+                  style={styles.photoBtn}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose a sample photo from gallery"
+                >
                   <ImageIcon size={20} color={Colors.textSecondary} />
-                  <Text style={styles.photoBtnText}>From Gallery</Text>
+                  <Text style={styles.photoBtnText}>From gallery</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -399,11 +416,11 @@ const JobEditScreen: React.FC = () => {
           {/* Payment */}
           <View style={styles.formSection}>
             <Text style={styles.formSectionTitle}>Payment</Text>
-            <InputField label="Total Price (₦)" value={price} onChangeText={setPrice} placeholder="e.g. 45000" keyboardType="numeric" />
-            <InputField label="Deposit Paid (₦)" value={deposit} onChangeText={setDeposit} placeholder="e.g. 20000" keyboardType="numeric" />
+            <InputField label="Total price (₦)" value={price} onChangeText={setPrice} placeholder="e.g. 45000" keyboardType="numeric" />
+            <InputField label="Deposit paid (₦)" value={deposit} onChangeText={setDeposit} placeholder="e.g. 20000" keyboardType="numeric" />
             {parseNaira(price) > 0 && (
               <View style={styles.balanceRow}>
-                <Text style={styles.balanceLabel}>Balance Remaining</Text>
+                <Text style={styles.balanceLabel}>Balance left to collect</Text>
                 <Text style={[styles.balanceValue, balance > 0 && { color: Colors.overdue }]}>
                   {formatNaira(balance)}
                 </Text>
@@ -418,21 +435,30 @@ const JobEditScreen: React.FC = () => {
               label=""
               value={notes}
               onChangeText={setNotes}
-              placeholder="Special instructions..."
+              placeholder="Anything to remember about this job"
               multiline
               numberOfLines={3}
               autoCapitalize="sentences"
             />
           </View>
 
-          <Button
-            label="Save Changes"
-            onPress={handleSave}
-            loading={loading}
-            size="lg"
-            style={{ marginTop: Spacing.sm, marginBottom: Spacing.xxxl }}
-          />
         </ScrollView>
+        <PrimaryBar label="Save changes" onPress={handleSave} loading={loading} icon="checkmark" />
+        <OptionsSheet
+          visible={photoOptionsOpen}
+          onClose={() => setPhotoOptionsOpen(false)}
+          title="Sample photo"
+          actions={[
+            { label: 'Take a new photo', icon: 'camera', onPress: handleTakePhoto },
+            { label: 'Choose from gallery', icon: 'image-outline', onPress: handlePickPhoto },
+            {
+              label: 'Remove photo',
+              icon: 'trash-outline',
+              destructive: true,
+              onPress: () => setSamplePhotoUri(undefined),
+            },
+          ]}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -11,9 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { BackIcon, EditIcon, PhoneIcon, BriefcasePlusIcon, TrashIcon, MeasurementsIcon, HomeIcon, SvgIcon } from '../../components/common/Icons';
-import { Avatar, StatusBadge, Card, Button, EmptyState } from '../../components/common/UI';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
+import { BackIcon, PhoneIcon, BriefcasePlusIcon, SvgIcon, ChevronRightIcon } from '../../components/common/Icons';
+import { Avatar, StatusBadge, EmptyState } from '../../components/common/UI';
+import { ScreenHeader, CollapsibleSection, PrimaryBar } from '../../components/common/OptionsMenu';
 import { formatPhone, formatDeliveryDate } from '../../utils/helpers';
 import { Job } from '../../types';
 import { getJobStatusConfig } from '../../constants/theme';
@@ -39,16 +40,11 @@ const CustomerDetailScreen: React.FC = () => {
       paddingHorizontal: Spacing.base,
       paddingVertical: Spacing.md,
     },
-    headerTitle: {
-      fontSize: Typography.md,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-    },
     scroll: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
     },
     profileCard: {
-      marginBottom: Spacing.md,
+      marginBottom: ScreenLayout.sectionGap,
     },
     profileTop: {
       flexDirection: 'row',
@@ -58,11 +54,6 @@ const CustomerDetailScreen: React.FC = () => {
     profileInfo: {
       flex: 1,
       gap: 4,
-    },
-    profileName: {
-      fontSize: Typography.lg,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
     },
     contactRow: {
       flexDirection: 'row',
@@ -75,23 +66,22 @@ const CustomerDetailScreen: React.FC = () => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      minHeight: 44,
     },
     phoneText: {
-      fontSize: Typography.sm,
+      fontSize: Typography.base,
       color: Colors.primary,
       fontWeight: Typography.medium,
     },
     waBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      backgroundColor: Colors.readyLight,
+      gap: 6,
+      minHeight: 44,
       paddingHorizontal: Spacing.sm,
-      paddingVertical: 3,
-      borderRadius: Radius.full,
     },
     waBtnText: {
-      fontSize: Typography.xs,
+      fontSize: Typography.sm,
       color: Colors.whatsapp,
       fontWeight: Typography.semibold,
     },
@@ -103,21 +93,14 @@ const CustomerDetailScreen: React.FC = () => {
     },
     statsRow: {
       flexDirection: 'row',
-      paddingTop: Spacing.md,
-      borderTopWidth: 1,
-      borderTopColor: Colors.borderLight,
+      paddingTop: Spacing.lg,
     },
     statDivider: {
       width: 1,
       backgroundColor: Colors.borderLight,
     },
-    actionsRow: {
-      flexDirection: 'row',
-      gap: Spacing.md,
-      marginBottom: Spacing.xl,
-    },
     section: {
-      marginBottom: Spacing.xl,
+      marginBottom: ScreenLayout.sectionGap,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
@@ -126,9 +109,11 @@ const CustomerDetailScreen: React.FC = () => {
       marginBottom: Spacing.md,
     },
     sectionTitle: {
-      fontSize: Typography.md,
+      fontSize: Typography.sm,
       fontWeight: Typography.bold,
-      color: Colors.textPrimary,
+      letterSpacing: 0.8,
+      textTransform: 'uppercase',
+      color: Colors.textTertiary,
     },
     addMeasurementText: {
       fontSize: Typography.sm,
@@ -140,30 +125,13 @@ const CustomerDetailScreen: React.FC = () => {
       alignItems: 'center',
       gap: Spacing.md,
     },
-    editMeasureBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: Colors.primaryFaint,
-      paddingHorizontal: Spacing.sm,
-      paddingVertical: 5,
-      borderRadius: Radius.full,
-    },
-    editMeasureBtnText: {
-      fontSize: Typography.xs,
-      color: Colors.primary,
-      fontWeight: Typography.semibold,
-    },
-    jobList: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      overflow: 'hidden',
-      ...shadow.sm,
-    },
+    jobList: {},
     jobRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: Spacing.md,
+      paddingVertical: Spacing.md,
+      minHeight: 64,
+      gap: Spacing.md,
     },
     jobRowLeft: {
       flex: 1,
@@ -238,44 +206,35 @@ const CustomerDetailScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ─── Header ─── */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <BackIcon size={22} color={Colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Customer Profile</Text>
-        <View style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'center' }}>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('HomeTab')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <HomeIcon size={20} color={Colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('CustomerEdit', { customerId })}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <EditIcon size={20} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleDelete} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <TrashIcon size={20} color={Colors.overdue} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader
+        title={customer.name}
+        subtitle={`${formatPhone(customer.phone)} · ${jobs.length} job${jobs.length !== 1 ? 's' : ''}${activeJobs.length ? ` · ${activeJobs.length} active` : ''}`}
+        onBack={() => navigation.goBack()}
+        backLabel="Back to customers"
+        menuTitle={customer.name}
+        menuActions={[
+          { label: 'Edit customer', icon: 'create-outline', onPress: () => navigation.navigate('CustomerEdit', { customerId }) },
+          { label: 'Call', hint: formatPhone(customer.phone), icon: 'call-outline', onPress: handleCall },
+          { label: 'WhatsApp', icon: 'logo-whatsapp', onPress: handleWhatsApp },
+          { label: 'Add measurements', icon: 'ruler-outline', onPress: () => navigation.navigate('MeasurementForm', { customerId, jobId: undefined }) },
+          { label: 'Design Studio', hint: `Make design samples for ${customer.name.split(' ')[0]}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { customerId }) },
+          { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('HomeTab') },
+          { label: 'Delete customer', hint: 'Removes them and all their jobs', icon: 'trash-outline', destructive: true, onPress: handleDelete },
+        ]}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* ─── Profile Card ─── */}
-        <Card style={styles.profileCard}>
+        <View style={styles.profileCard}>
           <View style={styles.profileTop}>
             <Avatar name={customer.name} size={68} />
             <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>{customer.name}</Text>
               <View style={styles.contactRow}>
-              <TouchableOpacity onPress={handleCall} style={styles.phoneRow}>
+              <TouchableOpacity onPress={handleCall} style={styles.phoneRow} accessibilityRole="button" accessibilityLabel={`Call ${customer.name}`} >
                 <PhoneIcon size={14} color={Colors.primary} />
                 <Text style={styles.phoneText}>{formatPhone(customer.phone)}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleWhatsApp} style={styles.waBtn}>
+              <TouchableOpacity onPress={handleWhatsApp} style={styles.waBtn} accessibilityRole="button" accessibilityLabel={`WhatsApp ${customer.name}`}>
                 <SvgIcon name="logo-whatsapp" size={13} color={Colors.whatsapp} />
                 <Text style={styles.waBtnText}>WhatsApp</Text>
               </TouchableOpacity>
@@ -294,35 +253,12 @@ const CustomerDetailScreen: React.FC = () => {
             <View style={styles.statDivider} />
             <StatItem label="Delivered" value={String(completedJobs.length)} color={Colors.ready} Colors={Colors} />
           </View>
-        </Card>
-
-        {/* ─── Quick Actions ─── */}
-        <View style={styles.actionsRow}>
-          <Button
-            label="New Job"
-            onPress={() => navigation.navigate('JobsStack', {
-              screen: 'NewOrderFlow',
-              params: { customerId },
-            })}
-            variant="primary"
-            icon={<BriefcasePlusIcon size={16} color={Colors.onPrimary} />}
-            style={{ flex: 1 }}
-          />
-          <Button
-            label="Measurements"
-            onPress={() =>
-              navigation.navigate('MeasurementForm', { customerId, jobId: undefined })
-            }
-            variant="secondary"
-            icon={<MeasurementsIcon size={16} color={Colors.primary} />}
-            style={{ flex: 1 }}
-          />
         </View>
 
         {/* ─── Active Jobs ─── */}
         {activeJobs.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Active Jobs</Text>
+            <Text style={styles.sectionTitle}>Active jobs</Text>
             <View style={styles.jobList}>
               {activeJobs.map((job, idx) => (
                 <JobRow
@@ -342,25 +278,31 @@ const CustomerDetailScreen: React.FC = () => {
         {measurements.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Saved Measurements</Text>
+              <Text style={styles.sectionTitle}>Measurements</Text>
               <TouchableOpacity
                 onPress={() => navigation.navigate('MeasurementForm', { customerId, jobId: undefined })}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Add measurements"
+                style={{ minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={styles.addMeasurementText}>+ Add New</Text>
+                <Text style={styles.addMeasurementText}>Add</Text>
               </TouchableOpacity>
             </View>
             {measurements.map((m) => (
               <TouchableOpacity
                 key={m.id}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${m.label || m.template} measurements`}
                 onPress={() => navigation.navigate('MeasurementForm', {
                   customerId,
                   jobId: undefined,
                   existingMeasurementId: m.id,
                 })}
+                style={{ paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.borderLight }}
               >
-                <Card style={{ marginBottom: Spacing.sm }}>
+                <View>
                   <View style={styles.measureRowHeader}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontWeight: Typography.semibold, color: Colors.textPrimary }}>
@@ -370,12 +312,9 @@ const CustomerDetailScreen: React.FC = () => {
                         {Object.keys(m.data).length} fields · {new Date(m.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </Text>
                     </View>
-                    <View style={styles.editMeasureBtn}>
-                      <EditIcon size={14} color={Colors.primary} />
-                      <Text style={styles.editMeasureBtnText}>Edit</Text>
-                    </View>
+                    <ChevronRightIcon size={16} color={Colors.textTertiary} />
                   </View>
-                </Card>
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -383,8 +322,7 @@ const CustomerDetailScreen: React.FC = () => {
 
         {/* ─── Delivered Jobs ─── */}
         {completedJobs.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Delivered</Text>
+          <CollapsibleSection title="Delivered" subtitle={`${completedJobs.length} finished job${completedJobs.length !== 1 ? 's' : ''}`} icon="checkmark-done-outline" style={styles.section}>
             <View style={styles.jobList}>
               {completedJobs.map((job, idx) => (
                 <JobRow
@@ -397,16 +335,16 @@ const CustomerDetailScreen: React.FC = () => {
                 />
               ))}
             </View>
-          </View>
+          </CollapsibleSection>
         )}
 
         {jobs.length === 0 && (
           <EmptyState
             icon={<BriefcasePlusIcon size={32} color={Colors.primary} />}
             title="No jobs yet"
-            subtitle="Create a job for this customer"
+            subtitle={`Start ${customer.name.split(' ')[0]}'s first order when you're ready.`}
             action={{
-              label: 'Create Job',
+              label: 'New order',
               onPress: () => navigation.navigate('JobsStack', {
                 screen: 'NewOrderFlow',
                 params: { customerId },
@@ -415,10 +353,13 @@ const CustomerDetailScreen: React.FC = () => {
           />
         )}
 
-        <View style={{ height: Spacing.xxxl }} />
+        <View style={{ height: Spacing.xl }} />
       </ScrollView>
-
-
+      <PrimaryBar
+        label={`New order for ${customer.name.split(' ')[0]}`}
+        icon="add-outline"
+        onPress={() => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: { customerId } })}
+      />
     </SafeAreaView>
   );
 };
@@ -448,6 +389,8 @@ const JobRow: React.FC<{ job: Job; last: boolean; onPress: () => void; styles: a
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={`${job.outfitType}, ${job.status}, due ${formatDeliveryDate(job.deliveryDate)}`}
       style={[
         styles.jobRow,
         !last && { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },

@@ -28,10 +28,11 @@ test('compare cards: equal height, reserved text slots, pinned button', () => {
   assert.match(studio, /styles\.compareSubLabel\} numberOfLines=\{1\}/);
 });
 
-test('sample grid + action grid + history rows harmonized', () => {
+test('sample grid + history rows harmonized; sample actions live in options', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.match(studio, /sampleTile: \{[^}]*aspectRatio: CardLayout\.mediaAspectRatio/);
-  assert.match(studio, /actionBtn: \{[^}]*minHeight: 52/);
+  assert.doesNotMatch(studio, /actionGrid|actionBtn/);
+  assert.match(studio, /sampleActions/);
   assert.match(studio, /historyRow: \{[^}]*minHeight: 76/);
   assert.match(studio, /chip: \{[^}]*minHeight: TouchTarget\.minimum/);
 });
@@ -49,11 +50,11 @@ test('list cards reserve optional rows so heights stay equal', () => {
   assert.match(scratch, /styles\.cardPreview\} numberOfLines=\{2\}/);
 });
 
-test('home stat/task/recent/quick cards harmonized', () => {
+test('home stat/task/recent harmonized; no quick-link cards', () => {
   const home = read('src/screens/home/HomeScreen.tsx');
   assert.match(home, /snapshotRow: \{[^}]*alignItems: 'stretch'/);
   assert.match(home, /taskCard: \{[^}]*minHeight: 72/);
   assert.match(home, /recentCardInfo: \{[^}]*minHeight: 88/);
-  assert.match(home, /quickBtn: \{[^}]*minHeight: 88/);
+  assert.doesNotMatch(home, /quickBtn|quickLink/);
   assert.match(home, /styles\.taskLabel\} numberOfLines=\{1\}/);
 });

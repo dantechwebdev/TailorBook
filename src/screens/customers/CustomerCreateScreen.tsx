@@ -13,9 +13,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius } from '../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
 import { BackIcon, CustomersIcon } from '../../components/common/Icons';
-import { Button, InputField, Avatar } from '../../components/common/UI';
+import { InputField, Avatar } from '../../components/common/UI';
+import { ScreenHeader, PrimaryBar } from '../../components/common/OptionsMenu';
 import ContactPickerButton from '../../components/common/ContactPickerButton';
 import { isValidName, isValidPhone, getAvatarColor } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
@@ -30,25 +31,11 @@ const CustomerCreateScreen: React.FC = () => {
       flex: 1,
       backgroundColor: Colors.background,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-    },
-    headerTitle: {
-      fontSize: Typography.md,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-    },
-    scroll: {
-      paddingHorizontal: Spacing.base,
-      paddingBottom: Spacing.xxxl,
-    },
+    scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xl },
     avatarSection: {
       alignItems: 'center',
-      paddingVertical: Spacing.xl,
+      paddingTop: Spacing.sm,
+      paddingBottom: Spacing.xl,
       gap: Spacing.md,
     },
     avatarName: {
@@ -80,8 +67,8 @@ const CustomerCreateScreen: React.FC = () => {
 
   const validate = () => {
     const newErrors: { name?: string; phone?: string } = {};
-    if (!isValidName(name)) newErrors.name = 'Please enter a valid name (at least 2 characters)';
-    if (!isValidPhone(phone)) newErrors.phone = 'Please enter a valid phone number';
+    if (!isValidName(name)) newErrors.name = 'Enter their name (at least 2 letters).';
+    if (!isValidPhone(phone)) newErrors.phone = 'Enter a phone number you can reach them on.';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -107,7 +94,7 @@ const CustomerCreateScreen: React.FC = () => {
       // Prompt to create a job for this customer
       Alert.alert(
         `${name.trim()} added!`,
-        'Would you like to create a job for this customer now?',
+        'Start an order for them now?',
         [
           {
             text: 'Not now',
@@ -115,7 +102,7 @@ const CustomerCreateScreen: React.FC = () => {
             onPress: () => navigation.navigate('CustomerDetail', { customerId: customer.id }),
           },
           {
-            text: 'Create Job',
+            text: 'New order',
             onPress: () =>
               navigation.navigate('NewOrderFlow', { customerId: customer.id }),
           },
@@ -136,17 +123,21 @@ const CustomerCreateScreen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        {/* ─── Header ─── */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Register Customer</Text>
-          <View style={{ width: 22 }} />
-        </View>
+        <ScreenHeader
+          title="Add customer"
+          subtitle="Name and phone number are all you need."
+          onBack={() => navigation.goBack()}
+          backLabel="Back"
+          menuActions={[
+            {
+              label: 'Clear the form',
+              hint: 'Start again with empty boxes',
+              icon: 'trash-outline',
+              destructive: true,
+              onPress: () => { setName(''); setPhone(''); setNotes(''); setErrors({}); },
+            },
+          ]}
+        />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -166,7 +157,7 @@ const CustomerCreateScreen: React.FC = () => {
           {/* ─── Form ─── */}
           <View style={styles.form}>
             <InputField
-              label="Customer Name *"
+              label="Customer name"
               value={name}
               onChangeText={setName}
               placeholder="e.g. Emeka Johnson"
@@ -176,7 +167,7 @@ const CustomerCreateScreen: React.FC = () => {
 
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <Text style={{ fontSize: 14, color: Colors.textSecondary, fontWeight: '600' }}>Phone Number *</Text>
+                <Text style={{ fontSize: 14, color: Colors.textSecondary, fontWeight: '600' }}>Phone number</Text>
                 <ContactPickerButton
                   onSelect={(contactName, contactPhone) => {
                     if (contactName && !name) setName(contactName);
@@ -198,26 +189,18 @@ const CustomerCreateScreen: React.FC = () => {
               label="Notes (optional)"
               value={notes}
               onChangeText={setNotes}
-              placeholder="e.g. Prefers loose fits, allergic to certain fabrics..."
+              placeholder="e.g. Prefers loose fits, allergic to certain fabrics"
               multiline
               numberOfLines={3}
               autoCapitalize="sentences"
             />
           </View>
 
-          {/* ─── Save Button ─── */}
-          <Button
-            label="Save Customer"
-            onPress={handleSave}
-            loading={loading}
-            size="lg"
-            style={{ marginTop: Spacing.lg }}
-          />
-
           <Text style={styles.hint}>
-            After saving, you'll be prompted to create a job.
+            After saving, you can start their first order straight away.
           </Text>
         </ScrollView>
+        <PrimaryBar label="Save customer" onPress={handleSave} loading={loading} icon="checkmark" />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

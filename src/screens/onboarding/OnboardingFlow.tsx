@@ -29,11 +29,9 @@ import {
   IconProps,
 } from '../../../assets/icons/custom';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
 import { OutfitType } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
-import { authService } from '../../services/AuthenticationService';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -102,33 +100,33 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       backgroundColor: Colors.borderLight,
     },
     dotActive: { backgroundColor: Colors.primary, width: 24 },
-    scrollContent: { paddingHorizontal: Spacing.base, paddingBottom: 60 },
+    scrollContent: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: 60 },
 
     stepIconWrap: {
-      alignItems: 'center',
+      alignItems: 'flex-start',
       marginTop: Spacing.xl,
-      marginBottom: Spacing.md,
+      marginBottom: Spacing.lg,
     },
     stepTitle: {
-      fontSize: Typography.xl + 2,
-      fontWeight: Typography.bold,
+      fontSize: ScreenLayout.titleSize,
+      lineHeight: ScreenLayout.titleLineHeight,
+      letterSpacing: -0.4,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
-      textAlign: 'center',
       marginBottom: Spacing.sm,
     },
     stepSub: {
       fontSize: Typography.base,
       color: Colors.textSecondary,
-      textAlign: 'center',
       lineHeight: 22,
       marginBottom: Spacing.xl,
     },
 
     // Photo step
     photoPicker: {
-      width: 180,
-      height: 180,
-      borderRadius: 90,
+      width: 120,
+      height: 120,
+      borderRadius: 60,
       overflow: 'hidden',
       marginBottom: Spacing.md,
       ...shadow.md,
@@ -138,10 +136,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       width: '100%', height: '100%',
       backgroundColor: Colors.surface,
       alignItems: 'center', justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: Colors.border,
-      borderRadius: 90,
-      borderStyle: 'dashed',
+      borderRadius: 60,
       gap: Spacing.sm,
     },
     photoPlaceholderText: {
@@ -149,13 +144,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       color: Colors.textTertiary,
       textAlign: 'center',
     },
-    removePhotoText: {
-      fontSize: Typography.sm,
-      color: Colors.overdue,
-      fontWeight: Typography.medium,
-    },
 
-    inputGroup: { marginBottom: Spacing.md },
+    inputGroup: { marginBottom: Spacing.lg },
     inputLabel: {
       fontSize: Typography.sm,
       fontWeight: Typography.semibold,
@@ -163,13 +153,12 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       marginBottom: Spacing.sm,
     },
     input: {
-      backgroundColor: Colors.surface,
+      backgroundColor: Colors.inputBackground,
       borderRadius: Radius.lg,
       paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md + 2,
+      minHeight: 56,
       fontSize: Typography.base,
       color: Colors.textPrimary,
-      ...shadow.sm,
     },
 
     apparelGrid: {
@@ -182,14 +171,11 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       borderRadius: Radius.xl,
       padding: Spacing.md,
       alignItems: 'center',
-      borderWidth: 2,
-      borderColor: 'transparent',
-      ...shadow.sm,
-      minHeight: 90,
+      minHeight: 96,
       justifyContent: 'center',
       position: 'relative',
     },
-    apparelCardSelected: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
+    apparelCardSelected: { backgroundColor: Colors.primaryFaint },
     apparelBadge: {
       position: 'absolute', top: 6, right: 6,
       width: 18, height: 18, borderRadius: 9,
@@ -197,7 +183,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       alignItems: 'center', justifyContent: 'center',
     },
     apparelBadgeText: { color: Colors.onPrimary, fontSize: 10, fontWeight: Typography.bold },
-    apparelName: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: Colors.textSecondary },
+    apparelName: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary },
     defaultHint: {
       textAlign: 'center',
       marginTop: Spacing.md,
@@ -208,46 +194,29 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
 
     daysGrid: {
       flexDirection: 'row', flexWrap: 'wrap',
-      gap: Spacing.md, justifyContent: 'center',
+      gap: Spacing.sm,
     },
     dayChip: {
       paddingHorizontal: Spacing.xl,
-      paddingVertical: Spacing.md,
+      minHeight: 52,
+      justifyContent: 'center',
       borderRadius: Radius.full,
       backgroundColor: Colors.surface,
-      borderWidth: 2,
-      borderColor: 'transparent',
-      ...shadow.sm,
     },
-    dayChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
+    dayChipActive: { backgroundColor: Colors.primary },
     dayChipText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.textSecondary },
-    dayChipTextActive: { color: Colors.primary },
+    dayChipTextActive: { color: Colors.onPrimary },
 
-    currencyList: { gap: Spacing.sm },
-    currencyRow: {
-      flexDirection: 'row', alignItems: 'center',
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.base,
-      borderWidth: 2,
-      borderColor: 'transparent',
-      ...shadow.sm,
-      gap: Spacing.md,
-    },
-    currencyRowSelected: { borderColor: Colors.primary, backgroundColor: Colors.primaryFaint },
-    currencySymbol: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textPrimary, width: 36 },
-    currencyLabel: { flex: 1, fontSize: Typography.base, color: Colors.textSecondary },
 
-    footer: { marginTop: Spacing.xxl, paddingBottom: Spacing.xxl, alignItems: 'center' },
+    footer: { marginTop: Spacing.xxxl, paddingBottom: Spacing.xxl, alignItems: 'center' },
     nextBtn: {
       width: '100%', backgroundColor: Colors.primary,
-      paddingVertical: Spacing.md + 4,
+      minHeight: ScreenLayout.primaryMinHeight, justifyContent: 'center',
       borderRadius: Radius.lg, alignItems: 'center',
       ...shadow.md,
     },
     nextBtnDisabled: { backgroundColor: Colors.border },
     nextBtnText: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.onPrimary },
-    skipText: { fontSize: Typography.sm, color: Colors.textTertiary },
     backText: { fontSize: Typography.sm, color: Colors.textSecondary },
 
     // Completion screen
@@ -280,29 +249,6 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
     completionBtnSub: { fontSize: Typography.sm, color: Colors.onBrandMuted },
 
     // Auth upgrade section (below Open My Workshop)
-    authDivider: {
-      flexDirection: 'row', alignItems: 'center',
-      width: '100%', marginTop: Spacing.xxl, marginBottom: Spacing.lg, gap: Spacing.md,
-    },
-    authDividerLine: { flex: 1, height: 1, backgroundColor: Colors.border },
-    authDividerText: { fontSize: Typography.xs, color: Colors.textTertiary, fontWeight: Typography.medium },
-    authTagline: {
-      fontSize: Typography.sm, color: Colors.textSecondary,
-      textAlign: 'center', lineHeight: 20, marginBottom: Spacing.xl,
-      paddingHorizontal: Spacing.md,
-    },
-    authBtnRow: { flexDirection: 'row', width: '100%', gap: Spacing.md },
-    authBtn: {
-      flex: 1, borderRadius: Radius.lg, paddingVertical: 14,
-      alignItems: 'center', justifyContent: 'center',
-      borderWidth: 1.5, borderColor: Colors.border,
-      backgroundColor: Colors.surface, ...shadow.sm,
-    },
-    authBtnPrimary: {
-      borderColor: Colors.primary, backgroundColor: Colors.primaryFaint,
-    },
-    authBtnText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.textPrimary },
-    authBtnTextPrimary: { color: Colors.primary },
 
     doneContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.lg },
     doneTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.textPrimary },
@@ -323,7 +269,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
       if (Platform.OS !== 'web') {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert('Permission needed', 'Please allow access to your photo library to add a shop photo.');
+          Alert.alert('Photo access needed', 'Allow photo access to add a shop photo, or skip it for now.');
           return;
         }
       }
@@ -337,7 +283,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
         setProfilePhotoUri(await persistPhoto(result.assets[0].uri));
       }
     } catch (err) {
-      Alert.alert('Could not open photo library', 'You can add a photo later from Account settings.');
+      Alert.alert('Could not open your photos', 'You can add a photo later from Account.');
     }
   };
 
@@ -387,16 +333,18 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
             Welcome to TailorBook{tailorName ? `, ${tailorName}!` : '!'}
           </Text>
           <Text style={styles.completionSub}>
-            Your workshop is set up and ready. Hit the button below to start.
+            Your shop is set up and ready.
           </Text>
           <View style={[styles.completionBtnGroup, { width: '100%' }]}>
             <TouchableOpacity
               style={[styles.completionBtn, styles.completionBtnPrimary]}
               onPress={handleFinish}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Open my shop"
             >
               <SvgIcon name="storefront-outline" size={32} color={Colors.onPrimary} style={{ marginBottom: Spacing.sm }} />
-              <Text style={styles.completionBtnPrimaryLabel}>Open My Workshop</Text>
+              <Text style={styles.completionBtnPrimaryLabel}>Open my shop</Text>
               <Text style={styles.completionBtnSub}>Your records stay on this phone</Text>
             </TouchableOpacity>
           </View>
@@ -412,7 +360,13 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* ─── Progress Dots ─── */}
-        <View style={styles.dotsRow}>
+        <View
+          style={styles.dotsRow}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Setup step ${step + 1} of ${TOTAL_STEPS}`}
+          accessibilityValue={{ min: 0, max: TOTAL_STEPS, now: step + 1 }}
+        >
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
             <View key={i} style={[styles.dot, step === i && styles.dotActive]} />
           ))}
@@ -430,13 +384,14 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <View style={styles.stepIconWrap}>
                 <SvgIcon name="hand-left-outline" size={48} color={Colors.primary} />
               </View>
-              <Text style={styles.stepTitle}>Welcome! Let's set up your workshop</Text>
+              <Text style={styles.stepTitle} accessibilityRole="header">Welcome. Let&apos;s set up your shop</Text>
               <Text style={styles.stepSub}>This takes about 30 seconds. You can change everything later.</Text>
 
               {/* Name + Shop */}
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Your Name *</Text>
+                <Text style={styles.inputLabel}>Your name</Text>
                 <TextInput
+          accessibilityLabel="Your name"
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
                   style={styles.input}
@@ -449,8 +404,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                 />
               </View>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Shop / Business Name</Text>
+                <Text style={styles.inputLabel}>Shop name (optional)</Text>
                 <TextInput
+          accessibilityLabel="Shop name"
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
                   style={styles.input}
@@ -462,8 +418,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                 />
               </View>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Phone Number</Text>
+                <Text style={styles.inputLabel}>Phone number (optional)</Text>
                 <TextInput
+          accessibilityLabel="Phone number"
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
                   style={styles.input}
@@ -476,8 +433,15 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               </View>
 
               {/* Photo (was step 1) — optional, right here */}
-              <Text style={styles.inputLabel}>Shop Photo (optional)</Text>
-              <TouchableOpacity onPress={pickPhoto} activeOpacity={0.85} style={[styles.photoPicker, { marginBottom: Spacing.lg }]}>
+              <Text style={styles.inputLabel}>Shop photo (optional)</Text>
+              <TouchableOpacity
+                onPress={pickPhoto}
+                onLongPress={() => profilePhotoUri && setProfilePhotoUri('')}
+                activeOpacity={0.85}
+                style={[styles.photoPicker, { marginBottom: Spacing.lg }]}
+                accessibilityRole="button"
+                accessibilityLabel={profilePhotoUri ? 'Shop photo. Tap to change, long press to remove' : 'Add a shop photo'}
+              >
                 {profilePhotoUri ? (
                   <Image source={{ uri: profilePhotoUri }} style={styles.photoPreview} resizeMode="cover" />
                 ) : (
@@ -498,16 +462,18 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                       key={c.symbol}
                       onPress={() => setCurrency(c.symbol)}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Currency ${c.label}`}
+                      accessibilityState={{ selected: isSelected }}
                       style={{
                         flexDirection: 'row', alignItems: 'center', gap: 6,
-                        paddingVertical: 8, paddingHorizontal: 12,
-                        borderRadius: Radius.full, borderWidth: 1.5,
-                        borderColor: isSelected ? Colors.primary : Colors.border,
-                        backgroundColor: isSelected ? Colors.primaryFaint : Colors.surface,
+                        minHeight: 44, paddingHorizontal: 14,
+                        borderRadius: Radius.full,
+                        backgroundColor: isSelected ? Colors.primary : Colors.surface,
                       }}
                     >
-                      <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: isSelected ? Colors.primary : Colors.textSecondary }}>{c.symbol}</Text>
-                      <Text style={{ fontSize: Typography.sm, color: isSelected ? Colors.primary : Colors.textTertiary }}>{c.label.split(' ')[0]}</Text>
+                      <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: isSelected ? Colors.onPrimary : Colors.textSecondary }}>{c.symbol}</Text>
+                      <Text style={{ fontSize: Typography.sm, color: isSelected ? Colors.onPrimary : Colors.textTertiary }}>{c.label.split(' ')[0]}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -521,9 +487,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <View style={styles.stepIconWrap}>
                 <SvgIcon name="cut-outline" size={48} color={Colors.primary} />
               </View>
-              <Text style={styles.stepTitle}>What do you sew?</Text>
+              <Text style={styles.stepTitle} accessibilityRole="header">What do you sew?</Text>
               <Text style={styles.stepSub}>
-                Select the garments you typically make. The first one will be your default.
+                Pick what you usually make. The first one you pick becomes the usual choice for new orders.
               </Text>
               <View style={styles.apparelGrid}>
                 {APPARELS.map((item) => {
@@ -535,6 +501,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                       onPress={() => toggleApparel(item.type)}
                       activeOpacity={0.8}
                       style={[styles.apparelCard, isSelected && styles.apparelCardSelected]}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.type}
+                      accessibilityState={{ selected: isSelected }}
                     >
                       {isSelected && (
                         <View style={styles.apparelBadge}>
@@ -564,7 +533,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               </View>
               {selectedApparels.length > 0 && (
                 <Text style={styles.defaultHint}>
-                  Default: {selectedApparels[0]} (selected first)
+                  Usual choice: {selectedApparels[0]} (picked first)
                 </Text>
               )}
             </View>
@@ -576,8 +545,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               <View style={styles.stepIconWrap}>
                 <SvgIcon name="calendar-outline" size={48} color={Colors.primary} />
               </View>
-              <Text style={styles.stepTitle}>When do you work?</Text>
-              <Text style={styles.stepSub}>Select your regular working days</Text>
+              <Text style={styles.stepTitle} accessibilityRole="header">When do you work?</Text>
+              <Text style={styles.stepSub}>Pick your usual working days. Reminders follow these days.</Text>
               <View style={styles.daysGrid}>
                 {DAYS.map((day) => {
                   const isOn = workDays.includes(day);
@@ -587,6 +556,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                       onPress={() => toggleDay(day)}
                       activeOpacity={0.8}
                       style={[styles.dayChip, isOn && styles.dayChipActive]}
+                      accessibilityRole="button"
+                      accessibilityLabel={day}
+                      accessibilityState={{ selected: isOn }}
                     >
                       <Text style={[styles.dayChipText, isOn && styles.dayChipTextActive]}>
                         {day}
@@ -602,6 +574,14 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           <View style={styles.footer}>
             <TouchableOpacity
               onPress={goNext}
+              accessibilityRole="button"
+              accessibilityLabel={step === 2 ? 'Finish setup' : 'Continue'}
+              accessibilityState={{
+                disabled:
+                  (step === 0 && !canProceedStep0) ||
+                  (step === 1 && !canProceedStep2) ||
+                  (step === 2 && !canProceedStep3),
+              }}
               disabled={
                 (step === 0 && !canProceedStep0) ||
                 (step === 1 && !canProceedStep2) ||
@@ -616,12 +596,17 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               ]}
             >
               <Text style={styles.nextBtnText}>
-                {step === 2 ? 'Finish setup →' : 'Continue →'}
+                {step === 2 ? 'Finish setup' : 'Continue'}
               </Text>
             </TouchableOpacity>
 
             {step > 0 && (
-              <TouchableOpacity onPress={() => setStep((s) => s - 1)} style={{ marginTop: Spacing.md }}>
+              <TouchableOpacity
+                onPress={() => setStep((s) => s - 1)}
+                style={{ marginTop: Spacing.sm, minHeight: 44, minWidth: 88, alignItems: 'center', justifyContent: 'center' }}
+                accessibilityRole="button"
+                accessibilityLabel="Back to previous setup step"
+              >
                 <Text style={styles.backText}>Back</Text>
               </TouchableOpacity>
             )}

@@ -6,14 +6,13 @@ import {
   TouchableOpacity,
   StyleSheet,
   TextInput,
-  Modal,
-  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow, JOB_STATUSES, CardLayout } from '../../constants/theme';
-import { SearchIcon, PlusIcon, JobsIcon, ChevronRightIcon, MenuIcon, CheckIcon } from '../../components/common/Icons';
+import { Typography, Spacing, Radius, JOB_STATUSES, CardLayout, ScreenLayout } from '../../constants/theme';
+import { SearchIcon, JobsIcon, ChevronRightIcon, MenuIcon } from '../../components/common/Icons';
+import { OptionsMenu, FloatingPrimary } from '../../components/common/OptionsMenu';
 import { Avatar, StatusBadge, Chip, EmptyState } from '../../components/common/UI';
 import { formatDeliveryDate, getDeliveryUrgency } from '../../utils/helpers';
 import { Job, JobStatus } from '../../types';
@@ -58,36 +57,30 @@ const JobListScreen: React.FC = () => {
     container: { flex: 1, backgroundColor: Colors.background },
     header: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
+      alignItems: 'flex-start',
+      paddingHorizontal: ScreenLayout.gutter,
+      paddingTop: ScreenLayout.headerTop,
+      paddingBottom: Spacing.md,
+      gap: Spacing.sm,
     },
     headerTitle: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: ScreenLayout.titleSize,
+      lineHeight: ScreenLayout.titleLineHeight,
+      fontWeight: Typography.extrabold,
+      letterSpacing: -0.4,
       color: Colors.textPrimary,
     },
-    addBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: Colors.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...shadow.sm,
-    },
+    headerSub: { fontSize: Typography.base, color: Colors.textSecondary, marginTop: 2 },
     searchWrap: {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      marginHorizontal: Spacing.base,
-      marginBottom: Spacing.sm,
-      paddingHorizontal: Spacing.md,
-      paddingVertical: 12,
+      borderRadius: Radius.full,
+      marginHorizontal: ScreenLayout.gutter,
+      marginBottom: Spacing.md,
+      paddingHorizontal: Spacing.base,
+      minHeight: 52,
       gap: Spacing.sm,
-      ...shadow.sm,
     },
     searchInput: {
       flex: 1,
@@ -103,59 +96,23 @@ const JobListScreen: React.FC = () => {
     },
     filterScroll: { flex: 1 },
     filterList: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       gap: Spacing.sm,
     },
-    sortBtn: {
-      marginRight: Spacing.base,
-      marginLeft: Spacing.sm,
-      width: 44,
-      height: 44,
-      borderRadius: Radius.lg,
-      backgroundColor: Colors.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: Colors.border,
-      ...shadow.sm,
-    },
-    sortBtnText: {
-      fontSize: 16,
-      color: Colors.textSecondary,
-      fontWeight: Typography.bold,
-    },
-    summaryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      marginBottom: Spacing.sm,
-    },
-    resultCount: {
-      fontSize: Typography.xs,
-      color: Colors.textTertiary,
-      fontWeight: Typography.medium,
-    },
-    sortLabel: {
-      fontSize: Typography.xs,
-      color: Colors.primary,
-      fontWeight: Typography.medium,
-      maxWidth: 180,
-    },
     list: {
-      paddingHorizontal: Spacing.base,
-      paddingBottom: Spacing.xxxl,
+      paddingHorizontal: ScreenLayout.gutter,
+      paddingBottom: 160,
       flexGrow: 1,
     },
     jobCard: {
+      // A row, not a card: hairline rhythm, content carries the screen.
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: 76,
-      backgroundColor: Colors.surface,
-      borderRadius: CardLayout.radius,
-      padding: CardLayout.padding,
+      paddingVertical: Spacing.md,
       gap: Spacing.md,
-      ...shadow.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.borderLight,
     },
     jobInfo: { flex: 1, gap: 3, justifyContent: 'center' },
     jobRight: { minWidth: 84, alignItems: 'flex-end', justifyContent: 'center', gap: Spacing.xs },
@@ -169,58 +126,11 @@ const JobListScreen: React.FC = () => {
       color: Colors.textSecondary,
       fontWeight: Typography.medium,
     },
-    overdueTag: {
-      fontSize: Typography.xs,
-      color: Colors.overdue,
-      fontWeight: Typography.semibold,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: Colors.overlay,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: Spacing.xl,
-    },
-    modalCard: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.xl,
-      padding: Spacing.lg,
-      width: '100%',
-      ...shadow.md,
-    },
-    modalTitle: {
-      fontSize: Typography.base,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-      marginBottom: Spacing.md,
-    },
-    modalOption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: Spacing.md,
-      paddingHorizontal: Spacing.md,
-      borderRadius: Radius.lg,
-      marginBottom: Spacing.sm,
-    },
-    modalOptionSelected: {
-      backgroundColor: Colors.primaryFaint,
-    },
-    modalOptionText: {
-      fontSize: Typography.sm,
-      color: Colors.textSecondary,
-      fontWeight: Typography.medium,
-    },
-    modalOptionTextSelected: {
-      color: Colors.primary,
-      fontWeight: Typography.semibold,
-    },
   }), [Colors, shadow]);
 
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<JobStatus | 'All'>('All');
   const [sortKey, setSortKey] = useState<SortKey>('urgency');
-  const [showSortModal, setShowSortModal] = useState(false);
 
   const filteredJobs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -251,6 +161,8 @@ const JobListScreen: React.FC = () => {
       <TouchableOpacity
         onPress={() => navigation.navigate('JobDetail', { jobId: item.id })}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.customerName}'s ${item.outfitType}, ${item.status}, due ${formatDeliveryDate(item.deliveryDate)}`}
         style={styles.jobCard}
       >
         <Avatar name={item.customerName} size={42} />
@@ -280,21 +192,41 @@ const JobListScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ─── Header ─── */}
+      {/* ─── Header: menu, big title, sort + filters behind ⋯ ─── */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Open menu"
+          style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -Spacing.sm, marginTop: 2 }}
         >
           <MenuIcon size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Jobs</Text>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('NewOrderFlow', {})}
-          style={styles.addBtn}
-        >
-          <PlusIcon size={18} color={Colors.onPrimary} />
-        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle} accessibilityRole="header">Jobs</Text>
+          <Text style={styles.headerSub}>
+            {filteredJobs.length} {filteredJobs.length === 1 ? 'job' : 'jobs'}
+            {filterStatus !== 'All' ? ` · ${filterStatus}` : ''}
+            {sortKey !== 'urgency' ? ` · ${currentSortLabel}` : ''}
+          </Text>
+        </View>
+        <OptionsMenu
+          title="Sort jobs by"
+          accessibilityLabel="Sort and filter jobs"
+          style={{ marginRight: -Spacing.sm, marginTop: 2 }}
+          actions={[
+            ...SORT_OPTIONS.map((opt) => ({
+              label: opt.label,
+              icon: 'swap-vertical-outline',
+              selected: sortKey === opt.key,
+              onPress: () => setSortKey(opt.key),
+            })),
+            ...(search || filterStatus !== 'All'
+              ? [{ label: 'Show all jobs', hint: 'Clear search and status filter', icon: 'list-outline', onPress: () => { setSearch(''); setFilterStatus('All'); } }]
+              : []),
+          ]}
+        />
       </View>
 
       {/* ─── Search ─── */}
@@ -305,7 +237,8 @@ const JobListScreen: React.FC = () => {
           selectionColor={Colors.primary}
           value={search}
           onChangeText={setSearch}
-          placeholder="Search by name, garment, fabric..."
+          placeholder="Search jobs"
+          accessibilityLabel="Search jobs by name, garment or fabric"
           placeholderTextColor={Colors.textTertiary}
           style={styles.searchInput}
           autoCapitalize="words"
@@ -331,26 +264,6 @@ const JobListScreen: React.FC = () => {
           style={styles.filterScroll}
         />
 
-        {/* Sort Button */}
-        <TouchableOpacity
-          onPress={() => setShowSortModal(true)}
-          style={styles.sortBtn}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.sortBtnText}>⇅</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ─── Result Summary ─── */}
-      <View style={styles.summaryRow}>
-        <Text style={styles.resultCount}>
-          {filteredJobs.length} {filteredJobs.length === 1 ? 'job' : 'jobs'}
-        </Text>
-        <TouchableOpacity onPress={() => setShowSortModal(true)} activeOpacity={0.7}>
-          <Text style={styles.sortLabel} numberOfLines={1}>
-            {currentSortLabel}
-          </Text>
-        </TouchableOpacity>
       </View>
 
       {/* ─── List ─── */}
@@ -360,14 +273,14 @@ const JobListScreen: React.FC = () => {
         renderItem={renderItem}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
-        ItemSeparatorComponent={() => <View style={{ height: Spacing.sm }} />}
+        
         ListEmptyComponent={
           <EmptyState
             icon={<JobsIcon size={32} color={Colors.primary} />}
             title={search || filterStatus !== 'All' ? 'No jobs found' : 'No jobs yet'}
             subtitle={
               search
-                ? 'Try a different search term'
+                ? 'Try a different search, or show all jobs from the options.'
                 : filterStatus !== 'All'
                 ? `No ${filterStatus} jobs`
                 : 'Create your first job to get started'
@@ -375,7 +288,7 @@ const JobListScreen: React.FC = () => {
             action={
               !search && filterStatus === 'All'
                 ? {
-                    label: 'Start New Order',
+                    label: 'New order',
                     onPress: () => navigation.navigate('NewOrderFlow', {}),
                   }
                 : undefined
@@ -384,42 +297,7 @@ const JobListScreen: React.FC = () => {
         }
       />
 
-      {/* ─── Sort Modal ─── */}
-      <Modal
-        visible={showSortModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowSortModal(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowSortModal(false)}>
-          <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Sort jobs by</Text>
-            {SORT_OPTIONS.map((opt) => (
-              <TouchableOpacity
-                key={opt.key}
-                style={[styles.modalOption, sortKey === opt.key && styles.modalOptionSelected]}
-                onPress={() => {
-                  setSortKey(opt.key);
-                  setShowSortModal(false);
-                }}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.modalOptionText,
-                    sortKey === opt.key && styles.modalOptionTextSelected,
-                  ]}
-                >
-                  {opt.label}
-                </Text>
-                {sortKey === opt.key && (
-                  <CheckIcon size={16} color={Colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <FloatingPrimary label="New order" onPress={() => navigation.navigate('NewOrderFlow', {})} />
     </SafeAreaView>
   );
 };

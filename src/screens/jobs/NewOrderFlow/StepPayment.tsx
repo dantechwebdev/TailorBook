@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { computeBalance } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { OrderDraft } from './index';
@@ -42,13 +42,15 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     container: { flex: 1, backgroundColor: Colors.background },
     content: { paddingBottom: 100 },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
@@ -57,7 +59,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     chipsWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       gap: Spacing.sm,
       marginBottom: Spacing.lg,
     },
@@ -82,7 +84,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     priceChipTextSelected: { color: Colors.primary },
 
     inputGroup: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.lg,
     },
     inputLabel: {
@@ -96,7 +98,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       alignItems: 'center',
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       ...shadow.sm,
     },
     nairaSign: {
@@ -113,7 +115,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       paddingVertical: Spacing.md,
     },
 
-    sectionHeader: { paddingHorizontal: Spacing.base, marginBottom: Spacing.md },
+    sectionHeader: { paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.md },
     sectionTitle: {
       fontSize: Typography.md,
       fontWeight: Typography.bold,
@@ -123,7 +125,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     depositPctRow: {
       flexDirection: 'row',
       gap: Spacing.sm,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.lg,
       flexWrap: 'wrap',
     },
@@ -152,7 +154,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     pctAmountSelected: { color: Colors.accent },
 
     balanceSummary: {
-      marginHorizontal: Spacing.base,
+      marginHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.xl,
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
@@ -196,7 +198,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       flex: undefined,
     },
 
-    footer: { padding: Spacing.base, paddingBottom: Spacing.xxl },
+    footer: { paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.md, paddingBottom: Spacing.lg },
     nextBtn: {
       backgroundColor: Colors.primary,
       paddingVertical: Spacing.md + 2,
@@ -376,7 +378,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
             disabled={!canProceed}
             style={[styles.nextBtn, !canProceed && styles.nextBtnDisabled]}
           >
-            <Text style={styles.nextBtnText}>Review Order →</Text>
+            <Text style={styles.nextBtnText}>Review order</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

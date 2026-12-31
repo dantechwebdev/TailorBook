@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
-import { Typography, Spacing } from '../../constants/theme';
-import { MenuIcon, BackIcon } from '../../components/common/Icons';
-import { Card } from '../../components/common/UI';
+import { Typography, Spacing, ScreenLayout } from '../../constants/theme';
+import { ScreenHeader } from '../../components/common/OptionsMenu';
 import { useTheme } from '../../context/ThemeContext';
 
 // In-app privacy statement for the offline v1. Accurate by construction:
@@ -38,47 +37,41 @@ const PrivacyScreen: React.FC = () => {
   const { colors: Colors } = useTheme();
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base, paddingVertical: Spacing.md,
-    },
-    headerTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.textPrimary },
-    scroll: { paddingHorizontal: Spacing.base, paddingBottom: Spacing.xxxl },
+    scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xxxl },
     intro: {
       fontSize: Typography.base, color: Colors.textSecondary,
       lineHeight: 22, marginBottom: Spacing.lg,
     },
-    point: { marginBottom: Spacing.md },
+    point: { marginBottom: ScreenLayout.sectionGap },
     pointTitle: {
-      fontSize: Typography.base, fontWeight: Typography.bold,
-      color: Colors.textPrimary, marginBottom: Spacing.xs,
+      fontSize: Typography.md, fontWeight: Typography.bold,
+      color: Colors.textPrimary, marginBottom: Spacing.sm, lineHeight: 22,
     },
-    pointBody: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
+    pointBody: { fontSize: Typography.base, color: Colors.textSecondary, lineHeight: 23 },
   }), [Colors]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity onPress={() => navigation.navigate('MainTabs')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityLabel="Back to home">
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} accessibilityLabel="Open menu">
-            <MenuIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.headerTitle}>Privacy</Text>
-        <View style={{ width: 58 }} />
-      </View>
+      <ScreenHeader
+        title="Privacy"
+        subtitle="Where your records live, in plain words."
+        onBack={() => navigation.navigate('MainTabs')}
+        backLabel="Back to home"
+        menuActions={[
+          { label: 'Help and answers', icon: 'help-circle-outline', onPress: () => navigation.navigate('HelpScreen') },
+          { label: 'Account', icon: 'person-outline', onPress: () => navigation.navigate('AccountScreen') },
+          { label: 'Open menu', icon: 'menu-outline', onPress: () => navigation.dispatch(DrawerActions.openDrawer()) },
+        ]}
+      />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>
           TailorBook is your private record book. Here is exactly where your information goes:
         </Text>
         {POINTS.map((p) => (
-          <Card key={p.title} style={styles.point}>
+          <View key={p.title} style={styles.point} accessible accessibilityLabel={`${p.title}. ${p.body}`}>
             <Text style={styles.pointTitle}>{p.title}</Text>
             <Text style={styles.pointBody}>{p.body}</Text>
-          </Card>
+          </View>
         ))}
       </ScrollView>
     </SafeAreaView>

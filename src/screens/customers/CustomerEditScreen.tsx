@@ -13,9 +13,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius } from '../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
 import { BackIcon } from '../../components/common/Icons';
-import { Button, InputField, Avatar } from '../../components/common/UI';
+import { InputField, Avatar } from '../../components/common/UI';
+import { ScreenHeader, PrimaryBar } from '../../components/common/OptionsMenu';
 import { isValidName, isValidPhone } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -30,22 +31,11 @@ const CustomerEditScreen: React.FC = () => {
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-    },
-    headerTitle: {
-      fontSize: Typography.md,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-    },
-    scroll: { paddingHorizontal: Spacing.base, paddingBottom: Spacing.xxxl },
+    scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xl },
     avatarSection: {
       alignItems: 'center',
-      paddingVertical: Spacing.xl,
+      paddingTop: Spacing.sm,
+      paddingBottom: Spacing.xl,
       gap: Spacing.md,
     },
     avatarName: {
@@ -76,8 +66,8 @@ const CustomerEditScreen: React.FC = () => {
 
   const validate = () => {
     const newErrors: { name?: string; phone?: string } = {};
-    if (!isValidName(name)) newErrors.name = 'Please enter a valid name (at least 2 characters)';
-    if (!isValidPhone(phone)) newErrors.phone = 'Please enter a valid phone number';
+    if (!isValidName(name)) newErrors.name = 'Enter their name (at least 2 letters).';
+    if (!isValidPhone(phone)) newErrors.phone = 'Enter a phone number you can reach them on.';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -117,16 +107,25 @@ const CustomerEditScreen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Edit Customer</Text>
-          <View style={{ width: 22 }} />
-        </View>
+        <ScreenHeader
+          title="Edit customer"
+          subtitle={existing?.name}
+          onBack={() => navigation.goBack()}
+          backLabel="Back"
+          menuActions={[
+            {
+              label: 'Undo my changes',
+              hint: 'Put back what was saved before',
+              icon: 'refresh-outline',
+              onPress: () => {
+                setName(existing?.name || '');
+                setPhone(existing?.phone || '');
+                setNotes(existing?.notes || '');
+                setErrors({});
+              },
+            },
+          ]}
+        />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -144,7 +143,7 @@ const CustomerEditScreen: React.FC = () => {
 
           <View style={styles.form}>
             <InputField
-              label="Customer Name *"
+              label="Customer name"
               value={name}
               onChangeText={setName}
               placeholder="e.g. Emeka Johnson"
@@ -152,7 +151,7 @@ const CustomerEditScreen: React.FC = () => {
               autoCapitalize="words"
             />
             <InputField
-              label="Phone Number *"
+              label="Phone number"
               value={phone}
               onChangeText={setPhone}
               placeholder="e.g. 0803 123 4567"
@@ -164,21 +163,15 @@ const CustomerEditScreen: React.FC = () => {
               label="Notes (optional)"
               value={notes}
               onChangeText={setNotes}
-              placeholder="e.g. Prefers loose fits..."
+              placeholder="e.g. Prefers loose fits"
               multiline
               numberOfLines={3}
               autoCapitalize="sentences"
             />
           </View>
 
-          <Button
-            label="Save Changes"
-            onPress={handleSave}
-            loading={loading}
-            size="lg"
-            style={{ marginTop: Spacing.lg }}
-          />
         </ScrollView>
+        <PrimaryBar label="Save changes" onPress={handleSave} loading={loading} icon="checkmark" />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

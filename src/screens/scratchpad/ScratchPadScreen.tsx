@@ -1,17 +1,18 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
-  Modal, Pressable, Alert, Platform, KeyboardAvoidingView, Linking, Share,
+  Modal, Pressable, Alert, Platform, KeyboardAvoidingView, Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, NOTE_INK_COLORS, CardLayout, TouchTarget } from '../../constants/theme';
+import { Typography, Spacing, Radius, NOTE_INK_COLORS, ScreenLayout } from '../../constants/theme';
 import {
-  MenuIcon, NotepadIcon, CheckIcon, SvgIcon, BackIcon,
+  NotepadIcon, CheckIcon, SvgIcon,
 } from '../../components/common/Icons';
+import { ScreenHeader, OptionsMenu, OptionsSheet } from '../../components/common/OptionsMenu';
 import { ScratchNote } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import RichEditor, { RichEditorHandle, EditorState } from './RichEditor';
@@ -85,6 +86,8 @@ const ScratchPadScreen: React.FC = () => {
   const [linkText, setLinkText] = useState('');
   const [colourOpen, setColourOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [cardMenuFor, setCardMenuFor] = useState<ScratchNote | null>(null);
+  const [formatOpen, setFormatOpen] = useState(false);
   const [noteType, setNoteType] = useState<NoteTemplateType>('note');
   const [payload, setPayload] = useState<TemplatePayload | null>(null);
   const [editorNonce, setEditorNonce] = useState(0);
@@ -307,37 +310,32 @@ const ScratchPadScreen: React.FC = () => {
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base, paddingVertical: Spacing.md,
-    },
-    headerTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.textPrimary },
     iconBtn: {
       width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center',
     },
-    scroll: { paddingHorizontal: Spacing.base, paddingBottom: 40 },
+    scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: 40 },
     quickBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm,
       backgroundColor: Colors.primary, borderRadius: Radius.lg,
-      minHeight: 60, paddingHorizontal: Spacing.lg, marginBottom: Spacing.md, ...shadow.md,
+      minHeight: ScreenLayout.primaryMinHeight, paddingHorizontal: Spacing.lg, marginBottom: Spacing.lg, ...shadow.md,
     },
     quickBtnText: { color: Colors.onPrimary, fontSize: Typography.lg, fontWeight: Typography.bold },
     quickBtnSub: { color: Colors.onPrimary, fontSize: Typography.xs, opacity: 0.85 },
     search: {
       flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-      backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
-      borderRadius: Radius.lg, paddingHorizontal: Spacing.md, minHeight: 48, marginBottom: Spacing.md,
+      backgroundColor: Colors.surface,
+      borderRadius: Radius.full, paddingHorizontal: Spacing.base, minHeight: 52, marginBottom: Spacing.lg,
     },
     searchInput: { flex: 1, fontSize: Typography.base, color: Colors.textPrimary, paddingVertical: 10 },
     empty: { alignItems: 'center', paddingTop: 56, gap: Spacing.sm },
-    emptyTitle: { fontSize: Typography.lg, fontWeight: Typography.semibold, color: Colors.textSecondary },
+    emptyTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textPrimary },
     emptySub: {
-      fontSize: Typography.sm, color: Colors.textTertiary, textAlign: 'center',
+      fontSize: Typography.base, color: Colors.textSecondary, textAlign: 'center',
       paddingHorizontal: Spacing.xl, lineHeight: 20,
     },
     card: {
-      backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
-      borderRadius: CardLayout.radius, padding: CardLayout.padding, marginBottom: CardLayout.rowGap, ...shadow.sm,
+      paddingVertical: Spacing.lg,
+      borderBottomWidth: 1, borderBottomColor: Colors.borderLight,
     },
     cardDone: { opacity: 0.62 },
     cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
@@ -355,7 +353,7 @@ const ScratchPadScreen: React.FC = () => {
     reminderChip: {
       flexDirection: 'row', alignItems: 'center', gap: 5,
       backgroundColor: Colors.primaryFaint, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.sm, paddingVertical: 5, minHeight: 28,
+      paddingHorizontal: Spacing.sm, paddingVertical: 5, minHeight: 32,
     },
     reminderChipText: { fontSize: Typography.xs, color: Colors.primary, fontWeight: Typography.semibold },
     checkBtn: {
@@ -379,22 +377,21 @@ const ScratchPadScreen: React.FC = () => {
     editorTop: {
       flexDirection: 'row', alignItems: 'center', gap: 2,
       paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs,
-      borderBottomWidth: 1, borderBottomColor: Colors.border, backgroundColor: Colors.surface,
+      backgroundColor: Colors.surface,
     },
-    savedText: { flex: 1, fontSize: Typography.xs, color: Colors.textTertiary, marginLeft: Spacing.xs },
+    savedText: { flex: 1, fontSize: Typography.sm, color: Colors.textSecondary, marginLeft: Spacing.xs },
     titleInput: {
-      fontSize: 24, fontWeight: Typography.bold, color: Colors.textPrimary,
-      paddingHorizontal: 18, paddingTop: 16, paddingBottom: 2, backgroundColor: Colors.surface,
+      fontSize: 26, lineHeight: 32, fontWeight: Typography.extrabold, color: Colors.textPrimary,
+      paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.lg, paddingBottom: 2, backgroundColor: Colors.surface,
     },
     wordBar: {
       flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-      paddingHorizontal: 18, paddingVertical: 6, backgroundColor: Colors.surface,
+      paddingHorizontal: ScreenLayout.gutter, paddingVertical: 6, backgroundColor: Colors.surface,
     },
     wordText: { fontSize: Typography.xs, color: Colors.textTertiary },
     toolbar: {
-      flexDirection: 'row', alignItems: 'center',
-      borderTopWidth: 1, borderTopColor: Colors.border,
-      backgroundColor: Colors.surface, paddingHorizontal: Spacing.xs, paddingVertical: 4,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
+      backgroundColor: Colors.surface, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs,
     },
     toolBtn: {
       minWidth: 44, minHeight: 44, borderRadius: Radius.md,
@@ -403,29 +400,24 @@ const ScratchPadScreen: React.FC = () => {
     toolBtnActive: { backgroundColor: Colors.primaryFaint },
     toolLetter: { fontSize: 17, color: Colors.textPrimary },
     toolLetterActive: { color: Colors.primary },
-    toolDivider: { width: 1, height: 26, backgroundColor: Colors.border, marginHorizontal: 2 },
     // ── Sheets ──
     overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlay },
     sheetWrap: { position: 'absolute', bottom: 0, left: 0, right: 0 },
     sheet: {
-      backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl,
-      borderTopRightRadius: Radius.xxl, padding: Spacing.xl, paddingBottom: 36, gap: 4,
+      backgroundColor: Colors.surfaceElevated, borderTopLeftRadius: Radius.xxl,
+      borderTopRightRadius: Radius.xxl, paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.lg, paddingBottom: 36, gap: 4,
     },
     sheetTitle: {
       fontSize: Typography.lg, fontWeight: Typography.bold,
       color: Colors.textPrimary, marginBottom: Spacing.sm,
     },
-    menuRow: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
-      minHeight: 52, borderRadius: Radius.md, paddingHorizontal: Spacing.sm,
-    },
     menuText: { flex: 1, fontSize: Typography.base, color: Colors.textPrimary },
     menuHint: { fontSize: Typography.xs, color: Colors.textTertiary },
     presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
     presetChip: {
-      borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.full,
+      borderRadius: Radius.full,
       paddingHorizontal: Spacing.md, minHeight: 44, justifyContent: 'center',
-      backgroundColor: Colors.surface,
+      backgroundColor: Colors.background,
     },
     presetText: { fontSize: Typography.sm, color: Colors.textPrimary, fontWeight: Typography.medium },
     stepperRow: {
@@ -435,8 +427,8 @@ const ScratchPadScreen: React.FC = () => {
     stepperLabel: { fontSize: Typography.base, color: Colors.textPrimary },
     stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     stepBtn: {
-      width: 44, height: 44, borderRadius: Radius.md, borderWidth: 1,
-      borderColor: Colors.border, alignItems: 'center', justifyContent: 'center',
+      width: 44, height: 44, borderRadius: Radius.full,
+      backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center',
     },
     stepValue: { minWidth: 74, textAlign: 'center', fontSize: Typography.base, color: Colors.textPrimary, fontWeight: Typography.semibold },
     primaryBtn: {
@@ -447,15 +439,14 @@ const ScratchPadScreen: React.FC = () => {
     plainBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     plainBtnText: { fontSize: Typography.base, color: Colors.overdue, fontWeight: Typography.semibold },
     linkInput: {
-      borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg,
-      padding: Spacing.md, fontSize: Typography.base, color: Colors.textPrimary,
-      backgroundColor: Colors.background, minHeight: 52,
+      borderRadius: Radius.lg,
+      paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, fontSize: Typography.base, color: Colors.textPrimary,
+      backgroundColor: Colors.inputBackground, minHeight: 52, marginVertical: 4,
     },
     swatchRow: { flexDirection: 'row', gap: Spacing.md, flexWrap: 'wrap', paddingVertical: Spacing.sm },
     swatch: { alignItems: 'center', gap: 6, minWidth: 52 },
-    swatchDot: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: Colors.border },
+    swatchDot: { width: 40, height: 40, borderRadius: 20 },
     swatchLabel: { fontSize: Typography.xs, color: Colors.textSecondary },
-    sizeRow: { flexDirection: 'row', gap: Spacing.sm },
   }), [Colors, shadow]);
 
   const tool = (
@@ -485,8 +476,11 @@ const ScratchPadScreen: React.FC = () => {
         key={note.id}
         style={[styles.card, note.isDone && styles.cardDone]}
         onPress={() => openEditor(note)}
+        onLongPress={() => setCardMenuFor(note)}
         activeOpacity={0.85}
+        accessibilityRole="button"
         accessibilityLabel={`Open note ${heading}`}
+        accessibilityHint="Long press for note options"
       >
         <View style={styles.cardTop}>
           <Text style={[styles.cardTitle, note.isDone && styles.cardTitleDone]} numberOfLines={2}>
@@ -495,12 +489,24 @@ const ScratchPadScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.checkBtn}
             onPress={() => toggleScratchNote(note.id)}
+            accessibilityRole="button"
             accessibilityLabel={note.isDone ? 'Mark note not done' : 'Mark note done'}
+            accessibilityState={{ checked: note.isDone }}
           >
             <View style={[styles.checkCircle, note.isDone && styles.checkCircleDone]}>
               {note.isDone && <CheckIcon size={13} color={Colors.onPrimary} />}
             </View>
           </TouchableOpacity>
+          <OptionsMenu
+            title={heading}
+            accessibilityLabel={`Options for note ${heading}`}
+            actions={[
+              { label: 'Open note', icon: 'create-outline', onPress: () => openEditor(note) },
+              { label: note.isDone ? 'Mark not done' : 'Mark done', icon: 'checkmark-circle-outline', onPress: () => toggleScratchNote(note.id) },
+              { label: note.reminderAt ? 'Change reminder' : 'Set a reminder', hint: note.reminderAt ? reminderLabel(note.reminderAt) : undefined, icon: 'notifications-outline', onPress: () => { setReminderFor(note); setReminderOpen(true); } },
+              { label: 'Delete note', icon: 'trash-outline', destructive: true, onPress: () => Alert.alert('Delete this note?', 'It will be removed from your Scratch Pad.', [{ text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteScratchNote(note.id) }]) },
+            ]}
+          />
         </View>
         <Text style={styles.cardPreview} numberOfLines={2}>
           {preview && preview !== heading ? preview : '\u00A0'}
@@ -518,15 +524,6 @@ const ScratchPadScreen: React.FC = () => {
             >
               <SvgIcon name="notifications-outline" size={14} color={Colors.primary} />
               <Text style={styles.reminderChipText}>{reminderLabel(note.reminderAt)}</Text>
-            </TouchableOpacity>
-          ) : !note.isDone ? (
-            <TouchableOpacity
-              style={styles.reminderChip}
-              onPress={() => { setReminderFor(note); setReminderOpen(true); }}
-              accessibilityLabel="Set a reminder for this note"
-            >
-              <SvgIcon name="notifications-outline" size={14} color={Colors.primary} />
-              <Text style={styles.reminderChipText}>Remind me</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -612,31 +609,30 @@ const ScratchPadScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.editorWrap} edges={['top', 'bottom']}>
         <View style={styles.editorTop}>
-          <TouchableOpacity style={styles.iconBtn} onPress={closeEditor} accessibilityLabel="Close note">
+          <TouchableOpacity style={styles.iconBtn} onPress={closeEditor} accessibilityRole="button" accessibilityLabel="Close note">
             <SvgIcon name="chevron-back" size={24} color={Colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.savedText}>
+          <Text style={styles.savedText} accessibilityLiveRegion="polite">
             {saveState === 'saving' ? 'Saving…'
               : saveState === 'saved' ? 'Saved'
               : saveState === 'unsaved' ? (autosave ? 'Saving soon…' : 'Not saved yet')
               : 'New note'}
+            {currentNote?.reminderAt ? ` · ${reminderLabel(currentNote.reminderAt)}` : ''}
           </Text>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => { setReminderFor(null); setReminderOpen(true); }}
-            accessibilityLabel="Set a reminder for this note"
-          >
-            <SvgIcon
-              name="notifications-outline" size={22}
-              color={currentNote?.reminderAt ? Colors.primary : Colors.textPrimary}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={sharePdf} accessibilityLabel="Share as PDF">
-            <SvgIcon name="share-outline" size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => setMenuOpen(true)} accessibilityLabel="Note options">
-            <SvgIcon name="ellipsis-horizontal" size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
+          <OptionsMenu
+            title="This note"
+            accessibilityLabel="Note options"
+            actions={[
+              { label: 'Share as PDF', icon: 'share-outline', onPress: sharePdf },
+              { label: currentNote?.reminderAt ? 'Change reminder' : 'Remind me', hint: currentNote?.reminderAt ? reminderLabel(currentNote.reminderAt) : undefined, icon: 'notifications-outline', onPress: () => { setReminderFor(null); setReminderOpen(true); } },
+              { label: 'Save now', hint: autosave ? 'Also saves itself as you write' : undefined, icon: 'checkmark', onPress: saveNow },
+              { label: 'Save by itself as I write', icon: 'time-outline', selected: autosave, onPress: () => setAutosave((v) => !v) },
+              { label: 'Save as a copy', icon: 'copy-outline', onPress: saveAsCopy },
+              { label: 'New note', icon: 'create-outline', onPress: newNote },
+              { label: 'Delete note', icon: 'trash-outline', destructive: true, onPress: deleteCurrent },
+              { label: 'Close note', icon: 'close', onPress: closeEditor },
+            ]}
+          />
         </View>
 
         <TextInput
@@ -652,9 +648,7 @@ const ScratchPadScreen: React.FC = () => {
           accessibilityLabel="Note title"
         />
         <View style={styles.wordBar}>
-          <Text style={styles.wordText}>
-            {currentNote?.reminderAt ? reminderLabel(currentNote.reminderAt) : 'Tap the bell to be reminded'}
-          </Text>
+          <Text style={styles.wordText}>{noteType !== 'note' ? TEMPLATE_LABELS[noteType] : ''}</Text>
           <Text style={styles.wordText}>{words} {words === 1 ? 'word' : 'words'}</Text>
         </View>
 
@@ -664,8 +658,8 @@ const ScratchPadScreen: React.FC = () => {
             {noteType === 'invoice' && (() => { const inv = payload as InvoicePayload; const tot = invoiceTotals(inv); const setInv = (patch: Partial<InvoicePayload>) => updatePayload({...inv,...patch}); return (<>
               <View style={styles.presetGrid}>
                 {(['invoice','receipt'] as const).map(k=>(
-                  <TouchableOpacity key={k} style={[styles.presetChip, inv.kind===k&&{borderColor:Colors.primary,backgroundColor:Colors.primaryFaint}]} onPress={()=>setInv({kind:k})} accessibilityRole="button" accessibilityLabel={k==='invoice'?'Invoice':'Receipt'} accessibilityState={{selected:inv.kind===k}}>
-                    <Text style={styles.presetText}>{k==='invoice'?'Invoice':'Receipt'}</Text></TouchableOpacity>))}
+                  <TouchableOpacity key={k} style={[styles.presetChip, inv.kind===k&&{backgroundColor:Colors.primary}]} onPress={()=>setInv({kind:k})} accessibilityRole="button" accessibilityLabel={k==='invoice'?'Invoice':'Receipt'} accessibilityState={{selected:inv.kind===k}}>
+                    <Text style={[styles.presetText, inv.kind===k&&{color:Colors.onPrimary}]}>{k==='invoice'?'Invoice':'Receipt'}</Text></TouchableOpacity>))}
               </View>
               <TextInput style={styles.linkInput} value={inv.customerName} onChangeText={v=>setInv({customerName:v})} placeholder="Customer name" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Customer name" />
               <View style={styles.presetGrid}>{customers.slice(0,8).map(c=>(
@@ -674,7 +668,7 @@ const ScratchPadScreen: React.FC = () => {
                 <View key={i} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
                   <TextInput style={[styles.linkInput,{flex:1}]} value={row.description} onChangeText={v=>setInv({items:inv.items.map((r,j)=>j===i?{...r,description:v}:r)})} placeholder="What for? e.g. Sewing" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Item ${i+1}`} />
                   <TextInput style={[styles.linkInput,{width:96}]} value={koboToInput(row.amountKobo)} onChangeText={v=>setInv({items:inv.items.map((r,j)=>j===i?{...r,amountKobo:parseMoneyToKobo(v)}:r)})} placeholder="₦0" keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Amount ${i+1}`} />
-                  <TouchableOpacity style={styles.iconBtn} onPress={()=>setInv({items:inv.items.filter((_,j)=>j!==i)})} accessibilityLabel={`Remove item ${i+1}`}><SvgIcon name="trash-outline" size={20} color={Colors.overdue} /></TouchableOpacity>
+                  <TouchableOpacity style={styles.iconBtn} onPress={()=>setInv({items:inv.items.filter((_,j)=>j!==i)})} accessibilityLabel={`Remove item ${i+1}`}><SvgIcon name="trash-outline" size={20} color={Colors.textSecondary} /></TouchableOpacity>
                 </View>))}
               <TouchableOpacity style={styles.plainBtn} onPress={()=>setInv({items:[...inv.items,{description:'',amountKobo:0}]})} accessibilityRole="button" accessibilityLabel="Add item"><Text style={[styles.plainBtnText,{color:Colors.primary}]}>Add item</Text></TouchableOpacity>
               <TextInput style={styles.linkInput} value={koboToInput(inv.depositKobo)} onChangeText={v=>setInv({depositKobo:parseMoneyToKobo(v)})} placeholder={inv.kind==='receipt'?'Amount received ₦':'Deposit paid ₦'} keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Deposit paid" />
@@ -685,7 +679,7 @@ const ScratchPadScreen: React.FC = () => {
                 <View key={i} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
                   <TextInput style={[styles.linkInput,{flex:1}]} value={row.description} onChangeText={v=>setPl({rows:pl.rows.map((r,j)=>j===i?{...r,description:v}:r)})} placeholder="Service" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Service ${i+1}`} />
                   <TextInput style={[styles.linkInput,{width:96}]} value={koboToInput(row.amountKobo)} onChangeText={v=>setPl({rows:pl.rows.map((r,j)=>j===i?{...r,amountKobo:parseMoneyToKobo(v)}:r)})} placeholder="₦0" keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Price ${i+1}`} />
-                  <TouchableOpacity style={styles.iconBtn} onPress={()=>setPl({rows:pl.rows.filter((_,j)=>j!==i)})} accessibilityLabel={`Remove service ${i+1}`}><SvgIcon name="trash-outline" size={20} color={Colors.overdue} /></TouchableOpacity>
+                  <TouchableOpacity style={styles.iconBtn} onPress={()=>setPl({rows:pl.rows.filter((_,j)=>j!==i)})} accessibilityLabel={`Remove service ${i+1}`}><SvgIcon name="trash-outline" size={20} color={Colors.textSecondary} /></TouchableOpacity>
                 </View>))}
               <TouchableOpacity style={styles.plainBtn} onPress={()=>setPl({rows:[...pl.rows,{description:'',amountKobo:0}]})} accessibilityRole="button" accessibilityLabel="Add service"><Text style={[styles.plainBtnText,{color:Colors.primary}]}>Add service</Text></TouchableOpacity>
             </>); })()}
@@ -697,8 +691,8 @@ const ScratchPadScreen: React.FC = () => {
               <TextInput style={styles.linkInput} value={d.fabric} onChangeText={v=>setD({fabric:v})} placeholder="Fabric e.g. ankara" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Fabric" />
               <TextInput style={styles.linkInput} value={d.deliveryDate} onChangeText={v=>setD({deliveryDate:v})} placeholder="Delivery date e.g. 2027-01-20" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Delivery date" />
               <View style={styles.presetGrid}>{(['cut','sew','fit','finish'] as const).map(k=>(
-                <TouchableOpacity key={k} style={[styles.presetChip,d.checklist[k]&&{borderColor:Colors.primary,backgroundColor:Colors.primaryFaint}]} onPress={()=>setD({checklist:{...d.checklist,[k]:!d.checklist[k]}})} accessibilityRole="button" accessibilityLabel={`${k} ${d.checklist[k]?'done':'to do'}`} accessibilityState={{selected:d.checklist[k]}}>
-                  <Text style={styles.presetText}>{d.checklist[k]?'Done: ':'To do: '}{k}</Text></TouchableOpacity>))}</View>
+                <TouchableOpacity key={k} style={[styles.presetChip,d.checklist[k]&&{backgroundColor:Colors.primary}]} onPress={()=>setD({checklist:{...d.checklist,[k]:!d.checklist[k]}})} accessibilityRole="button" accessibilityLabel={`${k} ${d.checklist[k]?'done':'to do'}`} accessibilityState={{selected:d.checklist[k]}}>
+                  <Text style={[styles.presetText, d.checklist[k]&&{color:Colors.onPrimary}]}>{d.checklist[k]?'Done: ':'To do: '}{k}</Text></TouchableOpacity>))}</View>
               <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" accessibilityLabel={d.convertedJobId?'Open job':'Turn into a job'}
                 onPress={async()=>{
                   if(d.convertedJobId){ Alert.alert('Already a job','This design note is already turned into a job.'); return; }
@@ -726,89 +720,38 @@ const ScratchPadScreen: React.FC = () => {
             onChange={handleChange}
             onState={setEditorState}
           />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always">
-            <View style={styles.toolbar}>
-              {tool('Bold', editorState.bold, () => editorRef.current?.command('bold'),
-                letter('B', editorState.bold, { fontWeight: '800' }))}
-              {tool('Italic', editorState.italic, () => editorRef.current?.command('italic'),
-                letter('I', editorState.italic, { fontStyle: 'italic', fontFamily: 'serif' }))}
-              {tool('Underline', editorState.underline, () => editorRef.current?.command('underline'),
-                letter('U', editorState.underline, { textDecorationLine: 'underline' }))}
-              <View style={styles.toolDivider} />
-              {FONT_SIZES.map((s) => tool(`Text size ${s.label}`, false,
-                () => editorRef.current?.command('fontSizePx', s.px),
-                <Text style={[styles.toolLetter, { fontSize: 11 + Number(s.px) / 3 }]}>{s.label}</Text>))}
-              {tool('Text colour', colourOpen, () => setColourOpen(true),
-                letter('A', false, { color: Colors.primary, fontWeight: '700' }))}
-              <View style={styles.toolDivider} />
-              {tool('Bullet list', editorState.bullet,
-                () => editorRef.current?.command('insertUnorderedList'),
-                <SvgIcon name="list-outline" size={21} color={editorState.bullet ? Colors.primary : Colors.textPrimary} />)}
-              {tool('Numbered list', editorState.numbered,
-                () => editorRef.current?.command('insertOrderedList'),
-                letter('1.', editorState.numbered, { fontSize: 15 }))}
-              {tool('Align left', false, () => editorRef.current?.command('justifyLeft'),
-                <SvgIcon name="align-left" size={21} color={Colors.textPrimary} />)}
-              {tool('Align centre', false, () => editorRef.current?.command('justifyCenter'),
-                <SvgIcon name="align-center" size={21} color={Colors.textPrimary} />)}
-              {tool('Align right', false, () => editorRef.current?.command('justifyRight'),
-                <SvgIcon name="align-right" size={21} color={Colors.textPrimary} />)}
-              <View style={styles.toolDivider} />
-              {tool('Add a link', false, () => setLinkOpen(true),
-                <SvgIcon name="link-outline" size={21} color={Colors.textPrimary} />)}
-              {tool('Undo', false, () => editorRef.current?.command('undo'),
-                <SvgIcon name="arrow-undo-outline" size={21} color={Colors.textPrimary} />)}
-              {tool('Redo', false, () => editorRef.current?.command('redo'),
-                <SvgIcon name="arrow-redo-outline" size={21} color={Colors.textPrimary} />)}
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-
-        {/* Note options (File menu in plain words) */}
-        <Modal visible={menuOpen} transparent animationType="slide" onRequestClose={() => setMenuOpen(false)}>
-          <Pressable style={styles.overlay} onPress={() => setMenuOpen(false)} />
-          <View style={styles.sheetWrap}>
-            <View style={styles.sheet}>
-              <Text style={styles.sheetTitle}>This note</Text>
-              {[
-                { icon: 'create-outline', label: 'New note', hint: '', onPress: newNote },
-                { icon: 'checkmark', label: 'Save now', hint: autosave ? 'Also saves itself as you write' : '', onPress: saveNow },
-                { icon: 'copy-outline', label: 'Save as a copy', hint: '', onPress: saveAsCopy },
-                { icon: 'share-outline', label: 'Share as PDF', hint: '', onPress: sharePdf },
-                {
-                  icon: 'notifications-outline', label: 'Remind me',
-                  hint: currentNote?.reminderAt ? reminderLabel(currentNote.reminderAt) : '',
-                  onPress: () => { setMenuOpen(false); setReminderFor(null); setReminderOpen(true); },
-                },
-              ].map((row) => (
-                <TouchableOpacity key={row.label} style={styles.menuRow} onPress={row.onPress}>
-                  <SvgIcon name={row.icon} size={22} color={Colors.primary} />
-                  <Text style={styles.menuText}>{row.label}</Text>
-                  {!!row.hint && <Text style={styles.menuHint}>{row.hint}</Text>}
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity
-                style={styles.menuRow}
-                onPress={() => setAutosave((v) => !v)}
-                accessibilityState={{ checked: autosave }}
-              >
-                <SvgIcon name="time-outline" size={22} color={Colors.primary} />
-                <Text style={styles.menuText}>Save by itself as I write</Text>
-                <View style={[styles.checkCircle, autosave && styles.checkCircleDone]}>
-                  {autosave && <CheckIcon size={13} color={Colors.onPrimary} />}
-                </View>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.menuRow} onPress={deleteCurrent}>
-                <SvgIcon name="trash-outline" size={22} color={Colors.overdue} />
-                <Text style={[styles.menuText, { color: Colors.overdue }]}>Delete note</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.menuRow} onPress={closeEditor}>
-                <SvgIcon name="close" size={22} color={Colors.textSecondary} />
-                <Text style={styles.menuText}>Close</Text>
-              </TouchableOpacity>
-            </View>
+          <View style={styles.toolbar}>
+            {tool('Bold', editorState.bold, () => editorRef.current?.command('bold'),
+              letter('B', editorState.bold, { fontWeight: '800' }))}
+            {tool('Italic', editorState.italic, () => editorRef.current?.command('italic'),
+              letter('I', editorState.italic, { fontStyle: 'italic', fontFamily: 'serif' }))}
+            {tool('Bullet list', editorState.bullet,
+              () => editorRef.current?.command('insertUnorderedList'),
+              <SvgIcon name="list-outline" size={21} color={editorState.bullet ? Colors.primary : Colors.textPrimary} />)}
+            {tool('Text colour', colourOpen, () => setColourOpen(true),
+              letter('A', false, { color: Colors.primary, fontWeight: '700' }))}
+            {tool('Add a link', false, () => setLinkOpen(true),
+              <SvgIcon name="link-outline" size={21} color={Colors.textPrimary} />)}
+            {tool('Undo', false, () => editorRef.current?.command('undo'),
+              <SvgIcon name="arrow-undo-outline" size={21} color={Colors.textPrimary} />)}
+            {tool('More formatting', formatOpen, () => setFormatOpen(true),
+              <SvgIcon name="ellipsis-horizontal" size={21} color={Colors.textPrimary} />)}
           </View>
-        </Modal>
+          <OptionsSheet
+            visible={formatOpen}
+            onClose={() => setFormatOpen(false)}
+            title="More formatting"
+            actions={[
+              { label: 'Underline', icon: 'create-outline', selected: editorState.underline, onPress: () => editorRef.current?.command('underline') },
+              ...FONT_SIZES.map((sz) => ({ label: `Text size ${sz.label}`, icon: 'document-text-outline', onPress: () => editorRef.current?.command('fontSizePx', sz.px) })),
+              { label: 'Numbered list', icon: 'list-outline', selected: editorState.numbered, onPress: () => editorRef.current?.command('insertOrderedList') },
+              { label: 'Align left', icon: 'align-left', onPress: () => editorRef.current?.command('justifyLeft') },
+              { label: 'Align centre', icon: 'align-center', onPress: () => editorRef.current?.command('justifyCenter') },
+              { label: 'Align right', icon: 'align-right', onPress: () => editorRef.current?.command('justifyRight') },
+              { label: 'Redo', icon: 'arrow-redo-outline', onPress: () => editorRef.current?.command('redo') },
+            ]}
+          />
+        </KeyboardAvoidingView>
 
         {/* Link */}
         <Modal visible={linkOpen} transparent animationType="slide" onRequestClose={() => setLinkOpen(false)}>
@@ -866,26 +809,21 @@ const ScratchPadScreen: React.FC = () => {
   // ─── Dashboard ─────────────────────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => navigation.navigate('MainTabs')}
-            accessibilityLabel="Back to home"
-          >
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-            accessibilityLabel="Open menu"
-          >
-            <MenuIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.headerTitle}>Scratch Pad</Text>
-        <View style={{ width: 88 }} />
-      </View>
+      <ScreenHeader
+        title="Scratch Pad"
+        subtitle={scratchNotes.length ? `${activeNotes.length} open${doneNotes.length ? ` · ${doneNotes.length} done` : ''}` : 'Quick notes, invoices and price lists'}
+        onBack={() => navigation.navigate('MainTabs')}
+        backLabel="Back to home"
+        menuTitle="Scratch Pad"
+        menuActions={[
+          { label: 'Blank note', hint: 'Jot anything, your way', icon: 'create-outline', onPress: () => openTemplate('note') },
+          { label: 'Invoice', hint: 'Bill a customer, share as PDF', icon: 'receipt-outline', onPress: () => openTemplate('invoice') },
+          { label: 'Price list', hint: 'Your services and prices, ready to send', icon: 'pricetag-outline', onPress: () => openTemplate('price_list') },
+          { label: 'Design note', hint: 'Capture a design, turn it into a job', icon: 'cut-outline', onPress: () => openTemplate('design_note') },
+          ...(doneNotes.length ? [{ label: showDone ? 'Hide done notes' : 'Show done notes', icon: 'checkmark-circle-outline', selected: showDone, onPress: () => setShowDone((v) => !v) }] : []),
+          { label: 'Open menu', icon: 'list-outline', onPress: () => navigation.dispatch(DrawerActions.openDrawer()) },
+        ]}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -955,23 +893,28 @@ const ScratchPadScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      <Modal visible={templateOpen} transparent animationType="slide" onRequestClose={() => setTemplateOpen(false)}>
-        <Pressable style={styles.overlay} onPress={() => setTemplateOpen(false)} />
-        <View style={styles.sheetWrap}><View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>Start a quick scratch</Text>
-          {([
-            ['note','create-outline','Blank note','Jot anything, your way'],
-            ['invoice','receipt-outline','Invoice','Bill a customer, share as PDF'],
-            ['price_list','pricetag-outline','Price list','Your services and prices, ready to send'],
-            ['design_note','cut-outline','Design note','Capture a design, turn it into a job'],
-          ] as [NoteTemplateType,string,string,string][]).map(([type,icon,label,hint]) => (
-            <TouchableOpacity key={type} style={styles.menuRow} onPress={() => openTemplate(type)} accessibilityRole="button" accessibilityLabel={`Start ${label}`}>
-              <SvgIcon name={icon} size={24} color={Colors.primary} />
-              <View style={{flex:1}}><Text style={styles.menuText}>{label}</Text><Text style={styles.menuHint}>{hint}</Text></View>
-              <SvgIcon name="chevron-forward-outline" size={18} color={Colors.textTertiary} />
-            </TouchableOpacity>))}
-        </View></View>
-      </Modal>
+      <OptionsSheet
+        visible={templateOpen}
+        onClose={() => setTemplateOpen(false)}
+        title="Start a quick scratch"
+        actions={[
+          { label: 'Blank note', hint: 'Jot anything, your way', icon: 'create-outline', onPress: () => openTemplate('note') },
+          { label: 'Invoice', hint: 'Bill a customer, share as PDF', icon: 'receipt-outline', onPress: () => openTemplate('invoice') },
+          { label: 'Price list', hint: 'Your services and prices, ready to send', icon: 'pricetag-outline', onPress: () => openTemplate('price_list') },
+          { label: 'Design note', hint: 'Capture a design, turn it into a job', icon: 'cut-outline', onPress: () => openTemplate('design_note') },
+        ]}
+      />
+      <OptionsSheet
+        visible={!!cardMenuFor}
+        onClose={() => setCardMenuFor(null)}
+        title={cardMenuFor ? noteTitle(cardMenuFor.title, cardMenuFor.text) : undefined}
+        actions={cardMenuFor ? [
+          { label: 'Open note', icon: 'create-outline', onPress: () => openEditor(cardMenuFor) },
+          { label: cardMenuFor.isDone ? 'Mark not done' : 'Mark done', icon: 'checkmark-circle-outline', onPress: () => toggleScratchNote(cardMenuFor.id) },
+          { label: cardMenuFor.reminderAt ? 'Change reminder' : 'Set a reminder', icon: 'notifications-outline', onPress: () => { setReminderFor(cardMenuFor); setReminderOpen(true); } },
+          { label: 'Delete note', icon: 'trash-outline', destructive: true, onPress: () => Alert.alert('Delete this note?', 'It will be removed from your Scratch Pad.', [{ text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteScratchNote(cardMenuFor.id) }]) },
+        ] : []}
+      />
 
       {reminderSheet(applyCardReminder, !!reminderFor?.reminderAt)}
     </SafeAreaView>

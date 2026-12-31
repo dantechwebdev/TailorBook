@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { OrderDraft } from './index';
 import { persistPhoto, persistPhotos } from '../../../utils/photoStorage';
@@ -33,13 +33,15 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
     container: { flex: 1, backgroundColor: Colors.background },
     content: { paddingBottom: 100 },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
@@ -51,7 +53,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
     photoGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       gap: Spacing.sm,
     },
     photoWrapper: {
@@ -77,7 +79,6 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    removeBtnText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     addMoreCard: {
       width: '31%',
       aspectRatio: 3 / 4,
@@ -96,7 +97,6 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
       paddingHorizontal: Spacing.xxl,
       paddingVertical: Spacing.xl,
     },
-    emptyIcon: { fontSize: 52, marginBottom: Spacing.md },
     emptyTitle: {
       fontSize: Typography.lg,
       fontWeight: Typography.bold,
@@ -112,7 +112,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
     addBtnGroup: {
       flexDirection: 'row',
       gap: Spacing.md,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginTop: Spacing.lg,
     },
     addBtn: {
@@ -124,7 +124,6 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
       ...shadow.sm,
       gap: Spacing.sm,
     },
-    addBtnIcon: { fontSize: 32 },
     addBtnLabel: {
       fontSize: Typography.base,
       fontWeight: Typography.bold,
@@ -305,8 +304,8 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
         >
           <Text style={styles.nextBtnText}>
             {photos.length > 0
-              ? `Continue with ${photos.length} photo${photos.length > 1 ? 's' : ''} →`
-              : 'Skip — no photos →'}
+              ? `Continue with ${photos.length} photo${photos.length > 1 ? 's' : ''}`
+              : 'Skip, no photos'}
           </Text>
         </TouchableOpacity>
       </View>

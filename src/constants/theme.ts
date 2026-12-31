@@ -296,6 +296,25 @@ export const CardLayout = {
   actionMinHeight: 48,
 } as const;
 
+// ─── Screen Layout (declutter cadence) ───────────────────────────────────────
+// One rhythm for every screen: a generous 20dp gutter, 32dp of air between
+// sections, a big quiet title, and exactly one dominant primary action.
+// Secondary actions live behind the top-right options (⋯) sheet, never as
+// standing buttons competing with the content (UI/UX Pro Max: primary-action,
+// overflow-menu, progressive-disclosure, whitespace-balance, 8dp spacing).
+export const ScreenLayout = {
+  gutter: 20,
+  sectionGap: 32,
+  headerTop: Spacing.sm,
+  headerBottom: Spacing.lg,
+  titleSize: 28,
+  titleLineHeight: 34,
+  subtitleLineHeight: 20,
+  primaryMinHeight: 56,
+  optionsRowMinHeight: 56,
+  touchGap: Spacing.sm, // ≥8dp between touch targets
+} as const;
+
 // ─── Job Status Config ─────────────────────────────────────────────────────────
 // Theme-reactive factory — always call with the active palette from useTheme().
 // This guarantees status colors follow Light/Dark/System instantly, with no

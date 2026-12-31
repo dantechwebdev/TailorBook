@@ -61,16 +61,12 @@ export const Button: React.FC<ButtonProps> = ({
     },
     btn_secondary: {
       backgroundColor: Colors.primaryFaint,
-      borderWidth: BorderWidth.thin,
-      borderColor: Colors.primary + '30',
     },
     btn_ghost: {
       backgroundColor: 'transparent',
     },
     btn_danger: {
       backgroundColor: Colors.overdueLight,
-      borderWidth: BorderWidth.thin,
-      borderColor: Colors.overdue + '30',
     },
 
     btn_sm: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: Radius.md },
@@ -209,10 +205,6 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
         borderRadius: Radius.full,
         minHeight: 24,
         justifyContent: 'center',
-        // Full hairline border: a thick left edge clipped against the pill
-        // radius on web/native, reading as a broken card edge.
-        borderWidth: 1,
-        borderColor: config.color,
       }}
     >
       <Text
@@ -243,11 +235,11 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({ title, action, sty
   const { colors: Colors } = useTheme();
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, style]}>
-      <Text style={{ fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.textPrimary }}>
+      <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, letterSpacing: 0.8, textTransform: 'uppercase', color: Colors.textTertiary }}>
         {title}
       </Text>
       {action && (
-        <TouchableOpacity onPress={action.onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity onPress={action.onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={action.label} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semibold }}>
             {action.label}
           </Text>
@@ -278,8 +270,6 @@ export const Card: React.FC<CardProps> = ({ children, style, onPress, padding = 
           // was defined but never used anywhere — this is its first consumer).
           backgroundColor: isDark ? Colors.surfaceElevated : Colors.surface,
           borderRadius: CardLayout.featureRadius,
-          borderWidth: 1,
-          borderColor: Colors.borderLight,
           padding,
           ...shadow.sm,
         },
@@ -355,9 +345,9 @@ export const InputField: React.FC<InputProps> = ({
           flexDirection: 'row',
           alignItems: multiline ? 'flex-start' : 'center',
           backgroundColor: Colors.inputBackground,
-          borderRadius: Radius.md,
-          borderWidth: 1.5,
-          borderColor: error ? Colors.overdue : Colors.border,
+          borderRadius: Radius.lg,
+          borderWidth: error ? 1.5 : 0,
+          borderColor: Colors.overdue,
           paddingHorizontal: Spacing.md,
           paddingVertical: multiline ? Spacing.md : 0,
           minHeight: multiline ? 90 : 52,
@@ -365,6 +355,7 @@ export const InputField: React.FC<InputProps> = ({
       >
         {icon && <View style={{ marginRight: Spacing.sm, paddingTop: multiline ? 2 : 0 }}>{icon}</View>}
         <TextInput
+          accessibilityLabel={label || placeholder}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -488,9 +479,7 @@ export const Chip: React.FC<ChipProps> = ({
           paddingHorizontal: Spacing.md,
           paddingVertical: Spacing.sm,
           borderRadius: Radius.full,
-          borderWidth: BorderWidth.thin,
-          borderColor: selected ? activeColor : Colors.border,
-          backgroundColor: selected ? activeColor + '15' : Colors.surface,
+          backgroundColor: selected ? activeColor : Colors.surface,
           marginRight: Spacing.sm,
           marginBottom: Spacing.sm,
         },
@@ -502,7 +491,7 @@ export const Chip: React.FC<ChipProps> = ({
         style={{
           fontSize: Typography.sm,
           fontWeight: selected ? Typography.semibold : Typography.regular,
-          color: selected ? activeColor : Colors.textSecondary,
+          color: selected ? Colors.onPrimary : Colors.textSecondary,
         }}
       >
         {label}
@@ -564,8 +553,7 @@ export const RowItem: React.FC<RowItemProps> = ({
           flexDirection: 'row',
           alignItems: 'center',
           paddingVertical: Spacing.md,
-          paddingHorizontal: Spacing.base,
-          backgroundColor: Colors.surface,
+          minHeight: 56,
           borderBottomWidth: 1,
           borderBottomColor: Colors.borderLight,
         },
@@ -590,7 +578,7 @@ export const RowItem: React.FC<RowItemProps> = ({
 
   if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={Opacity.pressed} accessibilityRole="button">
+      <TouchableOpacity onPress={onPress} activeOpacity={Opacity.pressed} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label}>
         {content}
       </TouchableOpacity>
     );

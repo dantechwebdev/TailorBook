@@ -9,7 +9,7 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { DeliveryType } from '../../../types';
 import { OrderDraft } from './index';
@@ -76,13 +76,15 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     container: { flex: 1, backgroundColor: Colors.background },
     content: { paddingBottom: 100 },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
@@ -91,7 +93,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     presetsWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       gap: Spacing.sm,
       marginBottom: Spacing.lg,
     },
@@ -120,13 +122,13 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     presetDateSelected: { color: Colors.primaryLight },
 
     customDateBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.md,
     },
     customDateInput: {
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingVertical: Spacing.md,
       fontSize: Typography.base,
       color: Colors.textPrimary,
@@ -143,7 +145,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     },
 
     selectedDateBox: {
-      marginHorizontal: Spacing.base,
+      marginHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.lg,
       backgroundColor: Colors.readyLight,
       borderRadius: Radius.lg,
@@ -160,7 +162,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     },
 
     sectionHeader: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.md,
     },
     sectionTitle: {
@@ -171,7 +173,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     deliveryRow: {
       flexDirection: 'row',
       gap: Spacing.md,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.xl,
     },
     deliveryCard: {
@@ -190,7 +192,6 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       borderColor: Colors.primary,
       backgroundColor: Colors.primaryFaint,
     },
-    deliveryEmoji: { fontSize: 32, marginBottom: Spacing.sm },
     deliveryLabel: {
       fontSize: Typography.base,
       fontWeight: Typography.bold,
@@ -200,7 +201,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     deliveryLabelSelected: { color: Colors.primary },
     deliverySub: { fontSize: Typography.xs, color: Colors.textSecondary, textAlign: 'center' },
 
-    addressBlock: { paddingHorizontal: Spacing.base, marginBottom: Spacing.xl },
+    addressBlock: { paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.xl },
     inputLabel: {
       fontSize: Typography.sm,
       fontWeight: Typography.semibold,
@@ -210,7 +211,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     input: {
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingVertical: Spacing.md,
       fontSize: Typography.base,
       color: Colors.textPrimary,
@@ -222,7 +223,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       marginTop: 6,
     },
 
-    footer: { padding: Spacing.base, paddingBottom: Spacing.xxl },
+    footer: { paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.md, paddingBottom: Spacing.lg },
     nextBtn: {
       backgroundColor: Colors.primary,
       paddingVertical: Spacing.md + 2,
@@ -391,7 +392,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
           disabled={!canProceed}
           style={[styles.nextBtn, !canProceed && styles.nextBtnDisabled]}
         >
-          <Text style={styles.nextBtnText}>Continue →</Text>
+          <Text style={styles.nextBtnText}>Continue</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

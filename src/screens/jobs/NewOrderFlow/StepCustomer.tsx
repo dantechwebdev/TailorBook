@@ -9,7 +9,7 @@ import {
   ScrollView,
   FlatList,
 } from 'react-native';
-import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
 import { Avatar } from '../../../components/common/UI';
 import ContactPickerButton from '../../../components/common/ContactPickerButton';
 import { useStore } from '../../../context/store';
@@ -37,13 +37,15 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
     promptBlock: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
       paddingBottom: Spacing.lg,
     },
     question: {
-      fontSize: Typography.xl,
-      fontWeight: Typography.bold,
+      fontSize: Typography.xxl,
+      lineHeight: 32,
+      letterSpacing: -0.3,
+      fontWeight: Typography.extrabold,
       color: Colors.textPrimary,
       marginBottom: 6,
     },
@@ -51,7 +53,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
     choiceRow: {
       flexDirection: 'row',
       gap: Spacing.md,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       marginTop: Spacing.md,
     },
     choiceCard: {
@@ -73,14 +75,14 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
     },
     choiceSub: { fontSize: Typography.sm, color: Colors.textSecondary },
     searchBox: {
-      marginHorizontal: Spacing.base,
+      marginHorizontal: ScreenLayout.gutter,
       marginBottom: Spacing.md,
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
       ...shadow.sm,
     },
     searchInput: {
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingVertical: Spacing.md,
       fontSize: Typography.base,
       color: Colors.textPrimary,
@@ -109,7 +111,6 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
       backgroundColor: Colors.primary,
       alignItems: 'center', justifyContent: 'center',
     },
-    checkMark: { color: Colors.onPrimary, fontSize: 14, fontWeight: Typography.bold },
     emptySearch: { padding: Spacing.xxl, alignItems: 'center' },
     emptySearchText: { fontSize: Typography.base, color: Colors.textSecondary },
     labelRow: {
@@ -118,7 +119,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
       justifyContent: 'space-between',
       marginBottom: Spacing.sm,
     },
-    inputGroup: { paddingHorizontal: Spacing.base, marginBottom: Spacing.lg },
+    inputGroup: { paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.lg },
     inputLabel: {
       fontSize: Typography.sm,
       fontWeight: Typography.semibold,
@@ -127,7 +128,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
     input: {
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: ScreenLayout.gutter,
       paddingVertical: Spacing.md,
       fontSize: Typography.base,
       color: Colors.textPrimary,
@@ -136,8 +137,9 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
     footer: {
       flexDirection: 'row',
       gap: Spacing.md,
-      padding: Spacing.base,
-      paddingBottom: Spacing.xxl,
+      paddingHorizontal: ScreenLayout.gutter,
+      paddingTop: Spacing.md,
+      paddingBottom: Spacing.lg,
       backgroundColor: Colors.background,
     },
     ghostBtn: {
@@ -146,14 +148,13 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
       borderRadius: Radius.lg,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: Colors.border,
+      minHeight: ScreenLayout.primaryMinHeight,
     },
     ghostBtnText: { fontSize: Typography.base, color: Colors.textSecondary, fontWeight: Typography.medium },
     nextBtn: {
       flex: 2,
       backgroundColor: Colors.primary,
-      paddingVertical: Spacing.md,
+      minHeight: ScreenLayout.primaryMinHeight,
       borderRadius: Radius.lg,
       alignItems: 'center',
       justifyContent: 'center',
@@ -300,14 +301,14 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
             onPress={() => { onChange({ customer: null }); setMode('choose'); }}
             style={styles.ghostBtn}
           >
-            <Text style={styles.ghostBtnText}>← Back</Text>
+            <Text style={styles.ghostBtnText}>Back</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleNext}
             disabled={!canProceed}
             style={[styles.nextBtn, !canProceed && styles.nextBtnDisabled]}
           >
-            <Text style={styles.nextBtnText}>Continue →</Text>
+            <Text style={styles.nextBtnText}>Continue</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -361,14 +362,14 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
 
       <View style={styles.footer}>
         <TouchableOpacity onPress={() => setMode('choose')} style={styles.ghostBtn}>
-          <Text style={styles.ghostBtnText}>← Back</Text>
+          <Text style={styles.ghostBtnText}>Back</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleNext}
           disabled={!canProceed}
           style={[styles.nextBtn, !canProceed && styles.nextBtnDisabled]}
         >
-          <Text style={styles.nextBtnText}>Continue →</Text>
+          <Text style={styles.nextBtnText}>Continue</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

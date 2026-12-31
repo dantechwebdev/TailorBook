@@ -468,6 +468,7 @@ const P = (d: string): PathDef => ({ d });
 const F = (d: string): PathDef => ({ d, fill: true });
 
 const ICON_PATHS: Record<string, PathDef[]> = {
+  'menu-outline': [P('M4 7H20'), P('M4 12H20'), P('M4 17H20')],
   'chevron-forward': [P('M9 18L15 12L9 6')],
   'chevron-back': [P('M15 18L9 12L15 6')],
   'chevron-down': [P('M6 9L12 15L18 9')],
@@ -549,6 +550,17 @@ const ICON_PATHS: Record<string, PathDef[]> = {
   'align-left': [P('M4 6H20'), P('M4 10.5H14'), P('M4 15H20'), P('M4 19.5H14')],
   'align-center': [P('M4 6H20'), P('M7 10.5H17'), P('M4 15H20'), P('M7 19.5H17')],
   'align-right': [P('M4 6H20'), P('M10 10.5H20'), P('M4 15H20'), P('M10 19.5H20')],
+  'ellipsis-vertical': [F('M12.8 5.6A1.4 1.4 0 1 1 10 5.6A1.4 1.4 0 0 1 12.8 5.6Z'), F('M12.8 12.8A1.4 1.4 0 1 1 10 12.8A1.4 1.4 0 0 1 12.8 12.8Z'), F('M12.8 20A1.4 1.4 0 1 1 10 20A1.4 1.4 0 0 1 12.8 20Z')],
+  'archive-outline': [P('M4 4H20V8H4Z'), P('M5 8V19A1 1 0 0 0 6 20H18A1 1 0 0 0 19 19V8'), P('M9.5 12H14.5')],
+  'pin-outline': [P('M9 4H15L14 10L18 14H6L10 10Z'), P('M12 14V21')],
+  'filter-outline': [P('M4 5H20L14 12.5V19L10 21V12.5Z')],
+  'swap-vertical-outline': [P('M8 4V20'), P('M4.5 7.5L8 4L11.5 7.5'), P('M16 20V4'), P('M12.5 16.5L16 20L19.5 16.5')],
+  'call-outline': [P('M6 3.5H9.5L11 8L8.8 9.8C10 12 12 14 14.2 15.2L16 13L20.5 14.5V18A2 2 0 0 1 18.4 20C11.5 19.4 4.6 12.5 4 5.6A2 2 0 0 1 6 3.5Z')],
+  'print-outline': [P('M7 8V3.5H17V8'), P('M5 8H19A2 2 0 0 1 21 10V16H17'), P('M3 10A2 2 0 0 1 5 8'), P('M3 16H7'), P('M7 13H17V20.5H7Z'), P('M9.5 16.5H14.5')],
+  'cash-outline': [P('M3 7H21V17H3Z'), P('M15.5 12A3.5 3.5 0 1 1 8.5 12A3.5 3.5 0 0 1 15.5 12Z')],
+  'ruler-outline': [P('M3 17L17 3L21 7L7 21Z'), P('M8 16L10 18'), P('M11 13L13 15'), P('M14 10L16 12')],
+  'chat-outline': [P('M4 5H20A1 1 0 0 1 21 6V16A1 1 0 0 1 20 17H9L4 21Z')],
+  'folder-outline': [P('M3 7A2 2 0 0 1 5 5H10L12 7.5H19A2 2 0 0 1 21 9.5V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18Z')],
   'trending-down-outline': [P('M3.5 7L9 12.5L13 9.5L20 16.5'), P('M15 17H20.5V11.5')],
 };
 

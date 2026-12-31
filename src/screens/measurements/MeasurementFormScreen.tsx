@@ -14,10 +14,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
+import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
 import { MEASUREMENT_FIELDS, TEMPLATE_LABELS } from '../../constants/theme';
-import { BackIcon, CheckIcon } from '../../components/common/Icons';
-import { Button, Chip } from '../../components/common/UI';
+import { Chip } from '../../components/common/UI';
+import { ScreenHeader, CollapsibleSection, PrimaryBar } from '../../components/common/OptionsMenu';
 import { MeasurementTemplate } from '../../types';
 import { format } from 'date-fns';
 import { useTheme } from '../../context/ThemeContext';
@@ -59,26 +59,8 @@ const MeasurementFormScreen: React.FC = () => {
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: Spacing.base,
-      paddingVertical: Spacing.md,
-    },
-    headerTitle: {
-      fontSize: Typography.md,
-      fontWeight: Typography.bold,
-      color: Colors.textPrimary,
-      textAlign: 'center',
-    },
-    headerSub: {
-      fontSize: Typography.xs,
-      color: Colors.textSecondary,
-      textAlign: 'center',
-    },
-    scroll: { paddingHorizontal: Spacing.base, paddingBottom: Spacing.xl },
-    section: { marginBottom: Spacing.xl },
+    scroll: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xl },
+    section: { marginBottom: ScreenLayout.sectionGap },
     sectionTitle: {
       fontSize: Typography.xs,
       fontWeight: Typography.bold,
@@ -91,12 +73,10 @@ const MeasurementFormScreen: React.FC = () => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.md,
-      padding: Spacing.md,
-      marginBottom: Spacing.sm,
-      borderWidth: 1,
-      borderColor: Colors.border,
+      minHeight: ScreenLayout.optionsRowMinHeight,
+      paddingVertical: Spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: Colors.borderLight,
     },
     existingLabel: {
       fontSize: Typography.base,
@@ -134,12 +114,10 @@ const MeasurementFormScreen: React.FC = () => {
     fieldInputWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.sm,
-      borderWidth: 1.5,
-      borderColor: Colors.border,
+      backgroundColor: Colors.inputBackground,
+      borderRadius: Radius.lg,
       paddingHorizontal: Spacing.md,
-      paddingVertical: 10,
+      minHeight: 52,
     },
     fieldInput: {
       flex: 1,
@@ -153,12 +131,11 @@ const MeasurementFormScreen: React.FC = () => {
       fontWeight: Typography.medium,
     },
     labelInput: {
-      backgroundColor: Colors.surface,
-      borderRadius: Radius.md,
-      borderWidth: 1.5,
-      borderColor: Colors.border,
+      backgroundColor: Colors.inputBackground,
+      borderRadius: Radius.lg,
       paddingHorizontal: Spacing.md,
-      paddingVertical: 14,
+      minHeight: 52,
+      justifyContent: 'center',
     },
     labelInputText: {
       fontSize: Typography.base,
@@ -176,7 +153,7 @@ const MeasurementFormScreen: React.FC = () => {
   const handleSave = async () => {
     const hasData = Object.values(data).some((v) => v.trim().length > 0);
     if (!hasData) {
-      Alert.alert('Empty measurements', 'Please fill in at least one measurement field.');
+      Alert.alert('Nothing measured yet', 'Fill in at least one box before saving.');
       return;
     }
 
@@ -192,7 +169,7 @@ const MeasurementFormScreen: React.FC = () => {
           label: autoLabel,
         });
         allowLeave();
-        Alert.alert('Updated!', 'Measurements have been updated.', [
+        Alert.alert('Saved', 'The measurements are updated.', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
       } else {
@@ -203,7 +180,7 @@ const MeasurementFormScreen: React.FC = () => {
           label: autoLabel,
         });
         allowLeave();
-        Alert.alert('Saved!', 'Measurements have been saved.', [
+        Alert.alert('Saved', 'The measurements are saved.', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
       }
@@ -228,21 +205,29 @@ const MeasurementFormScreen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        {/* ─── Header ─── */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <BackIcon size={22} color={Colors.textPrimary} />
-          </TouchableOpacity>
-          <View>
-            <Text style={styles.headerTitle}>
-              {isEditing ? 'Edit Measurements' : 'Measurements'}
-            </Text>
-            {customer && (
-              <Text style={styles.headerSub}>{customer.name}</Text>
-            )}
-          </View>
-          <View style={{ width: 22 }} />
-        </View>
+        <ScreenHeader
+          title={isEditing ? 'Edit measurements' : 'Measurements'}
+          subtitle={customer ? `For ${customer.name} · in inches` : 'In inches'}
+          onBack={() => navigation.goBack()}
+          backLabel="Back"
+          menuActions={[
+            ...(!isEditing
+              ? existingMeasurements.map((m) => ({
+                  label: `Copy ${m.label || m.template}`,
+                  hint: 'Fill these fields from that set',
+                  icon: 'copy-outline',
+                  onPress: () => handleCopyFromExisting(m.id),
+                }))
+              : []),
+            {
+              label: 'Clear all fields',
+              hint: 'Start again with empty boxes',
+              icon: 'trash-outline',
+              destructive: true,
+              onPress: () => { setData({}); setLabel(''); },
+            },
+          ]}
+        />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -251,14 +236,20 @@ const MeasurementFormScreen: React.FC = () => {
         >
           {/* ─── Copy from existing (only when creating new) ─── */}
           {!isEditing && existingMeasurements.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Use Previous Measurements</Text>
+            <CollapsibleSection
+              title="Use an earlier set"
+              subtitle={`${existingMeasurements.length} saved for this customer`}
+              icon="copy-outline"
+              style={styles.section}
+            >
               {existingMeasurements.map((m) => (
                 <TouchableOpacity
                   key={m.id}
                   onPress={() => handleCopyFromExisting(m.id)}
                   style={styles.existingRow}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy measurements ${m.label || m.template}`}
                 >
                   <View>
                     <Text style={styles.existingLabel}>{m.label || m.template}</Text>
@@ -270,15 +261,15 @@ const MeasurementFormScreen: React.FC = () => {
                       })}
                     </Text>
                   </View>
-                  <Text style={styles.copyText}>Copy →</Text>
+                  <Text style={styles.copyText}>Copy</Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </CollapsibleSection>
           )}
 
           {/* ─── Template Selector ─── */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Template</Text>
+            <Text style={styles.sectionTitle}>What are we measuring for?</Text>
             <View style={styles.templateWrap}>
               {TEMPLATES.map((t) => (
                 <Chip
@@ -296,13 +287,14 @@ const MeasurementFormScreen: React.FC = () => {
 
           {/* ─── Measurement Fields ─── */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Measurements (in inches)</Text>
+            <Text style={styles.sectionTitle}>Measurements in inches</Text>
             <View style={styles.fieldsGrid}>
               {fields.map((field) => (
                 <View key={field.key} style={styles.fieldItem}>
                   <Text style={styles.fieldLabel}>{field.label}</Text>
                   <View style={styles.fieldInputWrap}>
                     <TextInput
+          accessibilityLabel={`${field.label} in inches`}
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
                       value={data[field.key] || ''}
@@ -324,9 +316,10 @@ const MeasurementFormScreen: React.FC = () => {
 
           {/* ─── Label ─── */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Label (optional)</Text>
+            <Text style={styles.sectionTitle}>Name this set (optional)</Text>
             <View style={styles.labelInput}>
               <TextInput
+          accessibilityLabel="Name for this set of measurements"
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
                 value={label}
@@ -339,15 +332,13 @@ const MeasurementFormScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* ─── Save ─── */}
-          <Button
-            label={isEditing ? 'Update Measurements' : 'Save Measurements'}
-            onPress={handleSave}
-            loading={loading}
-            size="lg"
-            style={{ marginTop: Spacing.sm, marginBottom: Spacing.xxxl }}
-          />
         </ScrollView>
+        <PrimaryBar
+          label={isEditing ? 'Save changes' : 'Save measurements'}
+          onPress={handleSave}
+          loading={loading}
+          icon="checkmark"
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

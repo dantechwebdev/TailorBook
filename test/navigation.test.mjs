@@ -49,7 +49,7 @@ test('deep screens have a visible back control', () => {
     'src/screens/jobs/JobEditScreen.tsx': /goBack/,
     'src/screens/jobs/NewOrderFlow/index.tsx': /BackIcon/,
     'src/screens/measurements/MeasurementFormScreen.tsx': /goBack/,
-    'src/screens/tailorstudio/TailorStudioScreen.tsx': /BackIcon/,
+    'src/screens/tailorstudio/TailorStudioScreen.tsx': /ScreenHeader[\s\S]*?onBack=/,
     'src/screens/scratchpad/ScratchPadScreen.tsx': /Close note/,
   };
   for (const [f, pattern] of Object.entries(deep)) {

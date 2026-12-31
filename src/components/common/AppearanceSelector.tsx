@@ -21,7 +21,7 @@ export const AppearanceSelector: React.FC<{ onDrawer?: boolean }> = ({ onDrawer 
   const idleText = onDrawer ? C.drawerTextMuted : C.textSecondary;
   return (
     <View
-      style={[styles.row, { backgroundColor: trackBg, borderColor: onDrawer ? C.drawerDivider : C.border }]}
+      style={[styles.row, { backgroundColor: trackBg }]}
       accessibilityRole="radiogroup"
       accessibilityLabel="Theme"
     >
@@ -64,8 +64,7 @@ export const AppearanceSelector: React.FC<{ onDrawer?: boolean }> = ({ onDrawer 
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: 3,
     gap: 3,
   },
@@ -77,7 +76,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
-    minHeight: 40,
+    minHeight: 44,
   },
   label: { fontSize: Typography.sm, fontWeight: Typography.medium },
   labelSelected: { fontWeight: Typography.bold },

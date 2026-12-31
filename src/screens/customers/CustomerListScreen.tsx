@@ -6,8 +6,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow, getJobStatusConfig, CardLayout } from '../../constants/theme';
-import { SearchIcon, PlusIcon, CustomersIcon, ChevronRightIcon, MenuIcon } from '../../components/common/Icons';
+import { Typography, Spacing, Radius, getJobStatusConfig, CardLayout, ScreenLayout } from '../../constants/theme';
+import { SearchIcon, CustomersIcon, ChevronRightIcon, MenuIcon } from '../../components/common/Icons';
+import { OptionsMenu, FloatingPrimary } from '../../components/common/OptionsMenu';
 import { Avatar, EmptyState } from '../../components/common/UI';
 import { formatPhone, formatNaira } from '../../utils/helpers';
 import { Customer, Job } from '../../types';
@@ -49,6 +50,8 @@ const CustomerListScreen: React.FC = () => {
       <TouchableOpacity
         onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${jobs.length} job${jobs.length !== 1 ? 's' : ''}${totalBalance > 0 ? `, ${formatNaira(totalBalance)} outstanding` : ''}`}
         style={styles.card}
       >
         <Avatar name={item.name} size={46} />
@@ -85,13 +88,22 @@ const CustomerListScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity onPress={() => navigation.dispatch(DrawerActions.openDrawer())} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Open menu" style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -Spacing.sm, marginTop: 2 }}>
           <MenuIcon size={22} color={C.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Customers</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('CustomerCreate')} style={styles.addBtn}>
-          <PlusIcon size={18} color={C.onPrimary} />
-        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle} accessibilityRole="header">Customers</Text>
+          <Text style={styles.headerSub}>{displayList.length} {displayList.length === 1 ? 'person' : 'people'}{search ? ` matching “${search}”` : ''}</Text>
+        </View>
+        <OptionsMenu
+          title="Customers"
+          accessibilityLabel="More options for Customers"
+          style={{ marginRight: -Spacing.sm, marginTop: 2 }}
+          actions={[
+            { label: 'New order', hint: 'Start a job for someone', icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', {}) },
+            ...(search ? [{ label: 'Show everyone', hint: 'Clear the search', icon: 'people-outline', onPress: () => handleSearch('') }] : []),
+          ]}
+        />
       </View>
 
       <View style={styles.searchWrap}>
@@ -100,7 +112,7 @@ const CustomerListScreen: React.FC = () => {
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={C.primary}
           value={search} onChangeText={handleSearch}
-          placeholder="Search by name or phone..." placeholderTextColor={C.textTertiary}
+          placeholder="Search customers" placeholderTextColor={C.textTertiary} accessibilityLabel="Search customers by name or phone"
           style={styles.searchInput} autoCapitalize="words"
         />
       </View>
@@ -113,7 +125,7 @@ const CustomerListScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
-        ItemSeparatorComponent={() => <View style={{ height: CardLayout.gap }} />}
+        
         ListEmptyComponent={
           <EmptyState
             icon={<CustomersIcon size={36} color={C.primary} />}
@@ -121,12 +133,13 @@ const CustomerListScreen: React.FC = () => {
             subtitle={
               search
                 ? `No match for "${search}". Try a phone number instead.`
-                : 'Every job starts with a customer. Tap + to register your first one.'
+                : 'Every job starts with a customer. Add your first one to get going.'
             }
-            action={!search ? { label: 'Register First Customer', onPress: () => navigation.navigate('CustomerCreate') } : undefined}
+            action={!search ? { label: 'Add customer', onPress: () => navigation.navigate('CustomerCreate') } : undefined}
           />
         }
       />
+      <FloatingPrimary label="Add customer" icon="person-add-outline" onPress={() => navigation.navigate('CustomerCreate')} />
     </SafeAreaView>
   );
 };
@@ -134,13 +147,13 @@ const CustomerListScreen: React.FC = () => {
 function makeStyles(C: any, shadow: any) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: C.background },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md },
-    headerTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: C.textPrimary },
-    addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', ...shadow.sm },
-    searchWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: Radius.lg, marginHorizontal: Spacing.base, marginBottom: Spacing.md, paddingHorizontal: Spacing.md, paddingVertical: 12, gap: Spacing.sm, ...shadow.sm },
+    header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: ScreenLayout.gutter, paddingTop: ScreenLayout.headerTop, paddingBottom: Spacing.md, gap: Spacing.sm },
+    headerTitle: { fontSize: ScreenLayout.titleSize, lineHeight: ScreenLayout.titleLineHeight, fontWeight: Typography.extrabold, letterSpacing: -0.4, color: C.textPrimary },
+    headerSub: { fontSize: Typography.base, color: C.textSecondary, marginTop: 2 },
+    searchWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: Radius.full, marginHorizontal: ScreenLayout.gutter, marginBottom: Spacing.md, paddingHorizontal: Spacing.base, minHeight: 52, gap: Spacing.sm },
     searchInput: { flex: 1, fontSize: Typography.base, color: C.textPrimary, padding: 0 },
-    list: { paddingHorizontal: Spacing.base, paddingBottom: 120, flexGrow: 1 },
-    card: { flexDirection: 'row', alignItems: 'center', minHeight: 88, backgroundColor: C.surface, borderRadius: CardLayout.radius, padding: CardLayout.padding, gap: Spacing.md, ...shadow.sm },
+    list: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: 160, flexGrow: 1 },
+    card: { flexDirection: 'row', alignItems: 'center', minHeight: 88, paddingVertical: Spacing.md, gap: Spacing.md, borderBottomWidth: 1, borderBottomColor: C.borderLight },
     info: { flex: 1, gap: 2, justifyContent: 'center' },
     name: { fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.semibold, color: C.textPrimary },
     phone: { fontSize: Typography.sm, lineHeight: 18, color: C.textSecondary },
@@ -150,8 +163,8 @@ function makeStyles(C: any, shadow: any) {
     allDoneText: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: C.ready, fontWeight: Typography.medium, marginTop: 3 },
     right: { minWidth: 72, alignItems: 'flex-end', justifyContent: 'center', gap: Spacing.xs },
     slotHidden: { opacity: 0 },
-    countBadge: { minHeight: 24, justifyContent: 'center', backgroundColor: C.primaryFaint, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radius.full },
-    countText: { fontSize: Typography.xs, color: C.primary, fontWeight: Typography.semibold },
+    countBadge: { minHeight: 24, justifyContent: 'center' },
+    countText: { fontSize: Typography.xs, color: C.textTertiary, fontWeight: Typography.semibold },
     balance: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: C.overdue, fontWeight: Typography.semibold },
   });
 }
