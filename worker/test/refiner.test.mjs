@@ -395,3 +395,22 @@ test('hybrid ankara suit keeps ankara fabric through validator', async () => {
   assert.match(result.refined.fabric, /ankara/i);
   assert.match(result.refined.construction, /peak lapels/);
 });
+
+test('colour roles and placements survive refinement deterministically', async () => {
+  const { placementFragments, colourRolesText } = await import('../src/refiner.js');
+  assert.match(colourRolesText({main:'Deep green',accent:'Gold'}), /Deep green as the main colour/);
+  assert.match(colourRolesText({main:'Deep green',accent:'Gold'}), /Gold as the accent colour/);
+  const frags = placementFragments([
+    {zone:'Front chest',motif:'Embroidery',intensity:'bold'},
+    {zone:'Cuffs',motif:'Embroidery',intensity:'balanced'},
+    {zone:'Back',motif:'Stone work',intensity:'subtle'},
+    {zone:'Hem',motif:'Buttons',intensity:'bold'},
+  ]);
+  assert.equal(frags.length, 3);
+  assert.match(frags[0], /bold embroidered design across the front chest/);
+  assert.match(frags[1], /both cuffs/);
+  const env = { AI: { run: async () => { throw new Error('down'); } } };
+  const result = await refineBrief(env, { brief: { outfitType:'Senator', fabric:'ankara', colours:{main:'Deep green',accent:'Gold'}, placements:[{zone:'Front chest',motif:'Embroidery',intensity:'bold'}], entryMode:'job' } }, { now: NOW });
+  assert.match(result.refined.details.join(' '), /front chest/);
+  assert.match(result.refined.plainSummary, /Deep green main/);
+});

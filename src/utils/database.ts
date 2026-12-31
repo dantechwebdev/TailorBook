@@ -107,6 +107,8 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       text TEXT NOT NULL,
       title TEXT,
       content TEXT,
+      noteType TEXT,
+      payload TEXT,
       reminderAt TEXT,
       notifIdentifier TEXT,
       isDone INTEGER NOT NULL DEFAULT 0,
@@ -172,6 +174,8 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE studio_concepts ADD COLUMN selectedImageId TEXT`,
     `ALTER TABLE scratch_notes ADD COLUMN title TEXT`,
     `ALTER TABLE scratch_notes ADD COLUMN content TEXT`,
+    `ALTER TABLE scratch_notes ADD COLUMN noteType TEXT`,
+    `ALTER TABLE scratch_notes ADD COLUMN payload TEXT`,
   ];
   for (const sql of migrations) {
     try { await database.execAsync(sql); } catch (_) {}
@@ -578,9 +582,9 @@ export async function getAllScratchNotes(): Promise<ScratchNote[]> {
 export async function createScratchNote(note: ScratchNote): Promise<void> {
   const database = await getDatabase();
   await database.runAsync(
-    `INSERT INTO scratch_notes (id, text, title, content, reminderAt, notifIdentifier, isDone, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [note.id, note.text, note.title ?? null, note.content ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
+    `INSERT INTO scratch_notes (id, text, title, content, noteType, payload, reminderAt, notifIdentifier, isDone, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [note.id, note.text, note.title ?? null, note.content ?? null, note.noteType ?? null, note.payload ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
      note.isDone ? 1 : 0, note.createdAt, note.updatedAt]
   );
 }
@@ -588,8 +592,8 @@ export async function createScratchNote(note: ScratchNote): Promise<void> {
 export async function updateScratchNote(note: ScratchNote): Promise<void> {
   const database = await getDatabase();
   await database.runAsync(
-    `UPDATE scratch_notes SET text=?, title=?, content=?, reminderAt=?, notifIdentifier=?, isDone=?, updatedAt=? WHERE id=?`,
-    [note.text, note.title ?? null, note.content ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
+    `UPDATE scratch_notes SET text=?, title=?, content=?, noteType=?, payload=?, reminderAt=?, notifIdentifier=?, isDone=?, updatedAt=? WHERE id=?`,
+    [note.text, note.title ?? null, note.content ?? null, note.noteType ?? null, note.payload ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
      note.isDone ? 1 : 0, note.updatedAt, note.id]
   );
 }

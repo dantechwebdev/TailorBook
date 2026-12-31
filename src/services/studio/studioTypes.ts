@@ -15,11 +15,16 @@
 import type { StudioStyleMode } from '../../types';
 
 /** Design brief sent to the worker. Never contains customer name/phone. */
+export interface StudioColourRoles { main?: string; accent?: string; extra?: string }
+export interface StudioPlacement { zone: string; motif: string; intensity: 'subtle'|'balanced'|'bold' }
 export interface StudioBrief {
   outfitType?: string;
   style?: string;
   fabric?: string;
   colour?: string;
+  colours?: StudioColourRoles;
+  placements?: StudioPlacement[];
+  entryMode?: 'job' | 'free';
   occasion?: string;
   styleMode?: StudioStyleMode;
   /** Proportion words derived from measurements — no raw numbers. */

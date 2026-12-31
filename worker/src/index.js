@@ -16,7 +16,7 @@
 // defensively in extractImage() below.
 
 import { nigerianPromptHardening } from './nigerianStyles.js';
-import { refineBrief, bumpMetric } from './refiner.js';
+import { refineBrief, bumpMetric, colourRolesText, placementFragments, PLACEMENT_ZONES, PLACEMENT_MOTIFS } from './refiner.js';
 import {
   STYLE_TAXONOMY, FABRIC_TAXONOMY, NATIVE_STYLE_TAXONOMY,
   MODERN_STYLE_TAXONOMY, SHARED_STYLE_TAXONOMY,
@@ -359,6 +359,8 @@ export function buildPrompt(brief = {}, options = {}) {
         parts.push(`${label}: ${cleanText(value)}.`);
       }
     }
+    const colours=colourRolesText(brief?.colours); if(colours) parts.push(`Colour roles: ${colours}.`);
+    for(const f of placementFragments(brief?.placements)) parts.push(`Design placement: ${f}.`);
     if (refinedFragment) parts.push(refinedFragment);
     else {
       if (hardeningText) parts.push(hardeningText);
@@ -427,6 +429,27 @@ function validateBrief(brief, { required }) {
     }
     if (value.trim()) cleaned[field] = value.trim();
   }
+  if (brief.colours !== undefined) {
+    if (!brief.colours || typeof brief.colours!=='object' || Array.isArray(brief.colours)) throw validationError('brief.colours must be an object.');
+    rejectPiiFields(brief.colours,'brief.colours');
+    cleaned.colours={};
+    for(const role of ['main','accent','extra']){const v=brief.colours[role]; if(v===undefined||v===null)continue; if(typeof v!=='string'||v.length>80) throw validationError(`brief.colours.${role} must be a short colour name.`); if(v.trim()) cleaned.colours[role]=v.trim();}
+    if(!Object.keys(cleaned.colours).length) delete cleaned.colours;
+  }
+  if (brief.placements !== undefined) {
+    if(!Array.isArray(brief.placements)||brief.placements.length>3) throw validationError('brief.placements must be a list of at most 3 design placements.');
+    cleaned.placements=brief.placements.map((pl,i)=>{
+      if(!pl||typeof pl!=='object') throw validationError(`brief.placements[${i}] must be an object.`);
+      rejectPiiFields(pl,'brief.placements');
+      const zone=PLACEMENT_ZONES.find(z=>z.toLowerCase()===String(pl.zone||'').toLowerCase());
+      const motif=PLACEMENT_MOTIFS.find(m=>m.toLowerCase()===String(pl.motif||'').toLowerCase());
+      if(!zone||!motif) throw validationError(`brief.placements[${i}] needs a known zone and motif.`);
+      const intensity=['subtle','balanced','bold'].includes(pl.intensity)?pl.intensity:'balanced';
+      return {zone,motif,intensity};
+    });
+    if(!cleaned.placements.length) delete cleaned.placements;
+  }
+  if (brief.entryMode==='job'||brief.entryMode==='free') cleaned.entryMode=brief.entryMode;
   return cleaned;
 }
 

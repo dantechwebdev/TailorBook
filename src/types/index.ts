@@ -170,6 +170,8 @@ export interface ScratchNote {
   title?: string;
   /** Sanitized rich-text HTML body. Absent on notes made before the editor. */
   content?: string;
+  noteType?: 'note'|'invoice'|'price_list'|'design_note';
+  payload?: string;
   reminderAt?: string;
   notifIdentifier?: string;
   isDone: boolean;

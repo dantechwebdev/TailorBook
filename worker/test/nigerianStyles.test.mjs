@@ -201,3 +201,11 @@ test('modern designer wear is first-class; hybrids keep fabric + modern cut', ()
   assert.equal(senatorSuit.western, false);
   assert.doesNotMatch(senatorSuit.fragments.join(' '), /modern tailored suit/);
 });
+
+test('buildPrompt honours colour roles and placements', () => {
+  const prompt = buildPrompt({ outfitType:'Senator', fabric:'ankara', colours:{main:'Deep green',accent:'Gold'}, placements:[{zone:'Front chest',motif:'Embroidery',intensity:'bold'},{zone:'Cuffs',motif:'Embroidery',intensity:'balanced'}] });
+  assert.match(prompt, /Deep green as the main colour/);
+  assert.match(prompt, /Gold as the accent colour/);
+  assert.match(prompt, /bold embroidered design across the front chest/);
+  assert.match(prompt, /both cuffs/);
+});

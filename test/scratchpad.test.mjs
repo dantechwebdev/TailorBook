@@ -86,3 +86,44 @@ test('backup round-trip keeps rich note; old backup still restores', () => {
   const parsedOld = parseAndValidateBackup(JSON.stringify(old));
   assert.equal(parsedOld.tables.scratch_notes[0].text, 'Blue lace');
 });
+
+const templates = require('../test-dist/src/services/scratch/templates.js');
+test('invoice money is kobo-safe and balance is exact', () => {
+  assert.equal(templates.parseMoneyToKobo('₦12,500.50'), 1250050);
+  assert.equal(templates.parseMoneyToKobo('0.1') + templates.parseMoneyToKobo('0.2'), 30);
+  assert.equal(templates.formatNaira(1250050), '₦12,500.50');
+  const inv = { ...templates.defaultInvoice('Ada Styles'), customerName:'Tunde',
+    items:[{description:'Sewing',amountKobo:templates.parseMoneyToKobo('45000')},{description:'Embroidery',amountKobo:templates.parseMoneyToKobo('7500.25')}],
+    depositKobo:templates.parseMoneyToKobo('20000') };
+  const t = templates.invoiceTotals(inv);
+  assert.equal(t.totalKobo, 5250025); assert.equal(t.balanceKobo, 3250025);
+  assert.match(templates.templatePlain('invoice', inv), /Balance due: ₦32,500.25/);
+  const pdf = templates.buildTemplatePdfHtml('invoice', {...inv, kind:'receipt'}, 'Thursday');
+  assert.match(pdf, /Receipt — Tunde/); assert.match(pdf, /Balance remaining/); assert.match(pdf, /Ada Styles/);
+});
+test('price list and design note templates render and parse', () => {
+  const pl = templates.defaultPriceList('Ada Styles');
+  pl.rows[0].amountKobo = templates.parseMoneyToKobo('35000');
+  assert.match(templates.templatePlain('price_list', pl), /Senator: ₦35,000/);
+  assert.match(templates.buildTemplatePdfHtml('price_list', pl, 'Today'), /Price list/);
+  const d = templates.defaultDesignNote();
+  Object.assign(d, {customerName:'Funmi', outfit:'Gown', fabric:'lace', checklist:{cut:true,sew:false,fit:false,finish:false}});
+  assert.match(templates.templatePlain('design_note', d), /Done: cut/);
+  const parsed = templates.parseTemplatePayload('design_note', JSON.stringify(d));
+  assert.equal(parsed.customerName, 'Funmi');
+  assert.equal(templates.parseTemplatePayload('note', '{}'), null);
+});
+test('template payload survives backup round-trip, old backups still parse', () => {
+  const payload = JSON.stringify(templates.defaultInvoice('Ada Styles'));
+  const base = {
+    format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: NOW2, appVersion: '1.0.4', photos: [], missingPhotos: [],
+    tables: { customers: [], measurements: [], jobs: [], notifications: [], settings: [],
+      job_reminders: [], job_images: [], studio_concepts: [],
+      scratch_notes: [{ id:'n2', text:'Invoice', title:'Invoice', content:'<p>x</p>', noteType:'invoice', payload,
+        reminderAt:null, notifIdentifier:null, isDone:0, createdAt:NOW2, updatedAt:NOW2 }] },
+  };
+  const parsed = parseAndValidateBackup(JSON.stringify(base));
+  assert.equal(parsed.tables.scratch_notes[0].noteType, 'invoice');
+  assert.equal(parsed.tables.scratch_notes[0].payload, payload);
+});
+const NOW2 = '2026-12-31T10:00:00.000Z';

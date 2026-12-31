@@ -8,7 +8,7 @@ const {
   buildBriefFromJob, scrubBriefNotes, serializeBrief, parseBriefJson,
   FINE_TUNE_CHIPS, applyChipInstruction,
   canTransitionConceptStatus, nextConceptStatuses, applyConceptStatus,
-  conceptStatusLabel, whatsappCaption,
+  conceptStatusLabel, whatsappCaption, briefSummaryLine, colourRolesText, placementText, uniqueFabrics, COLOUR_SWATCHES,
 } = require('../test-dist/src/services/studio/studioLogic.js');
 const {
   StudioError, mapStudioHttpError, mapStudioFetchError,
@@ -283,4 +283,15 @@ test('backup whitelist includes pilot columns; old backups still validate', () =
   const parsed = parseAndValidateBackup(JSON.stringify(oldBackup));
   assert.equal(parsed.tables.studio_concepts[0].id, 'sc-old');
   assert.equal(parsed.tables.studio_concepts[0].status, undefined);
+});
+
+test('brief summary line shows colour roles and placements', () => {
+  assert.equal(briefSummaryLine({outfitType:'Senator',fabric:'ankara',colours:{main:'Deep green',accent:'Gold'},placements:[{zone:'Front chest',motif:'Embroidery',intensity:'bold'},{zone:'Cuffs',motif:'Embroidery',intensity:'balanced'}]}),
+    'Senator · ankara · Deep green main, Gold accent · bold chest embroidery, balanced cuffs embroidery');
+  assert.match(colourRolesText({main:'Wine',extra:'Cream'}), /Wine main/);
+  assert.equal(placementText({zone:'Breast pocket',motif:'Stone work',intensity:'subtle'}),'subtle breast pocket stone work');
+  assert.deepEqual(uniqueFabrics(['Lace','lace','Ankara',undefined,'']),['Lace','Ankara']);
+  assert.ok(COLOUR_SWATCHES.some(c=>c.name==='Champagne gold'));
+  const parsed=parseBriefJson(serializeBrief({outfitType:'Senator',colours:{main:'Deep green'},placements:[{zone:'Cuffs',motif:'Embroidery',intensity:'bold'}],entryMode:'free'}));
+  assert.equal(parsed.entryMode,'free'); assert.equal(parsed.colours.main,'Deep green'); assert.equal(parsed.placements[0].zone,'Cuffs');
 });

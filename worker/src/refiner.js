@@ -117,6 +117,27 @@ function dedupeStrings(items) {
   return out;
 }
 
+
+export const PLACEMENT_ZONES=['Front chest','Breast pocket','Collar','Cuffs','Sleeves','Hem','Side slits','Back','Full body'];
+export const PLACEMENT_MOTIFS=['Embroidery','Stone work','Print or pattern','Plain contrast','Buttons'];
+export function colourRolesText(colours){
+  if(!colours||typeof colours!=='object') return '';
+  return [['main','main colour'],['accent','accent colour for embroidery, trims and buttons'],['extra','extra colour for lining or matching accessory']]
+    .map(([k,label])=>{const v=scrubPii(asCleanString(colours[k])).slice(0,80); return v?`${v} as the ${label}`:''}).filter(Boolean).join('; ');
+}
+export function placementFragments(placements){
+  if(!Array.isArray(placements)) return [];
+  return placements.slice(0,3).map(p=>{
+    const zone=PLACEMENT_ZONES.find(z=>z.toLowerCase()===asCleanString(p?.zone).toLowerCase());
+    const motif=PLACEMENT_MOTIFS.find(m=>m.toLowerCase()===asCleanString(p?.motif).toLowerCase());
+    if(!zone||!motif) return '';
+    const intensity=['subtle','balanced','bold'].includes(p?.intensity)?p.intensity:'balanced';
+    const zoneText={'Front chest':'across the front chest','Breast pocket':'at the breast pocket','Collar':'around the collar','Cuffs':'on both cuffs, matching each other','Sleeves':'along the sleeves','Hem':'along the hem','Side slits':'edging the side slits','Back':'across the back','Full body':'distributed across the full garment'}[zone];
+    const motifText={'Embroidery':'embroidered design','Stone work':'hand-applied stone work crystals','Print or pattern':'print/pattern panel','Plain contrast':'plain contrast fabric panel','Buttons':'decorative buttons'}[motif];
+    return `${intensity} ${motifText} ${zoneText}, coherent with the garment colours`;
+  }).filter(Boolean);
+}
+
 // ---------------------------------------------------------------------------
 // Metrics (best-effort, pilot-grade read-modify-write; never throws)
 // ---------------------------------------------------------------------------
@@ -146,15 +167,16 @@ export async function bumpMetric(env, name, now = new Date()) {
 
 function normalizedBrief(brief) {
   const out = {};
-  for (const field of BRIEF_FIELDS) {
-    out[field] = asCleanString(brief?.[field]).toLowerCase();
-  }
+  for (const field of BRIEF_FIELDS) out[field] = asCleanString(brief?.[field]).toLowerCase();
+  out.colours={}; for(const r of ['main','accent','extra']) out.colours[r]=asCleanString(brief?.colours?.[r]).toLowerCase();
+  out.placements=placementFragments(brief?.placements).map(x=>x.toLowerCase());
+  out.entryMode=brief?.entryMode==='job'?'job':'free';
   return out;
 }
 
 async function cacheKeyFor(brief, editInstruction) {
   const payload = JSON.stringify({
-    v: 2, // taxonomy expansion: modern wear first-class
+    v: 3, // colour roles + placements
     brief: normalizedBrief(brief),
     editInstruction: asCleanString(editInstruction).toLowerCase(),
   });
@@ -179,6 +201,7 @@ const SYSTEM_PROMPT = [
   'Describe only the garment construction, fabric and details. Do not mention presentation, background, mannequins, models, people, photography or framing; that is added elsewhere.',
   'Never include personal data: no names, phone numbers, email addresses or addresses, even if they appear in the brief.',
   'Preserve every glossary fragment and negative constraint you are given; do not drop or contradict them.',
+  'Colour roles are strict: main colour is the garment body, accent colour is only for embroidery/trims/buttons, extra colour only for lining or matching accessory. Design placements are strict: put each motif only in its named zone at its named intensity, nowhere else.',
   'If instructions conflict (for example short sleeves vs long sleeves), the edit instruction wins; otherwise the later instruction wins.',
   'Output ONLY a single JSON object, no markdown, no code fences, no reasoning, no <think> blocks, exactly this schema:',
   '{"construction": string (max 600 chars), "fabric": string (max 300 chars), "details": string[] (max 8 items, each max 120 chars), "negatives": string[] (max 10 short "no ..." constraints), "plainSummary": string (max 240 chars, plain-language summary a tailor can read back to a customer)}',
@@ -190,6 +213,8 @@ function buildUserPrompt(brief, editInstruction, hardening, detectedKeys) {
     const value = capText(scrubPii(asCleanString(brief?.[field])), 500);
     if (value) lines.push(`- ${field}: ${value}`);
   }
+  const colours=colourRolesText(brief?.colours); if(colours) lines.push(`- colourRoles: ${colours}`);
+  for(const f of placementFragments(brief?.placements)) lines.push(`- designPlacement: ${f}`);
   const edit = capText(scrubPii(asCleanString(editInstruction)), 500);
   if (edit) lines.push(`- editInstruction (wins over the brief): ${edit}`);
   if (detectedKeys.length) {
@@ -430,6 +455,10 @@ export function validateRefined(refined, { brief = {}, editInstruction = '', har
     out.negatives = [...hardening.negatives, ...out.negatives];
   }
 
+  const placementDetails=placementFragments(brief?.placements);
+  const colourDetail=colourRolesText(brief?.colours);
+  out.details=[...placementDetails, ...(colourDetail?[`Colours: ${colourDetail}`]:[]), ...out.details];
+  if(colourDetail && !out.fabric.toLowerCase().includes(asCleanString(brief?.colours?.main).toLowerCase())) out.fabric=capText([out.fabric,colourDetail].filter(Boolean).join('; '),LIMITS.fabric);
   resolveSleeveContradiction(
     out,
     desiredSleeve(brief, editInstruction, out.construction),
@@ -446,7 +475,7 @@ export function validateRefined(refined, { brief = {}, editInstruction = '', har
   out.plainSummary = capText(out.plainSummary, LIMITS.plainSummary);
   if (!out.plainSummary) {
     out.plainSummary = capText(
-      [brief?.outfitType, brief?.fabric, brief?.colour]
+      [brief?.outfitType, brief?.fabric, brief?.colours?.main?`${brief.colours.main} main`:brief?.colour, brief?.colours?.accent?`${brief.colours.accent} accent`:'', ...placementFragments(brief?.placements)]
         .filter((value) => typeof value === 'string' && value.trim())
         .join(', ') || 'Tailored outfit',
       LIMITS.plainSummary,
@@ -489,12 +518,12 @@ function deterministicRefined(brief, editInstruction, hardening) {
   const [first, ...rest] = hardening.fragments;
   const refined = {
     construction: first || 'Tailored garment as described in the brief',
-    fabric: [brief?.fabric, brief?.colour]
+    fabric: [brief?.fabric, colourRolesText(brief?.colours)||brief?.colour]
       .filter((value) => typeof value === 'string' && value.trim())
       .join(', '),
     details: rest.slice(0, LIMITS.details),
     negatives: [...hardening.negatives],
-    plainSummary: [brief?.outfitType, brief?.fabric, brief?.colour]
+    plainSummary: [brief?.outfitType, brief?.fabric, brief?.colours?.main?`${brief.colours.main} main`:brief?.colour, brief?.colours?.accent?`${brief.colours.accent} accent`:'', ...placementFragments(brief?.placements)]
       .filter((value) => typeof value === 'string' && value.trim())
       .join(', '),
   };

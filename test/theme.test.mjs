@@ -48,6 +48,8 @@ const ALLOW = [
   'src/utils/notifications/scheduler.ts', // Android channel light color (brand)
   'App.tsx', // fixed brand splash, deliberately unthemed
   'src/services/scratch/richText.ts', // PDF print stylesheet — paper is always white
+  'src/services/scratch/templates.ts', // branded PDF print stylesheet
+  'src/services/studio/studioLogic.ts', // colour swatch palette data (the colours themselves)
 ];
 function walk(dir) {
   return readdirSync(dir).flatMap((n) => {

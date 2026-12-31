@@ -4,7 +4,7 @@
 
 import type { Job, Measurements, StudioConcept, StudioConceptStatus } from '../../types';
 import { deriveFitLanguage } from './fitLanguage';
-import type { StudioBrief } from './studioTypes';
+import type { StudioBrief, StudioColourRoles, StudioPlacement } from './studioTypes';
 
 export type { StudioBrief } from './studioTypes';
 
@@ -77,6 +77,9 @@ export function parseBriefJson(briefJson: string | null | undefined): StudioBrie
     for (const field of stringFields) {
       if (typeof parsed[field] === 'string' && parsed[field]) brief[field] = parsed[field];
     }
+    if (parsed.colours && typeof parsed.colours==='object') { brief.colours={}; for (const r of ['main','accent','extra'] as const) if(typeof parsed.colours[r]==='string'&&parsed.colours[r]) brief.colours[r]=parsed.colours[r]; }
+    if (Array.isArray(parsed.placements)) brief.placements=parsed.placements.slice(0,3).filter((x:any)=>x&&typeof x.zone==='string'&&typeof x.motif==='string').map((x:any)=>({zone:x.zone,motif:x.motif,intensity:['subtle','balanced','bold'].includes(x.intensity)?x.intensity:'balanced'}));
+    if (parsed.entryMode==='job'||parsed.entryMode==='free') brief.entryMode=parsed.entryMode;
     const modes = ['luxury', 'minimalist', 'traditional', 'modern', 'streetwear'];
     if (typeof parsed.styleMode === 'string' && modes.includes(parsed.styleMode)) {
       brief.styleMode = parsed.styleMode as StudioBrief['styleMode'];
@@ -85,6 +88,38 @@ export function parseBriefJson(briefJson: string | null | undefined): StudioBrie
   } catch {
     return null;
   }
+}
+
+
+// ─── Brief upgrade: fabrics, colour roles, placements ───────────────────────
+export const COMMON_FABRICS=['Ankara','Aso-oke','Lace','Senator material','Crepe','Guinea brocade','Adire','George','Chiffon','Satin','Velvet','Wool blend','Linen','Denim','Cotton'];
+export const COLOUR_SWATCHES:{name:string;hex:string}[]=[
+ {name:'Deep green',hex:'#14532D'},{name:'Emerald',hex:'#047857'},{name:'Royal blue',hex:'#1D4ED8'},{name:'Navy',hex:'#172554'},
+ {name:'Wine',hex:'#7F1D3A'},{name:'Burgundy',hex:'#581C2E'},{name:'Champagne gold',hex:'#C9A227'},{name:'Gold',hex:'#B8860B'},
+ {name:'Burnt orange',hex:'#C2410C'},{name:'Coral',hex:'#F97362'},{name:'Blush pink',hex:'#F9A8C9'},{name:'Purple',hex:'#6D28D9'},
+ {name:'Teal',hex:'#0F766E'},{name:'Sky blue',hex:'#38BDF8'},{name:'Cream',hex:'#FFF7E0'},{name:'White',hex:'#FFFFFF'},
+ {name:'Black',hex:'#111111'},{name:'Charcoal',hex:'#374151'},{name:'Silver',hex:'#C0C6CE'},{name:'Brown',hex:'#7C4A21'}];
+export const PLACEMENT_ZONES=['Front chest','Breast pocket','Collar','Cuffs','Sleeves','Hem','Side slits','Back','Full body'];
+export const PLACEMENT_MOTIFS=['Embroidery','Stone work','Print or pattern','Plain contrast','Buttons'];
+export const PLACEMENT_INTENSITIES:['subtle','balanced','bold']=['subtle','balanced','bold'];
+export function colourRolesText(c?:StudioColourRoles):string{
+ if(!c) return '';
+ const parts=[c.main&&`${c.main} main`,c.accent&&`${c.accent} accent`,c.extra&&`${c.extra} extra`].filter(Boolean);
+ return parts.join(', ');
+}
+export function placementText(p:StudioPlacement):string{
+ const zone=p.zone==='Front chest'?'chest':p.zone.toLowerCase();
+ return `${p.intensity} ${zone} ${p.motif.toLowerCase()}`;
+}
+export function briefSummaryLine(b:StudioBrief):string{
+ const colours=colourRolesText(b.colours)||b.colour||'';
+ const placements=(b.placements??[]).slice(0,3).map(placementText).join(', ');
+ return [b.outfitType,b.fabric,colours,placements].filter(Boolean).join(' · ');
+}
+export function uniqueFabrics(fabrics:(string|undefined)[]):string[]{
+ const seen=new Set<string>(); const out:string[]=[];
+ for(const f of fabrics){const v=f?.trim(); if(!v)continue; const k=v.toLowerCase(); if(seen.has(k))continue; seen.add(k); out.push(v);}
+ return out;
 }
 
 // ─── Fine-tune chips ──────────────────────────────────────────────────────────
@@ -151,6 +186,14 @@ export const FINE_TUNE_CHIPS: FineTuneChip[] = [
   { id: 'fabric-swap', label: 'Change fabric', category: 'fabric',
     instruction: `Change the fabric to {value}, showing its real texture and drape. ${KEEP_REST}`,
     needsValue: true, valuePlaceholder: 'e.g. lace, ankara, guinea brocade' },
+  { id: 'placement-chest', label: 'Chest design', category: 'embroidery',
+    instruction: `Add a bold embroidered design across the front chest and breast pocket area. ${KEEP_REST}` },
+  { id: 'placement-cuffs', label: 'Cuff design', category: 'embroidery',
+    instruction: `Add matching embroidered design detail on both cuffs. ${KEEP_REST}` },
+  { id: 'placement-collar', label: 'Collar design', category: 'embroidery',
+    instruction: `Add embroidered design detail around the collar. ${KEEP_REST}` },
+  { id: 'placement-hem', label: 'Hem design', category: 'embroidery',
+    instruction: `Add embroidered design detail along the hem. ${KEEP_REST}` },
   // Length
   { id: 'length-longer', label: 'Make it longer', category: 'length',
     instruction: `Make the garment noticeably longer. ${KEEP_REST}` },

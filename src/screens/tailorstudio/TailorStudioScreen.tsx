@@ -48,8 +48,10 @@ import {
 import { deriveFitLanguage } from '../../services/studio/fitLanguage';
 import {
   buildBriefFromJob, serializeBrief, FINE_TUNE_CHIPS, applyChipInstruction, whatsappCaption,
-  nextConceptStatuses,
+  nextConceptStatuses, COMMON_FABRICS, COLOUR_SWATCHES, PLACEMENT_ZONES, PLACEMENT_MOTIFS,
+  PLACEMENT_INTENSITIES, briefSummaryLine, uniqueFabrics,
 } from '../../services/studio/studioLogic';
+import type { StudioColourRoles, StudioPlacement } from '../../services/studio/studioTypes';
 
 // ─── Local view types (services/types layer owns the canonical shapes) ───────
 
@@ -172,7 +174,7 @@ const TailorStudioScreen: React.FC = () => {
   const jobId = route.params?.jobId as string | undefined;
   const customerIdParam = route.params?.customerId as string | undefined;
 
-  const { getJob, getCustomer, getMeasurementsByCustomer, settings } = useStore();
+  const { getJob, getCustomer, getMeasurementsByCustomer, settings, jobs, getJobsByCustomer } = useStore();
   const job = jobId ? getJob(jobId) : undefined;
   const customer = customerIdParam
     ? getCustomer(customerIdParam)
@@ -196,6 +198,21 @@ const TailorStudioScreen: React.FC = () => {
   const [styleMode, setStyleMode] = useState<StyleMode>('modern');
   const [notes, setNotes] = useState('');
   const [references, setReferences] = useState<ReferencePhoto[]>([]);
+  const [colours, setColours] = useState<StudioColourRoles>({});
+  const [colourRole, setColourRole] = useState<'main'|'accent'|'extra'>('main');
+  const [customColour, setCustomColour] = useState('');
+  const [placements, setPlacements] = useState<StudioPlacement[]>([]);
+  const [placementsOpen, setPlacementsOpen] = useState(false);
+  const [pastJobOpen, setPastJobOpen] = useState(false);
+  const [saveJobOpen, setSaveJobOpen] = useState(false);
+  const [starterJobId, setStarterJobId] = useState<string|null>(null);
+  const entryMode: 'job'|'free' = jobId ? 'job' : 'free';
+  const fabricLocked = entryMode==='job';
+  const hasFabricPhoto = references.some(r=>r.role==='fabric');
+  const fabricChips = uniqueFabrics([
+    ...(customer ? getJobsByCustomer(customer.id).map(j=>j.fabric) : []),
+    ...jobs.map(j=>j.fabric), ...COMMON_FABRICS,
+  ]).slice(0,14);
 
   // Prefill once per job/customer context so focus reloads never clobber edits.
   const prefilledForRef = useRef<string | null>(null);
@@ -353,14 +370,39 @@ const TailorStudioScreen: React.FC = () => {
       style: style.trim() || undefined,
       fabric: fabric.trim() || undefined,
       colour: colour.trim() || undefined,
+      colours: Object.values(colours).some(Boolean) ? colours : undefined,
+      placements: placements.length ? placements.slice(0,3) : undefined,
+      entryMode,
       occasion: occasion.trim() || undefined,
       styleMode,
       fitLanguage: fitLanguage || undefined,
       notes: notes.trim() || undefined,
     }),
-    [outfitType, style, fabric, colour, occasion, styleMode, fitLanguage, notes]
+    [outfitType, style, fabric, colour, colours, placements, entryMode, occasion, styleMode, fitLanguage, notes]
   );
 
+  const liveSummary = briefSummaryLine(buildBrief());
+  const applyPastJob = useCallback((pastJob: (typeof jobs)[number]) => {
+    const raw = buildBriefFromJob(pastJob, getMeasurementsByCustomer(pastJob.customerId));
+    setStarterJobId(pastJob.id);
+    setOutfitType(raw.outfitType ?? pastJob.outfitType ?? '');
+    setStyle(raw.style ?? pastJob.style ?? '');
+    setFabric(raw.fabric ?? pastJob.fabric ?? '');
+    setNotes(raw.notes ?? '');
+    setPastJobOpen(false);
+  }, [jobs, getMeasurementsByCustomer]);
+  const saveConceptToJob = useCallback(async (targetJob: (typeof jobs)[number]) => {
+    if (!activeConcept || !selectedImage) return;
+    try {
+      await patchConcept(activeConcept, { jobId: targetJob.id, customerId: targetJob.customerId, status:'approved', selectedImageId:selectedImage.id });
+      const existing = await db.getJobImages(targetJob.id);
+      if (!existing.some(img=>img.category==='approved_design'&&img.uri===selectedImage.uri)) {
+        await db.addJobImage({id:generateId(),jobId:targetJob.id,category:'approved_design',uri:selectedImage.uri,caption:'Approved AI design sample',sourceConceptId:activeConcept.id,createdAt:new Date().toISOString()});
+      }
+      setSaveJobOpen(false);
+      Alert.alert('Saved to job', `This design is now in the gallery for ${targetJob.customerName}'s ${targetJob.outfitType}.`);
+    } catch { Alert.alert('Could not save', 'Something went wrong saving this design to the job. Please try again.'); }
+  }, [activeConcept, selectedImage, patchConcept]);
   const downscaledReferences = useCallback(async () => {
     const out: { base64: string; mimeType: string; role: ReferenceRole }[] = [];
     for (const reference of references) {
@@ -806,26 +848,92 @@ const TailorStudioScreen: React.FC = () => {
               isDark={isDark}
             />
           </View>
-          <View style={styles.fieldRow}>
-            <BriefField
-              label="Fabric"
-              value={fabric}
-              onChangeText={setFabric}
-              placeholder="e.g. lace"
-              styles={styles}
-              colors={colors}
-              isDark={isDark}
-            />
-            <BriefField
-              label="Colour"
-              value={colour}
-              onChangeText={setColour}
-              placeholder="e.g. navy and gold"
-              styles={styles}
-              colors={colors}
-              isDark={isDark}
-            />
+          {entryMode==='free' && (
+            <TouchableOpacity onPress={()=>setPastJobOpen(true)} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Use a past job as starting point">
+              <SvgIcon name="briefcase-outline" size={16} color={colors.primary} />
+              <Text style={styles.secondaryBtnText}>Use a past job as starting point</Text>
+            </TouchableOpacity>
+          )}
+          {fabricLocked ? (
+            <View>
+              <Text style={styles.fieldLabel}>Fabric for this job</Text>
+              <View style={styles.lockedField} accessibilityLabel={`Fabric locked to this job: ${fabric||'not set'}`}>
+                <SvgIcon name="lock-closed-outline" size={16} color={colors.primary} />
+                <Text style={styles.lockedFieldText} numberOfLines={1}>{fabric || 'No fabric recorded on this job'}</Text>
+                {hasFabricPhoto && <Text style={styles.fromPhotoChip}>From photo</Text>}
+              </View>
+              <Text style={styles.cardHint}>Locked to the customer's fabric for this job. You can still add a fabric photo below.</Text>
+            </View>
+          ) : (
+            <View>
+              <BriefField label="Fabric" value={fabric} onChangeText={setFabric} placeholder="e.g. lace" styles={styles} colors={colors} isDark={isDark} />
+              <View style={styles.chipWrap}>
+                {hasFabricPhoto && <View style={[styles.chip,styles.chipActive]}><Text style={[styles.chipText,styles.chipTextActive]}>From photo</Text></View>}
+                {fabricChips.map(f=>(
+                  <TouchableOpacity key={f} onPress={()=>setFabric(f)} style={[styles.chip, fabric.toLowerCase()===f.toLowerCase()&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Fabric ${f}`} accessibilityState={{selected:fabric.toLowerCase()===f.toLowerCase()}}>
+                    <Text style={[styles.chipText, fabric.toLowerCase()===f.toLowerCase()&&styles.chipTextActive]} numberOfLines={1}>{f}</Text>
+                  </TouchableOpacity>))}
+              </View>
+            </View>
+          )}
+          <Text style={styles.fieldLabel}>Colours</Text>
+          <View style={styles.chipWrap}>
+            {(['main','accent','extra'] as const).map(role=>(
+              <TouchableOpacity key={role} onPress={()=>setColourRole(role)} style={[styles.chip, colourRole===role&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`${role} colour${colours[role]?`: ${colours[role]}`:''}`} accessibilityState={{selected:colourRole===role}}>
+                <Text style={[styles.chipText, colourRole===role&&styles.chipTextActive]} numberOfLines={1}>{role==='main'?'Main':role==='accent'?'Accent':'Extra'}{colours[role]?`: ${colours[role]}`:''}</Text>
+              </TouchableOpacity>))}
+            {!!colours[colourRole] && (
+              <TouchableOpacity onPress={()=>setColours(c=>({...c,[colourRole]:undefined}))} style={styles.chip} accessibilityRole="button" accessibilityLabel={`Clear ${colourRole} colour`}>
+                <Text style={styles.chipText}>Clear</Text>
+              </TouchableOpacity>)}
           </View>
+          <View style={styles.swatchWrap}>
+            {COLOUR_SWATCHES.map(sw=>{
+              const active=colours[colourRole]===sw.name;
+              return (
+                <TouchableOpacity key={sw.name} onPress={()=>setColours(c=>({...c,[colourRole]:sw.name}))} style={[styles.swatch, active&&styles.swatchActive]} accessibilityRole="button" accessibilityLabel={`${colourRole} colour ${sw.name}`} accessibilityState={{selected:active}}>
+                  <View style={[styles.swatchDot,{backgroundColor:sw.hex}]} />
+                  <Text style={styles.swatchText} numberOfLines={1}>{sw.name}</Text>
+                </TouchableOpacity>);})}
+          </View>
+          <View style={styles.fieldRow}>
+            <View style={{flex:1}}><BriefField label="Custom colour name" value={customColour} onChangeText={setCustomColour} placeholder="e.g. champagne gold" styles={styles} colors={colors} isDark={isDark} /></View>
+            <TouchableOpacity onPress={()=>{if(customColour.trim()){setColours(c=>({...c,[colourRole]:customColour.trim()}));setCustomColour('');}}} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Use custom colour">
+              <Text style={styles.smallBtnText}>Use</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity onPress={()=>setPlacementsOpen(o=>!o)} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Design placement tweaks" accessibilityState={{expanded:placementsOpen}}>
+            <SvgIcon name={placementsOpen?'chevron-up-outline':'chevron-down-outline'} size={16} color={colors.primary} />
+            <Text style={styles.secondaryBtnText}>Where should the design sit?{placements.length?` (${placements.length})`:''}</Text>
+          </TouchableOpacity>
+          {placementsOpen && (
+            <View>
+              <Text style={styles.cardHint}>Add up to 3 design placements. The samples will follow them.</Text>
+              {placements.map((pl,idx)=>(
+                <View key={idx} style={styles.placementCard}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={styles.cardTitle}>Placement {idx+1}</Text>
+                    <TouchableOpacity onPress={()=>setPlacements(ps=>ps.filter((_,i)=>i!==idx))} hitSlop={{top:8,bottom:8,left:8,right:8}} accessibilityRole="button" accessibilityLabel={`Remove placement ${idx+1}`}>
+                      <SvgIcon name="trash-outline" size={18} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.fieldLabel}>Zone</Text>
+                  <View style={styles.chipWrap}>{PLACEMENT_ZONES.map(z=>(
+                    <TouchableOpacity key={z} onPress={()=>setPlacements(ps=>ps.map((x,i)=>i===idx?{...x,zone:z}:x))} style={[styles.chip,pl.zone===z&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Zone ${z}`} accessibilityState={{selected:pl.zone===z}}><Text style={[styles.chipText,pl.zone===z&&styles.chipTextActive]} numberOfLines={1}>{z}</Text></TouchableOpacity>))}</View>
+                  <Text style={styles.fieldLabel}>Design</Text>
+                  <View style={styles.chipWrap}>{PLACEMENT_MOTIFS.map(m=>(
+                    <TouchableOpacity key={m} onPress={()=>setPlacements(ps=>ps.map((x,i)=>i===idx?{...x,motif:m}:x))} style={[styles.chip,pl.motif===m&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Design ${m}`} accessibilityState={{selected:pl.motif===m}}><Text style={[styles.chipText,pl.motif===m&&styles.chipTextActive]} numberOfLines={1}>{m}</Text></TouchableOpacity>))}</View>
+                  <Text style={styles.fieldLabel}>Strength</Text>
+                  <View style={styles.chipWrap}>{PLACEMENT_INTENSITIES.map(v=>(
+                    <TouchableOpacity key={v} onPress={()=>setPlacements(ps=>ps.map((x,i)=>i===idx?{...x,intensity:v}:x))} style={[styles.chip,pl.intensity===v&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Strength ${v}`} accessibilityState={{selected:pl.intensity===v}}><Text style={[styles.chipText,pl.intensity===v&&styles.chipTextActive]} numberOfLines={1}>{v[0].toUpperCase()+v.slice(1)}</Text></TouchableOpacity>))}</View>
+                </View>))}
+              {placements.length<3 && (
+                <TouchableOpacity onPress={()=>setPlacements(ps=>[...ps,{zone:'Front chest',motif:'Embroidery',intensity:'balanced'}])} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Add a design placement">
+                  <SvgIcon name="add-outline" size={16} color={colors.primary} /><Text style={styles.secondaryBtnText}>Add placement</Text>
+                </TouchableOpacity>)}
+            </View>
+          )}
+          {!!liveSummary && <View style={styles.fitBox}><Text style={styles.fitLabel}>Your design so far</Text><Text style={styles.fitText}>{liveSummary}</Text></View>}
           <BriefField
             label="Occasion"
             value={occasion}
@@ -883,7 +991,7 @@ const TailorStudioScreen: React.FC = () => {
           </Text>
 
           {/* Reference photos */}
-          <Text style={styles.fieldLabel}>Reference photos (optional)</Text>
+          <Text style={styles.fieldLabel}>{entryMode==='free'?'Add photos':'Reference photos (optional)'}</Text>
           <View style={styles.referenceRow}>
             {(['outfit', 'fabric'] as ReferenceRole[]).map((role) => {
               const reference = references.find((item) => item.role === role);
@@ -1050,6 +1158,9 @@ const TailorStudioScreen: React.FC = () => {
                 styles={styles}
                 colors={colors}
               />
+              {!jobId && (
+                <ActionButton icon="briefcase-outline" label="Save to a job" onPress={()=>setSaveJobOpen(true)} busy={false} disabled={!selectedImage} styles={styles} colors={colors} />
+              )}
               <ActionButton
                 icon="thumbs-up-outline"
                 label={feedbackGiven[activeConcept.id] === 'approved' ? 'Liked' : 'This works'}
@@ -1256,8 +1367,7 @@ const TailorStudioScreen: React.FC = () => {
 
         {!job && (
           <Text style={styles.footnote}>
-            Open Tailor Studio from a job to scope samples to that job and save an approved
-            design into its gallery.
+            You are tinkering freely — add photos, try ideas, then save a liked design to a job or share it.
           </Text>
         )}
       </ScrollView>
@@ -1311,6 +1421,26 @@ const TailorStudioScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      <Modal visible={pastJobOpen||saveJobOpen} transparent animationType="slide" onRequestClose={()=>{setPastJobOpen(false);setSaveJobOpen(false);}}>
+        <View style={styles.modalOverlay}><View style={styles.modalSheet}>
+          <View style={styles.modalHeaderRow}>
+            <Text style={styles.modalTitle}>{saveJobOpen?'Save design to a job':'Use a past job as starting point'}</Text>
+            <TouchableOpacity onPress={()=>{setPastJobOpen(false);setSaveJobOpen(false);}} hitSlop={{top:8,bottom:8,left:8,right:8}} accessibilityRole="button" accessibilityLabel="Close job picker"><SvgIcon name="close" size={22} color={colors.textPrimary} /></TouchableOpacity>
+          </View>
+          <ScrollView style={{maxHeight:420}}>
+            {jobs.length===0 ? <Text style={styles.emptyText}>No jobs yet. Create a job first, then come back.</Text> :
+              jobs.slice(0,30).map(j=>(
+                <TouchableOpacity key={j.id} onPress={()=>saveJobOpen?saveConceptToJob(j):applyPastJob(j)} style={styles.historyRow} accessibilityRole="button" accessibilityLabel={`${saveJobOpen?'Save to':'Start from'} ${j.customerName} ${j.outfitType}`}>
+                  <View style={styles.historyText}>
+                    <Text style={styles.historyTitle} numberOfLines={1}>{j.customerName} · {j.outfitType}</Text>
+                    <Text style={styles.historySubtitle} numberOfLines={1}>{[j.fabric,j.style].filter(Boolean).join(' · ')||'No fabric recorded'}</Text>
+                  </View>
+                  <SvgIcon name="chevron-forward-outline" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>))}
+          </ScrollView>
+        </View></View>
       </Modal>
 
       {/* ─── Compare modal ─── */}
@@ -1605,6 +1735,17 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     compareToggleTextActive: { color: colors.primary },
     compareLink: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
 
+    lockedField:{flexDirection:'row',alignItems:'center',gap:Spacing.sm,minHeight:TouchTarget.minimum,borderWidth:1,borderColor:colors.border,borderRadius:Radius.md,backgroundColor:colors.primaryFaint,paddingHorizontal:Spacing.md,paddingVertical:Spacing.sm},
+    lockedFieldText:{flex:1,fontSize:Typography.base,fontWeight:Typography.semibold,color:colors.textPrimary},
+    fromPhotoChip:{fontSize:Typography.xs,fontWeight:Typography.semibold,color:colors.primary},
+    swatchWrap:{flexDirection:'row',flexWrap:'wrap',gap:Spacing.sm,marginBottom:Spacing.xs},
+    swatch:{flexBasis:'30%',flexGrow:1,minHeight:52,flexDirection:'row',alignItems:'center',gap:Spacing.sm,borderWidth:1,borderColor:colors.border,borderRadius:Radius.md,backgroundColor:colors.surface,paddingHorizontal:Spacing.sm,paddingVertical:Spacing.sm},
+    swatchActive:{borderColor:colors.primary,borderWidth:2,backgroundColor:colors.primaryFaint},
+    swatchDot:{width:24,height:24,borderRadius:12,borderWidth:1,borderColor:colors.border},
+    swatchText:{flex:1,fontSize:Typography.xs,fontWeight:Typography.semibold,color:colors.textPrimary},
+    smallBtn:{alignSelf:'flex-end',minHeight:TouchTarget.minimum,justifyContent:'center',borderWidth:1.5,borderColor:colors.primary,borderRadius:Radius.md,paddingHorizontal:Spacing.lg,marginBottom:Spacing.xs},
+    smallBtnText:{color:colors.primary,fontWeight:Typography.semibold},
+    placementCard:{borderWidth:1,borderColor:colors.border,borderRadius:CardLayout.radius,padding:CardLayout.padding,marginBottom:CardLayout.gap,backgroundColor:colors.surface},
     footnote: {
       fontSize: Typography.xs, color: colors.textTertiary, textAlign: 'center',
       paddingHorizontal: Spacing.lg, lineHeight: 17,
