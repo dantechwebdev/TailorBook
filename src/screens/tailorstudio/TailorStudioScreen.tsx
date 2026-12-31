@@ -31,12 +31,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import {
-  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget, ScreenLayout,
+  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget, ScreenLayout, OUTFIT_TYPES,
 } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useStore } from '../../context/store';
 import { SparkleIcon, SvgIcon } from '../../components/common/Icons';
-import { ScreenHeader, OptionsMenu, OptionsSheet, CollapsibleSection, OptionAction } from '../../components/common/OptionsMenu';
+import { ScreenHeader, OptionsMenu, OptionsSheet, CollapsibleSection, OptionAction, PrimaryBar } from '../../components/common/OptionsMenu';
+import { BottomSheet } from '../../components/common/BottomSheet';
 import * as db from '../../utils/database';
 import { generateId } from '../../utils/helpers';
 import { persistPhoto } from '../../utils/photoStorage';
@@ -49,7 +50,7 @@ import { deriveFitLanguage } from '../../services/studio/fitLanguage';
 import {
   buildBriefFromJob, serializeBrief, FINE_TUNE_CHIPS, applyChipInstruction, whatsappCaption,
   nextConceptStatuses, COMMON_FABRICS, COLOUR_SWATCHES, PLACEMENT_ZONES, PLACEMENT_MOTIFS,
-  PLACEMENT_INTENSITIES, briefSummaryLine, uniqueFabrics,
+  PLACEMENT_INTENSITIES, briefSummaryLine, uniqueFabrics, placementText,
 } from '../../services/studio/studioLogic';
 import type { StudioColourRoles, StudioPlacement } from '../../services/studio/studioTypes';
 
@@ -202,7 +203,10 @@ const TailorStudioScreen: React.FC = () => {
   const [colourRole, setColourRole] = useState<'main'|'accent'|'extra'>('main');
   const [customColour, setCustomColour] = useState('');
   const [placements, setPlacements] = useState<StudioPlacement[]>([]);
-  const [placementsOpen, setPlacementsOpen] = useState(false);
+  // Brief is a calm list of option rows; one decision opens at a time.
+  const [briefSheet, setBriefSheet] = useState<
+    null | 'outfit' | 'style' | 'fabric' | 'colours' | 'placement' | 'occasion' | 'photos' | 'notes' | 'fit'
+  >(null);
   const [pastJobOpen, setPastJobOpen] = useState(false);
   const [saveJobOpen, setSaveJobOpen] = useState(false);
   const [starterJobId, setStarterJobId] = useState<string|null>(null);
@@ -772,7 +776,7 @@ const TailorStudioScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenHeader
         title="Design Studio"
-        subtitle={`${headerSubtitle} · ${creditChip.label}`}
+        subtitle={headerSubtitle}
         onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs')}
         backLabel="Back"
         menuTitle="Design Studio"
@@ -789,256 +793,130 @@ const TailorStudioScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ─── Brief: the essentials up front, detail folded below ─── */}
+        {/* ─── Brief: calm summary + one option row per decision ─── */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>
             {job ? `Brief for this ${job.outfitType}` : 'Brief'}
           </Text>
-          <Text style={[styles.cardHint, { marginTop: Spacing.sm }]}>
-            Check it over, change anything that is not right, then make samples.
+          <Text style={styles.briefSummary} accessibilityLabel={`Your design so far: ${liveSummary || 'not started yet'}`}>
+            {liveSummary || 'Tap an option below to shape your design.'}
           </Text>
+          <View style={styles.samplesChip} accessibilityLabel={creditChip.label}>
+            <SvgIcon name="sparkles-outline" size={14} color={colors.primary} />
+            <Text style={styles.samplesChipText}>{creditChip.label}</Text>
+          </View>
 
-          <View style={styles.fieldRow}>
-            <BriefField
+          <View style={styles.optionList}>
+            <BriefOptionRow
+              icon="shirt-outline"
               label="Outfit"
-              value={outfitType}
-              onChangeText={setOutfitType}
-              placeholder="e.g. Agbada"
+              value={outfitType || 'Choose outfit'}
+              muted={!outfitType}
+              onPress={() => setBriefSheet('outfit')}
               styles={styles}
               colors={colors}
-              isDark={isDark}
             />
-            <BriefField
+            <BriefOptionRow
+              icon="sparkles-outline"
               label="Style"
-              value={style}
-              onChangeText={setStyle}
-              placeholder="e.g. three-piece"
+              value={[style, STYLE_MODES.find((m) => m.key === styleMode)?.label].filter(Boolean).join(' · ')}
+              onPress={() => setBriefSheet('style')}
               styles={styles}
               colors={colors}
-              isDark={isDark}
+            />
+            {fabricLocked ? (
+              <BriefOptionRow
+                icon="lock-closed-outline"
+                label="Fabric for this job"
+                value={[fabric || 'No fabric recorded on this job', hasFabricPhoto ? 'From photo' : null, 'Locked to the customer’s fabric'].filter(Boolean).join(' · ')}
+                locked
+                styles={styles}
+                colors={colors}
+              />
+            ) : (
+              <BriefOptionRow
+                icon="layers-outline"
+                label="Fabric"
+                value={[fabric || 'Choose fabric', hasFabricPhoto ? 'From photo' : null].filter(Boolean).join(' · ')}
+                muted={!fabric && !hasFabricPhoto}
+                onPress={() => setBriefSheet('fabric')}
+                styles={styles}
+                colors={colors}
+              />
+            )}
+            <BriefOptionRow
+              icon="color-palette-outline"
+              label="Colours"
+              value={
+                [colours.main, colours.accent, colours.extra].filter(Boolean).join(' + ') ||
+                colour ||
+                'Choose colours'
+              }
+              muted={!colours.main && !colours.accent && !colours.extra && !colour}
+              colourDots={[colours.main, colours.accent, colours.extra]
+                .filter(Boolean)
+                .map((name) => COLOUR_SWATCHES.find((sw) => sw.name === name)?.hex)
+                .filter(Boolean) as string[]}
+              onPress={() => setBriefSheet('colours')}
+              styles={styles}
+              colors={colors}
+            />
+            <BriefOptionRow
+              icon="pin-outline"
+              label="Design placement"
+              value={placements.length ? placements.map(placementText).join(' · ') : 'None yet'}
+              muted={!placements.length}
+              onPress={() => setBriefSheet('placement')}
+              styles={styles}
+              colors={colors}
+            />
+            <BriefOptionRow
+              icon="calendar-outline"
+              label="Occasion"
+              value={occasion || 'Add occasion'}
+              muted={!occasion}
+              onPress={() => setBriefSheet('occasion')}
+              styles={styles}
+              colors={colors}
+            />
+            <BriefOptionRow
+              icon="image-outline"
+              label="Photos"
+              value={
+                references.length
+                  ? references.map((r) => (r.role === 'fabric' ? 'Fabric photo' : 'Outfit photo')).join(' · ')
+                  : 'Add photos'
+              }
+              muted={!references.length}
+              photoUris={references.map((r) => r.uri)}
+              onPress={() => setBriefSheet('photos')}
+              styles={styles}
+              colors={colors}
+            />
+            <BriefOptionRow
+              icon="create-outline"
+              label="Notes"
+              value={notes.trim() || 'Add a note'}
+              muted={!notes.trim()}
+              onPress={() => setBriefSheet('notes')}
+              styles={styles}
+              colors={colors}
+            />
+            <BriefOptionRow
+              icon="ruler-outline"
+              label="Fit guidance"
+              value={fitLanguage || 'No saved measurements yet'}
+              muted={!fitLanguage}
+              onPress={() => setBriefSheet('fit')}
+              styles={styles}
+              colors={colors}
+              last
             />
           </View>
-          {fabricLocked ? (
-            <View>
-              <Text style={styles.fieldLabel}>Fabric for this job</Text>
-              <View style={styles.lockedField} accessibilityLabel={`Fabric locked to this job: ${fabric||'not set'}`}>
-                <SvgIcon name="lock-closed-outline" size={16} color={colors.primary} />
-                <Text style={styles.lockedFieldText} numberOfLines={1}>{fabric || 'No fabric recorded on this job'}</Text>
-                {hasFabricPhoto && <Text style={styles.fromPhotoChip}>From photo</Text>}
-              </View>
-              <Text style={styles.cardHint}>Locked to the customer's fabric for this job. You can still add a fabric photo below.</Text>
-            </View>
-          ) : (
-            <View>
-              <BriefField label="Fabric" value={fabric} onChangeText={setFabric} placeholder="e.g. lace" styles={styles} colors={colors} isDark={isDark} />
-              <View style={styles.chipWrap}>
-                {hasFabricPhoto && <View style={[styles.chip,styles.chipActive]}><Text style={[styles.chipText,styles.chipTextActive]}>From photo</Text></View>}
-                {fabricChips.map(f=>(
-                  <TouchableOpacity key={f} onPress={()=>setFabric(f)} style={[styles.chip, fabric.toLowerCase()===f.toLowerCase()&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Fabric ${f}`} accessibilityState={{selected:fabric.toLowerCase()===f.toLowerCase()}}>
-                    <Text style={[styles.chipText, fabric.toLowerCase()===f.toLowerCase()&&styles.chipTextActive]} numberOfLines={1}>{f}</Text>
-                  </TouchableOpacity>))}
-              </View>
-            </View>
-          )}
-          <Text style={styles.fieldLabel}>Colours</Text>
-          <View style={styles.chipWrap}>
-            {(['main','accent','extra'] as const).map(role=>(
-              <TouchableOpacity key={role} onPress={()=>setColourRole(role)} style={[styles.chip, colourRole===role&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`${role} colour${colours[role]?`: ${colours[role]}`:''}`} accessibilityState={{selected:colourRole===role}}>
-                <Text style={[styles.chipText, colourRole===role&&styles.chipTextActive]} numberOfLines={1}>{role==='main'?'Main':role==='accent'?'Accent':'Extra'}{colours[role]?`: ${colours[role]}`:''}</Text>
-              </TouchableOpacity>))}
-            {!!colours[colourRole] && (
-              <TouchableOpacity onPress={()=>setColours(c=>({...c,[colourRole]:undefined}))} style={styles.chip} accessibilityRole="button" accessibilityLabel={`Clear ${colourRole} colour`}>
-                <Text style={styles.chipText}>Clear</Text>
-              </TouchableOpacity>)}
-          </View>
-          <View style={styles.swatchWrap}>
-            {COLOUR_SWATCHES.map(sw=>{
-              const active=colours[colourRole]===sw.name;
-              return (
-                <TouchableOpacity key={sw.name} onPress={()=>setColours(c=>({...c,[colourRole]:sw.name}))} style={[styles.swatch, active&&styles.swatchActive]} accessibilityRole="button" accessibilityLabel={`${colourRole} colour ${sw.name}`} accessibilityState={{selected:active}}>
-                  <View style={[styles.swatchDot,{backgroundColor:sw.hex}]} />
-                  <Text style={styles.swatchText} numberOfLines={1}>{sw.name}</Text>
-                </TouchableOpacity>);})}
-          </View>
-          <View style={styles.fieldRow}>
-            <View style={{flex:1}}><BriefField label="Custom colour name" value={customColour} onChangeText={setCustomColour} placeholder="e.g. champagne gold" styles={styles} colors={colors} isDark={isDark} /></View>
-            <TouchableOpacity onPress={()=>{if(customColour.trim()){setColours(c=>({...c,[colourRole]:customColour.trim()}));setCustomColour('');}}} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Use custom colour">
-              <Text style={styles.smallBtnText}>Use</Text>
-            </TouchableOpacity>
-          </View>
-          <CollapsibleSection
-            title="More detail"
-            subtitle={[placements.length ? `${placements.length} placement${placements.length !== 1 ? 's' : ''}` : null, occasion || null, references.length ? `${references.length} photo${references.length !== 1 ? 's' : ''}` : null].filter(Boolean).join(' · ') || 'Placement, occasion, notes and photos'}
-            icon="list-outline"
-            style={{ marginTop: Spacing.md }}
-          >
-          <TouchableOpacity onPress={()=>setPlacementsOpen(o=>!o)} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Design placement tweaks" accessibilityState={{expanded:placementsOpen}}>
-            <SvgIcon name={placementsOpen?'chevron-up-outline':'chevron-down-outline'} size={16} color={colors.primary} />
-            <Text style={styles.secondaryBtnText}>Where should the design sit?{placements.length?` (${placements.length})`:''}</Text>
-          </TouchableOpacity>
-          {placementsOpen && (
-            <View>
-              <Text style={styles.cardHint}>Add up to 3 design placements. The samples will follow them.</Text>
-              {placements.map((pl,idx)=>(
-                <View key={idx} style={styles.placementCard}>
-                  <View style={styles.cardHeaderRow}>
-                    <Text style={styles.cardTitle}>Placement {idx+1}</Text>
-                    <TouchableOpacity onPress={()=>setPlacements(ps=>ps.filter((_,i)=>i!==idx))} hitSlop={{top:8,bottom:8,left:8,right:8}} accessibilityRole="button" accessibilityLabel={`Remove placement ${idx+1}`}>
-                      <SvgIcon name="trash-outline" size={18} color={colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.fieldLabel}>Zone</Text>
-                  <View style={styles.chipWrap}>{PLACEMENT_ZONES.map(z=>(
-                    <TouchableOpacity key={z} onPress={()=>setPlacements(ps=>ps.map((x,i)=>i===idx?{...x,zone:z}:x))} style={[styles.chip,pl.zone===z&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Zone ${z}`} accessibilityState={{selected:pl.zone===z}}><Text style={[styles.chipText,pl.zone===z&&styles.chipTextActive]} numberOfLines={1}>{z}</Text></TouchableOpacity>))}</View>
-                  <Text style={styles.fieldLabel}>Design</Text>
-                  <View style={styles.chipWrap}>{PLACEMENT_MOTIFS.map(m=>(
-                    <TouchableOpacity key={m} onPress={()=>setPlacements(ps=>ps.map((x,i)=>i===idx?{...x,motif:m}:x))} style={[styles.chip,pl.motif===m&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Design ${m}`} accessibilityState={{selected:pl.motif===m}}><Text style={[styles.chipText,pl.motif===m&&styles.chipTextActive]} numberOfLines={1}>{m}</Text></TouchableOpacity>))}</View>
-                  <Text style={styles.fieldLabel}>Strength</Text>
-                  <View style={styles.chipWrap}>{PLACEMENT_INTENSITIES.map(v=>(
-                    <TouchableOpacity key={v} onPress={()=>setPlacements(ps=>ps.map((x,i)=>i===idx?{...x,intensity:v}:x))} style={[styles.chip,pl.intensity===v&&styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Strength ${v}`} accessibilityState={{selected:pl.intensity===v}}><Text style={[styles.chipText,pl.intensity===v&&styles.chipTextActive]} numberOfLines={1}>{v[0].toUpperCase()+v.slice(1)}</Text></TouchableOpacity>))}</View>
-                </View>))}
-              {placements.length<3 && (
-                <TouchableOpacity onPress={()=>setPlacements(ps=>[...ps,{zone:'Front chest',motif:'Embroidery',intensity:'balanced'}])} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Add a design placement">
-                  <SvgIcon name="add-outline" size={16} color={colors.primary} /><Text style={styles.secondaryBtnText}>Add placement</Text>
-                </TouchableOpacity>)}
-            </View>
-          )}
-          {!!liveSummary && <View style={styles.fitBox}><Text style={styles.fitLabel}>Your design so far</Text><Text style={styles.fitText}>{liveSummary}</Text></View>}
-          <BriefField
-            label="Occasion"
-            value={occasion}
-            onChangeText={setOccasion}
-            placeholder="e.g. wedding guest"
-            styles={styles}
-            colors={colors}
-            isDark={isDark}
-          />
-
-          <Text style={styles.fieldLabel}>Style mode</Text>
-          <View style={styles.chipWrap}>
-            {STYLE_MODES.map((mode) => {
-              const isActive = styleMode === mode.key;
-              return (
-                <TouchableOpacity
-                  key={mode.key}
-                  onPress={() => setStyleMode(mode.key)}
-                  style={[styles.chip, isActive && styles.chipActive]}
-                  activeOpacity={Opacity.pressed}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Style mode ${mode.label}`}
-                  accessibilityState={{ selected: isActive }}
-                >
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
-                    {mode.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {fitLanguage ? (
-            <View style={styles.fitBox}>
-              <Text style={styles.fitLabel}>Fit guidance from saved measurements</Text>
-              <Text style={styles.fitText}>{fitLanguage}</Text>
-            </View>
-          ) : null}
-
-          <Text style={styles.fieldLabel}>Notes for the design</Text>
-          <TextInput
-            style={[styles.input, styles.notesInput]}
-            placeholder="e.g. gold embroidery on the collar, no pocket square"
-            placeholderTextColor={colors.textTertiary}
-            selectionColor={colors.primary}
-            keyboardAppearance={isDark ? 'dark' : 'light'}
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            accessibilityLabel="Notes for the design"
-          />
 
           <Text style={styles.privacyLine}>
             Customer name and phone number are never sent with the brief.
           </Text>
-
-          {/* Reference photos */}
-          <Text style={styles.fieldLabel}>{entryMode==='free'?'Add photos':'Reference photos (optional)'}</Text>
-          <View style={styles.referenceRow}>
-            {(['outfit', 'fabric'] as ReferenceRole[]).map((role) => {
-              const reference = references.find((item) => item.role === role);
-              const label = role === 'outfit' ? 'Outfit photo' : 'Fabric photo';
-              return (
-                <View key={role} style={styles.referenceSlot}>
-                  {reference ? (
-                    <>
-                      <Image
-                        source={{ uri: reference.uri }}
-                        style={styles.referenceThumb}
-                        resizeMode="cover"
-                        accessibilityLabel={label}
-                      />
-                      <TouchableOpacity
-                        onPress={() =>
-                          setReferences((current) => current.filter((item) => item.role !== role))
-                        }
-                        style={styles.referenceRemove}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${label.toLowerCase()}`}
-                      >
-                        <SvgIcon name="close-circle" size={22} color={colors.textSecondary} />
-                      </TouchableOpacity>
-                      <Text style={styles.referenceLabel}>{label}</Text>
-                    </>
-                  ) : (
-                    <TouchableOpacity
-                      onPress={() => handlePickReference(role)}
-                      style={styles.referenceAdd}
-                      activeOpacity={Opacity.pressed}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${label.toLowerCase()}`}
-                    >
-                      <SvgIcon
-                        name={role === 'outfit' ? 'shirt-outline' : 'color-palette-outline'}
-                        size={20}
-                        color={colors.primary}
-                      />
-                      <Text style={styles.referenceAddText}>Add {label.toLowerCase()}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-
-          </CollapsibleSection>
-
-          <TouchableOpacity
-            onPress={handleGenerate}
-            disabled={generateDisabled}
-            style={[styles.generateBtn, generateDisabled && styles.btnDisabled]}
-            activeOpacity={Opacity.pressed}
-            accessibilityRole="button"
-            accessibilityLabel="Check brief and make 4 samples"
-            accessibilityState={{ disabled: generateDisabled }}
-          >
-            {isGenerating ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <>
-                <SparkleIcon size={16} color={colors.onPrimary} />
-                <Text style={styles.generateBtnText}>{previewBusy ? 'Checking your brief…' : 'Make 4 samples'}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-          {isGenerating && generatingLabel ? (
-            <Text style={styles.progressText}>{generatingLabel}</Text>
-          ) : knownZeroCredits ? (
-            <Text style={styles.progressText}>
-              {formatResetTime(credits?.resetsAt)
-                ? `Daily limit reached — more samples unlock at ${formatResetTime(credits?.resetsAt)}.`
-                : 'Daily limit reached — more samples unlock tomorrow.'}
-            </Text>
-          ) : null}
         </View>
 
         {/* ─── Active concept ─── */}
@@ -1341,6 +1219,249 @@ const TailorStudioScreen: React.FC = () => {
         )}
       </ScrollView>
 
+      <PrimaryBar
+        label={previewBusy ? 'Checking your brief…' : 'Make 4 samples'}
+        onPress={handleGenerate}
+        disabled={generateDisabled}
+        loading={isGenerating}
+        icon="sparkles-outline"
+        caption={
+          isGenerating && generatingLabel
+            ? generatingLabel
+            : knownZeroCredits
+              ? (formatResetTime(credits?.resetsAt)
+                  ? `Daily limit reached — more samples unlock at ${formatResetTime(credits?.resetsAt)}.`
+                  : 'Daily limit reached — more samples unlock tomorrow.')
+              : undefined
+        }
+      />
+
+      {/* ─── Brief option sheets: one decision at a time ─── */}
+      <BottomSheet visible={briefSheet !== null} onClose={() => setBriefSheet(null)} maxHeightRatio={0.88}>
+        {briefSheet === 'outfit' && (
+          <View>
+            <Text style={styles.sheetTitle}>Outfit</Text>
+            <Text style={styles.cardHint}>Pick the outfit, or type your own below.</Text>
+            <View style={styles.chipWrap}>
+              {OUTFIT_TYPES.map((type) => {
+                const active = outfitType.toLowerCase() === type.toLowerCase();
+                return (
+                  <TouchableOpacity key={type} onPress={() => setOutfitType(type)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Outfit ${type}`} accessibilityState={{ selected: active }}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{type}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <BriefField label="Or type the outfit" value={outfitType} onChangeText={setOutfitType} placeholder="e.g. Agbada" styles={styles} colors={colors} isDark={isDark} />
+          </View>
+        )}
+
+        {briefSheet === 'style' && (
+          <View>
+            <Text style={styles.sheetTitle}>Style</Text>
+            <BriefField label="Style detail" value={style} onChangeText={setStyle} placeholder="e.g. three-piece" styles={styles} colors={colors} isDark={isDark} />
+            <Text style={styles.fieldLabel}>Style mood</Text>
+            <View style={styles.chipWrap}>
+              {STYLE_MODES.map((mode) => {
+                const active = styleMode === mode.key;
+                return (
+                  <TouchableOpacity key={mode.key} onPress={() => setStyleMode(mode.key)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Style mode ${mode.label}`} accessibilityState={{ selected: active }}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{mode.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {briefSheet === 'fabric' && !fabricLocked && (
+          <View>
+            <Text style={styles.sheetTitle}>Fabric</Text>
+            {hasFabricPhoto ? <Text style={styles.cardHint}>A fabric photo is attached, so the photo guides the pattern.</Text> : null}
+            <BriefField label="Fabric" value={fabric} onChangeText={setFabric} placeholder="e.g. lace" styles={styles} colors={colors} isDark={isDark} />
+            <Text style={styles.fieldLabel}>Fabrics you have used</Text>
+            <View style={styles.chipWrap}>
+              {fabricChips.map((f) => {
+                const active = fabric.toLowerCase() === f.toLowerCase();
+                return (
+                  <TouchableOpacity key={f} onPress={() => setFabric(f)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Fabric ${f}`} accessibilityState={{ selected: active }}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{f}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {briefSheet === 'colours' && (
+          <View>
+            <Text style={styles.sheetTitle}>Colours</Text>
+            <Text style={styles.cardHint}>Choose a main colour, then an accent for embroidery and trims. Extra is optional.</Text>
+            <View style={styles.chipWrap}>
+              {(['main', 'accent', 'extra'] as const).map((role) => (
+                <TouchableOpacity key={role} onPress={() => setColourRole(role)} style={[styles.chip, colourRole === role && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`${role} colour${colours[role] ? `: ${colours[role]}` : ''}`} accessibilityState={{ selected: colourRole === role }}>
+                  <Text style={[styles.chipText, colourRole === role && styles.chipTextActive]}>
+                    {role === 'main' ? 'Main' : role === 'accent' ? 'Accent' : 'Extra'}{colours[role] ? `: ${colours[role]}` : ''}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              {!!colours[colourRole] && (
+                <TouchableOpacity onPress={() => setColours((c) => ({ ...c, [colourRole]: undefined }))} style={styles.chip} accessibilityRole="button" accessibilityLabel={`Clear ${colourRole} colour`}>
+                  <Text style={styles.chipText}>Clear</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            <View style={styles.swatchWrap}>
+              {COLOUR_SWATCHES.map((sw) => {
+                const active = colours[colourRole] === sw.name;
+                return (
+                  <TouchableOpacity key={sw.name} onPress={() => setColours((c) => ({ ...c, [colourRole]: sw.name }))} style={[styles.swatch, active && styles.swatchActive]} accessibilityRole="button" accessibilityLabel={`${colourRole} colour ${sw.name}`} accessibilityState={{ selected: active }}>
+                    <View style={[styles.swatchDot, { backgroundColor: sw.hex }]} />
+                    <Text style={styles.swatchText}>{sw.name}</Text>
+                    {active ? <SvgIcon name="checkmark" size={16} color={colors.primary} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={styles.fieldRow}>
+              <View style={{ flex: 1 }}>
+                <BriefField label="Custom colour name" value={customColour} onChangeText={setCustomColour} placeholder="e.g. champagne gold" styles={styles} colors={colors} isDark={isDark} />
+              </View>
+              <TouchableOpacity onPress={() => { if (customColour.trim()) { setColours((c) => ({ ...c, [colourRole]: customColour.trim() })); setCustomColour(''); } }} style={styles.smallBtn} accessibilityRole="button" accessibilityLabel="Use custom colour">
+                <Text style={styles.smallBtnText}>Use</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {briefSheet === 'placement' && (
+          <View>
+            <Text style={styles.sheetTitle}>Where should the design sit?</Text>
+            <Text style={styles.cardHint}>Add up to 3 design placements. The samples will follow them.</Text>
+            {placements.length === 0 ? (
+              <Text style={styles.emptyText}>No placement yet — the design will spread naturally.</Text>
+            ) : null}
+            {placements.map((pl, idx) => (
+              <View key={idx} style={styles.placementCard}>
+                <View style={styles.cardHeaderRow}>
+                  <Text style={styles.cardTitle}>Placement {idx + 1}</Text>
+                  <TouchableOpacity onPress={() => setPlacements((ps) => ps.filter((_, i) => i !== idx))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Remove placement ${idx + 1}`}>
+                    <SvgIcon name="trash-outline" size={18} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.fieldLabel}>Zone</Text>
+                <View style={styles.chipWrap}>{PLACEMENT_ZONES.map((z) => (
+                  <TouchableOpacity key={z} onPress={() => setPlacements((ps) => ps.map((x, i) => (i === idx ? { ...x, zone: z } : x)))} style={[styles.chip, pl.zone === z && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Zone ${z}`} accessibilityState={{ selected: pl.zone === z }}><Text style={[styles.chipText, pl.zone === z && styles.chipTextActive]}>{z}</Text></TouchableOpacity>))}</View>
+                <Text style={styles.fieldLabel}>Design</Text>
+                <View style={styles.chipWrap}>{PLACEMENT_MOTIFS.map((m) => (
+                  <TouchableOpacity key={m} onPress={() => setPlacements((ps) => ps.map((x, i) => (i === idx ? { ...x, motif: m } : x)))} style={[styles.chip, pl.motif === m && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Design ${m}`} accessibilityState={{ selected: pl.motif === m }}><Text style={[styles.chipText, pl.motif === m && styles.chipTextActive]}>{m}</Text></TouchableOpacity>))}</View>
+                <Text style={styles.fieldLabel}>Strength</Text>
+                <View style={styles.chipWrap}>{PLACEMENT_INTENSITIES.map((v) => (
+                  <TouchableOpacity key={v} onPress={() => setPlacements((ps) => ps.map((x, i) => (i === idx ? { ...x, intensity: v } : x)))} style={[styles.chip, pl.intensity === v && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Strength ${v}`} accessibilityState={{ selected: pl.intensity === v }}><Text style={[styles.chipText, pl.intensity === v && styles.chipTextActive]}>{v[0].toUpperCase() + v.slice(1)}</Text></TouchableOpacity>))}</View>
+              </View>
+            ))}
+            {placements.length < 3 && (
+              <TouchableOpacity onPress={() => setPlacements((ps) => [...ps, { zone: 'Front chest', motif: 'Embroidery', intensity: 'balanced' }])} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Add a design placement">
+                <SvgIcon name="add-outline" size={16} color={colors.primary} /><Text style={styles.secondaryBtnText}>Add placement</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {briefSheet === 'occasion' && (
+          <View>
+            <Text style={styles.sheetTitle}>Occasion</Text>
+            <View style={styles.chipWrap}>
+              {['Wedding', 'Owambe party', 'Church', 'Office', 'Naming ceremony', 'Casual', 'Photoshoot'].map((occ) => {
+                const active = occasion.toLowerCase() === occ.toLowerCase();
+                return (
+                  <TouchableOpacity key={occ} onPress={() => setOccasion(active ? '' : occ)} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={`Occasion ${occ}`} accessibilityState={{ selected: active }}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{occ}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <BriefField label="Or type the occasion" value={occasion} onChangeText={setOccasion} placeholder="e.g. wedding guest" styles={styles} colors={colors} isDark={isDark} />
+          </View>
+        )}
+
+        {briefSheet === 'photos' && (
+          <View>
+            <Text style={styles.sheetTitle}>{entryMode === 'free' ? 'Add photos' : 'Reference photos'}</Text>
+            <Text style={styles.cardHint}>A fabric photo keeps the real pattern. An outfit photo shows the style to follow.</Text>
+            <View style={styles.referenceRow}>
+              {(['outfit', 'fabric'] as ReferenceRole[]).map((role) => {
+                const reference = references.find((item) => item.role === role);
+                const label = role === 'outfit' ? 'Outfit photo' : 'Fabric photo';
+                return (
+                  <View key={role} style={styles.referenceSlot}>
+                    {reference ? (
+                      <>
+                        <Image source={{ uri: reference.uri }} style={styles.referenceThumb} resizeMode="cover" accessibilityLabel={label} />
+                        <TouchableOpacity onPress={() => setReferences((current) => current.filter((item) => item.role !== role))} style={styles.referenceRemove} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Remove ${label.toLowerCase()}`}>
+                          <SvgIcon name="close-circle" size={22} color={colors.textSecondary} />
+                        </TouchableOpacity>
+                        <Text style={styles.referenceLabel}>{label}</Text>
+                      </>
+                    ) : (
+                      <TouchableOpacity onPress={() => handlePickReference(role)} style={styles.referenceAdd} activeOpacity={Opacity.pressed} accessibilityRole="button" accessibilityLabel={`Add ${label.toLowerCase()}`}>
+                        <SvgIcon name={role === 'outfit' ? 'shirt-outline' : 'color-palette-outline'} size={20} color={colors.primary} />
+                        <Text style={styles.referenceAddText}>Add {label.toLowerCase()}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {briefSheet === 'notes' && (
+          <View>
+            <Text style={styles.sheetTitle}>Notes for the design</Text>
+            <TextInput
+              style={[styles.input, styles.notesInput]}
+              placeholder="e.g. gold embroidery on the collar, no pocket square"
+              placeholderTextColor={colors.textTertiary}
+              selectionColor={colors.primary}
+              keyboardAppearance={isDark ? 'dark' : 'light'}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              accessibilityLabel="Notes for the design"
+            />
+            <Text style={styles.privacyLine}>Customer name and phone number are never sent with the brief.</Text>
+          </View>
+        )}
+
+        {briefSheet === 'fit' && (
+          <View>
+            <Text style={styles.sheetTitle}>Fit guidance</Text>
+            {fitLanguage ? (
+              <>
+                <Text style={styles.cardHint}>This shape guidance comes from saved measurements. Raw numbers are never sent.</Text>
+                <View style={styles.fitBox}>
+                  <Text style={styles.fitLabel}>Sent with the brief</Text>
+                  <Text style={styles.fitText}>{fitLanguage}</Text>
+                </View>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>No saved measurements for this customer yet, so no fit guidance is sent. Add measurements on the customer record and it will appear here.</Text>
+            )}
+          </View>
+        )}
+
+        <TouchableOpacity
+          onPress={() => setBriefSheet(null)}
+          style={styles.sheetDoneBtn}
+          activeOpacity={Opacity.pressed}
+          accessibilityRole="button"
+          accessibilityLabel="Done with this option"
+        >
+          <Text style={styles.generateBtnText}>Done</Text>
+        </TouchableOpacity>
+      </BottomSheet>
+
       <OptionsSheet
         visible={sampleMenuOpen}
         onClose={() => setSampleMenuOpen(false)}
@@ -1487,6 +1608,84 @@ const TailorStudioScreen: React.FC = () => {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
+/**
+ * One brief decision as a calm option row: icon, label, current value,
+ * chevron. Tapping opens that decision's bottom sheet — the brief screen
+ * itself holds no chip walls, swatch grids or text fields.
+ */
+const BriefOptionRow: React.FC<{
+  icon: string;
+  label: string;
+  value: string;
+  muted?: boolean;
+  locked?: boolean;
+  last?: boolean;
+  colourDots?: string[];
+  photoUris?: string[];
+  onPress?: () => void;
+  styles: ReturnType<typeof createStyles>;
+  colors: ColorPalette;
+}> = ({ icon, label, value, muted, locked, last, colourDots, photoUris, onPress, styles, colors }) => {
+  const content = (
+    <>
+      <View style={styles.optionIcon}>
+        <SvgIcon name={icon} size={20} color={colors.primary} />
+      </View>
+      <View style={styles.optionText}>
+        <Text style={styles.optionLabel}>{label}</Text>
+        <View style={styles.optionValueRow}>
+          {colourDots && colourDots.length > 0 ? (
+            <View style={styles.optionDots}>
+              {colourDots.map((hex, i) => (
+                <View key={`${hex}-${i}`} style={[styles.optionDot, { backgroundColor: hex }]} />
+              ))}
+            </View>
+          ) : null}
+          {photoUris && photoUris.length > 0 ? (
+            <View style={styles.optionDots}>
+              {photoUris.map((uri) => (
+                <Image key={uri} source={{ uri }} style={styles.optionThumb} resizeMode="cover" />
+              ))}
+            </View>
+          ) : null}
+          <Text
+            style={[styles.optionValue, muted && styles.optionValueMuted]}
+            numberOfLines={2}
+          >
+            {value}
+          </Text>
+        </View>
+      </View>
+      {locked ? (
+        <SvgIcon name="lock-closed-outline" size={18} color={colors.textTertiary} />
+      ) : (
+        <SvgIcon name="chevron-forward-outline" size={18} color={colors.textTertiary} />
+      )}
+    </>
+  );
+  if (locked || !onPress) {
+    return (
+      <View
+        style={[styles.optionRow, last && styles.optionRowLast]}
+        accessibilityLabel={`${label}: ${value}`}
+      >
+        {content}
+      </View>
+    );
+  }
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[styles.optionRow, last && styles.optionRowLast]}
+      activeOpacity={Opacity.pressed}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}. Tap to change.`}
+    >
+      {content}
+    </TouchableOpacity>
+  );
+};
+
 const BriefField: React.FC<{
   label: string;
   value: string;
@@ -1525,6 +1724,46 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       marginTop: Spacing.sm,
     },
     content: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.xxxl },
+
+    // Brief option rows — one decision per row, sheets hold the controls.
+    briefSummary: {
+      fontSize: Typography.lg, lineHeight: 26, fontWeight: Typography.semibold,
+      color: colors.textPrimary, marginTop: Spacing.sm,
+    },
+    samplesChip: {
+      flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: Spacing.xs,
+      backgroundColor: colors.primaryFaint, borderRadius: Radius.full,
+      paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, marginTop: Spacing.md,
+    },
+    samplesChipText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary },
+    optionList: { marginTop: Spacing.lg },
+    optionRow: {
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+      minHeight: 64, paddingVertical: Spacing.md,
+      borderBottomWidth: 1, borderBottomColor: colors.borderLight,
+    },
+    optionRowLast: { borderBottomWidth: 0 },
+    optionIcon: {
+      width: 40, height: 40, borderRadius: Radius.full,
+      alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryFaint,
+    },
+    optionText: { flex: 1 },
+    optionLabel: { fontSize: Typography.base, fontWeight: Typography.semibold, color: colors.textPrimary, lineHeight: 20 },
+    optionValueRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: 2 },
+    optionValue: { flex: 1, fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 18 },
+    optionValueMuted: { color: colors.textTertiary },
+    optionDots: { flexDirection: 'row', gap: 4 },
+    optionDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
+    optionThumb: { width: 24, height: 24, borderRadius: Radius.sm, backgroundColor: colors.borderLight },
+    sheetTitle: {
+      fontSize: Typography.lg, fontWeight: Typography.bold,
+      color: colors.textPrimary, marginBottom: Spacing.sm,
+    },
+    sheetDoneBtn: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+      backgroundColor: colors.primary, minHeight: ScreenLayout.primaryMinHeight,
+      borderRadius: Radius.lg, marginTop: Spacing.lg, ...shadow.sm,
+    },
 
     briefPreviewText: { fontSize: Typography.md, lineHeight: 24, color: colors.textPrimary, marginBottom: Spacing.md },
     previewEditBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm },
@@ -1654,14 +1893,11 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     historySubtitle: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: 2 },
     compareLink: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
 
-    lockedField:{flexDirection:'row',alignItems:'center',gap:Spacing.sm,minHeight:52,borderRadius:Radius.lg,backgroundColor:colors.primaryFaint,paddingHorizontal:Spacing.base,paddingVertical:Spacing.sm},
-    lockedFieldText:{flex:1,fontSize:Typography.base,fontWeight:Typography.semibold,color:colors.textPrimary},
-    fromPhotoChip:{fontSize:Typography.xs,fontWeight:Typography.semibold,color:colors.primary},
     swatchWrap:{flexDirection:'row',flexWrap:'wrap',gap:Spacing.sm,marginBottom:Spacing.xs},
-    swatch:{flexBasis:'30%',flexGrow:1,minHeight:52,flexDirection:'row',alignItems:'center',gap:Spacing.sm,borderRadius:Radius.lg,backgroundColor:colors.surface,paddingHorizontal:Spacing.sm,paddingVertical:Spacing.sm},
+    swatch:{flexBasis:'47%',flexGrow:1,minHeight:56,flexDirection:'row',alignItems:'center',gap:Spacing.sm,borderRadius:Radius.lg,backgroundColor:colors.surface,paddingHorizontal:Spacing.md,paddingVertical:Spacing.sm},
     swatchActive:{backgroundColor:colors.primaryFaint},
     swatchDot:{width:24,height:24,borderRadius:12,borderWidth:1,borderColor:colors.border},
-    swatchText:{flex:1,fontSize:Typography.xs,fontWeight:Typography.semibold,color:colors.textPrimary},
+    swatchText:{flex:1,fontSize:Typography.sm,lineHeight:18,fontWeight:Typography.semibold,color:colors.textPrimary},
     smallBtn:{alignSelf:'flex-end',minHeight:TouchTarget.minimum,justifyContent:'center',paddingHorizontal:Spacing.md,marginBottom:Spacing.xs},
     smallBtnText:{color:colors.primary,fontWeight:Typography.semibold},
     placementCard:{paddingVertical:Spacing.md,marginBottom:Spacing.md,borderBottomWidth:1,borderBottomColor:colors.borderLight},

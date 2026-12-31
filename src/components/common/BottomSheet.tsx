@@ -16,6 +16,7 @@ import {
   StyleSheet,
   Dimensions,
   ScrollView,
+  PanResponder,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -40,6 +41,27 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
+  // Swipe down on the drag handle to dismiss (back button and overlay tap
+  // already dismiss via onRequestClose / overlay press).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const handlePan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_evt, gesture) => gesture.dy > 8,
+      onPanResponderMove: (_evt, gesture) => {
+        if (gesture.dy > 0) translateY.setValue(gesture.dy);
+      },
+      onPanResponderRelease: (_evt, gesture) => {
+        if (gesture.dy > 64 || gesture.vy > 0.6) {
+          onCloseRef.current();
+        } else {
+          Animated.spring(translateY, {
+            toValue: 0, useNativeDriver: true, tension: 65, friction: 11,
+          }).start();
+        }
+      },
+    })
+  ).current;
   // Track whether the Modal itself should be mounted, separate from `visible`,
   // so the close animation can finish playing before the Modal unmounts.
   const [mounted, setMounted] = React.useState(visible);
@@ -79,7 +101,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             shadow.lg,
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          <View {...handlePan.panHandlers} style={styles.handleTouch} accessibilityLabel="Drag down to close">
+            <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          </View>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Spacing.base }}>
             {children}
           </ScrollView>
@@ -100,11 +124,16 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.xxl,
     paddingTop: Spacing.sm,
   },
+  handleTouch: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
   handle: {
     width: 40,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: Spacing.md,
   },
 });

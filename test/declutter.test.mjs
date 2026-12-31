@@ -81,3 +81,22 @@ test('scratch pad editor toolbar overflows into More formatting', () => {
   assert.match(scratch, /More formatting/);
   assert.match(scratch, /OptionsSheet/);
 });
+
+test('studio brief is option rows + sheets, no standing chip walls', () => {
+  const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
+  assert.match(studio, /BriefOptionRow/, 'brief decisions are option rows');
+  for (const sheet of ['outfit', 'style', 'fabric', 'colours', 'placement', 'occasion', 'photos', 'notes', 'fit']) {
+    assert.match(studio, new RegExp(`setBriefSheet\\('${sheet}'\\)`), `${sheet} row opens its sheet`);
+    assert.match(studio, new RegExp(`briefSheet === '${sheet}'`), `${sheet} sheet exists`);
+  }
+  assert.match(studio, /<PrimaryBar[\s\S]*?Make 4 samples/, 'one sticky primary');
+  assert.match(studio, /Locked to the customer/, 'job fabric stays locked');
+  assert.doesNotMatch(studio, /More detail/, 'no folded chip-wall section on the brief');
+  assert.doesNotMatch(studio, /placementsOpen/, 'placement lives in its sheet, not inline');
+  // Swatch names must never ellipsize ("Champagne gold" stays readable).
+  assert.doesNotMatch(studio, /swatchText[^>]*numberOfLines=\{1\}/);
+  assert.match(studio, /flexBasis:'47%'/, 'swatches get two readable columns');
+  const sheet = read('src/components/common/BottomSheet.tsx');
+  assert.match(sheet, /PanResponder/, 'sheets swipe to dismiss');
+  assert.match(sheet, /onRequestClose=\{onClose\}/, 'sheets dismiss on back');
+});
