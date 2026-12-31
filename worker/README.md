@@ -220,3 +220,45 @@ cd worker
 node --test          # unit tests with mocked AI + KV (no network)
 npx wrangler dev     # local dev server (Workers AI calls need a logged-in account)
 ```
+
+## Prompt refiner (Phase A)
+
+`POST /v1/refine` (pilot auth) `{brief, editInstruction?}` →
+`{refined:{construction,fabric,details,negatives,plainSummary}, plainSummary,
+refinerUsed, cacheHit}`. `/v1/design` runs the refiner internally and adds
+`refinedSummary`, `refinerUsed`, `refinerCacheHit`, `referenceUsed` to its
+response (extra fields only; v1.0.3 app unaffected). Pipeline: Nigerian
+glossary detection → small Workers AI text model
+(`@cf/meta/llama-3.1-8b-instruct-fp8-fast`, fallback `@cf/openai/gpt-oss-20b`;
+the plan's qwen3-30b/llama-3.2-3b were deprecated 2026-11-20) → deterministic
+validator (style negatives, Western exception, PII scrub) → image prompt.
+Any refiner failure falls back to the glossary prompt; generation never
+blocks. Identical briefs are KV-cached 7 days. Metrics counters in KV:
+`metrics:YYYY-MM-DD:refinements|fallbacks|cache_hits|generations`.
+
+## Reference gallery (Phase B)
+
+Private admin-curated Nigerian design references feeding generation.
+Metadata in D1 (`tailorbook-studio-gallery`, schema `migrations/0001_gallery.sql`),
+images in R2 when bound (`GALLERY_R2`) else KV fallback
+(`gallery-img:gallery/<id>/reference`). R2 must first be enabled in the
+Cloudflare dashboard; then create bucket `tailorbook-studio-gallery` and
+uncomment the `[[r2_buckets]]` block in `wrangler.toml`.
+
+- Admin page: `GET /admin` (token-gated API). Set the secret first:
+  Cloudflare dashboard → Workers & Pages → tailorbook-studio → Settings →
+  Variables and Secrets → Add → Secret `ADMIN_TOKEN` → Deploy. Until then
+  admin API returns `503 setup_required` with those instructions.
+- Admin API: `GET/POST /admin/api/designs`, `PATCH /admin/api/designs/:id`,
+  `POST /admin/api/designs/:id/approve|retire`, `GET .../:id/image`,
+  `GET /admin/api/taxonomy`. Rights status (+ source URL for licensed stock,
+  consent ref for tailor-submitted) is required before approval; retire
+  purges images and keeps a tombstone.
+- Internal: `POST /v1/references/match`, `POST /v1/feedback`
+  `{referenceId, outcome: approved|rejected|iterated}` (pilot auth).
+- Retrieval: brief tags (glossary) → best approved reference by
+  style/fabric/occasion/quality/feedback score → passed as style-reference
+  image. Input priority (max 4): parent > fabric > gallery style > outfit.
+  Response carries `referenceUsed` id only, never a URL.
+- Seeding: `node scripts/seed-gallery.mjs` (own samples + licensed Pexels,
+  derivative <512px; see gallery-seed manifest for rights per image).

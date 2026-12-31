@@ -378,7 +378,7 @@ test('provider failure on all images: 502 and charges nothing', async () => {
   assert.equal(res.status, 502);
   const json = await res.json();
   assert.equal(json.error, 'provider_failure');
-  assert.equal(env.STUDIO_KV.store.size, 0, 'no KV charge on total failure');
+  assert.equal([...env.STUDIO_KV.store.keys()].filter((k) => k.startsWith('usage:')).length, 0, 'no usage charge on total failure');
 });
 
 test('partial provider failure: charges only successes, reports failures', async () => {

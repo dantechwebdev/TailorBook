@@ -22,3 +22,18 @@ PER_TAILOR_DAILY_CAP = "24"
 
 [observability]
 enabled = true
+
+# Reference gallery metadata -> env.DB
+[[d1_databases]]
+binding = "DB"
+database_name = "tailorbook-studio-gallery"
+database_id = "1eb9d99a-a6b3-4dc8-9b65-f29d9375870f"
+
+# Reference gallery images -> env.GALLERY_R2 (enable R2 in dashboard first,
+# then uncomment; until then gallery images fall back to STUDIO_KV storage)
+# [[r2_buckets]]
+# binding = "GALLERY_R2"
+# bucket_name = "tailorbook-studio-gallery"
+
+# Admin gallery token is a secret, not a var:
+#   npx wrangler secret put ADMIN_TOKEN

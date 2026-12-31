@@ -14,6 +14,13 @@
 // defensively in extractImage() below.
 
 import { nigerianPromptHardening } from './nigerianStyles.js';
+import { refineBrief, bumpMetric } from './refiner.js';
+import {
+  STYLE_TAXONOMY, FABRIC_TAXONOMY, ensureSchema, createDesign, getDesign,
+  listDesigns, setDesignStatus, updateDesign, matchReference,
+  recordFeedback, applyReferencePriority, getImage,
+} from './gallery.js';
+import { ADMIN_HTML } from './adminPage.js';
 
 export const MODEL_ID = '@cf/black-forest-labs/flux-2-klein-4b';
 export const SERVICE_NAME = 'tailorbook-studio';
@@ -301,8 +308,10 @@ const PRESENTATION =
  * options: { editInstruction, hasParentImage, referenceRoles: [] }
  */
 export function buildPrompt(brief = {}, options = {}) {
-  const { editInstruction, hasParentImage = false, referenceRoles = [] } =
-    options;
+  const {
+    editInstruction, hasParentImage = false, referenceRoles = [],
+    refinedFragment = '', referenceNotes = '',
+  } = options;
   const parts = [];
 
   // Nigerian style glossary hardening (Western Shirt/Trouser/Suit exempt
@@ -322,8 +331,11 @@ export function buildPrompt(brief = {}, options = {}) {
       `Edit the reference design sample: ${instruction}. ` +
         'Change only this; keep fabric pattern, colours, silhouette and all other details identical.',
     );
-    if (hardeningText) parts.push(hardeningText);
-    if (negativeText) parts.push(negativeText);
+    if (refinedFragment) parts.push(refinedFragment);
+    else {
+      if (hardeningText) parts.push(hardeningText);
+      if (negativeText) parts.push(negativeText);
+    }
   } else {
     parts.push('Tailoring design concept sample.');
     for (const [field, label] of BRIEF_FIELDS) {
@@ -332,8 +344,11 @@ export function buildPrompt(brief = {}, options = {}) {
         parts.push(`${label}: ${cleanText(value)}.`);
       }
     }
-    if (hardeningText) parts.push(hardeningText);
-    if (negativeText) parts.push(negativeText);
+    if (refinedFragment) parts.push(refinedFragment);
+    else {
+      if (hardeningText) parts.push(hardeningText);
+      if (negativeText) parts.push(negativeText);
+    }
     if (editInstruction) {
       parts.push(`Requested change: ${cleanText(editInstruction)}.`);
     }
@@ -343,14 +358,17 @@ export function buildPrompt(brief = {}, options = {}) {
     const roleText = referenceRoles
       .map((role, i) => {
         const index = i + (hasParentImage ? 1 : 0);
-        return role === 'fabric'
-          ? `image ${index} shows the fabric pattern and colours to use`
-          : `image ${index} shows the outfit style and silhouette to follow`;
+        if (role === 'fabric') return `image ${index} shows the fabric pattern and colours to use`;
+        if (role === 'style-reference') return `image ${index} is a Nigerian style reference: follow its construction and silhouette, change fabric pattern, colours and details per the brief, do not reproduce the exact design`;
+        return `image ${index} shows the outfit style and silhouette to follow`;
       })
       .join('; ');
     parts.push(`Reference images: ${roleText}.`);
   }
 
+  if (referenceNotes) {
+    parts.push(`Reference construction notes: ${cleanText(referenceNotes).slice(0, 400)}.`);
+  }
   parts.push(PRESENTATION);
   return parts.join(' ');
 }
@@ -517,6 +535,7 @@ export function validateDesignBody(body) {
   let parentImage = null;
   if (hasParent) {
     parentImage = validateImage(body.parentImage, 'parentImage');
+    parentImage.role = 'parent';
     inputImages.push(parentImage);
   }
 
@@ -746,11 +765,6 @@ export async function handleDesign(request, env, now = new Date()) {
   }
 
   const design = validateDesignBody(body);
-  const prompt = buildPrompt(design.brief, {
-    editInstruction: design.editInstruction,
-    hasParentImage: design.hasParentImage,
-    referenceRoles: design.referenceRoles,
-  });
 
   const { keys, usedToday, globalUsedToday } = await readUsage(
     env,
@@ -779,6 +793,31 @@ export async function handleDesign(request, env, now = new Date()) {
     });
   }
 
+  // Refiner + gallery reference (both fail-soft: generation never blocks).
+  let refinement = null;
+  try {
+    refinement = await refineBrief(env, {
+      brief: design.brief, editInstruction: design.editInstruction,
+    }, { now });
+  } catch { refinement = null; }
+  let reference = null;
+  try {
+    await ensureSchema(env);
+    reference = await matchReference(env, design.brief, design.editInstruction || '');
+  } catch { reference = null; }
+  const prioritized = applyReferencePriority(
+    design.inputImages, reference?.image || null,
+  );
+  const inputImages = prioritized.images;
+  const referenceUsed = prioritized.galleryUsed && reference ? reference.design.id : null;
+  const prompt = buildPrompt(design.brief, {
+    editInstruction: design.editInstruction,
+    hasParentImage: design.hasParentImage,
+    referenceRoles: inputImages.filter((i) => i.role !== 'parent').map((i) => i.role),
+    refinedFragment: refinement?.ok ? refinement.promptFragment : '',
+    referenceNotes: referenceUsed ? reference.design.construction_notes : '',
+  });
+
   // Honest partial generation: if fewer credits remain than requested,
   // generate only what the remaining credits allow.
   const toGenerate = Math.min(design.count, remaining);
@@ -788,7 +827,7 @@ export async function handleDesign(request, env, now = new Date()) {
       generateOne(env, {
         prompt,
         dimensions: design.dimensions,
-        inputImages: design.inputImages,
+        inputImages,
         seed: seedForIndex(baseSeed, i),
       }),
     ),
@@ -829,10 +868,157 @@ export async function handleDesign(request, env, now = new Date()) {
     now,
   });
 
-  const payload = { images, prompt, credits };
+  bumpMetric(env, 'generations', now).catch(() => {});
+  const payload = {
+    images, prompt, credits,
+    refinedSummary: refinement?.refined?.plainSummary || null,
+    refinerUsed: Boolean(refinement?.ok),
+    refinerCacheHit: Boolean(refinement?.cacheHit),
+    referenceUsed,
+  };
+  if (refinement && !refinement.ok) payload.refinerFallback = refinement.fallbackReason || 'fallback';
   if (images.length < design.count) payload.partial = true;
   if (failures > 0) payload.failures = failures;
   return jsonResponse(200, payload);
+}
+
+
+async function readJsonBody(request) {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+    throw validationError('Request body is too large.');
+  }
+  try { return JSON.parse(text); } catch {
+    throw validationError('Request body must be valid JSON.');
+  }
+}
+
+export async function handleRefine(request, env, now = new Date()) {
+  requireAuth(request, env);
+  const body = await readJsonBody(request);
+  rejectPiiFields(body, 'the request body');
+  const brief = validateBrief(body.brief, { required: false });
+  let editInstruction;
+  if (typeof body.editInstruction === 'string' && body.editInstruction.trim()) {
+    if (body.editInstruction.length > 1000) throw validationError('editInstruction must be at most 1000 characters.');
+    editInstruction = body.editInstruction.trim();
+  }
+  if (Object.keys(brief).length === 0 && !editInstruction) {
+    throw validationError('Describe the design in brief, or send an editInstruction.');
+  }
+  const refinement = await refineBrief(env, { brief, editInstruction }, { now });
+  return jsonResponse(200, {
+    refined: refinement.refined,
+    plainSummary: refinement.refined?.plainSummary || null,
+    refinerUsed: Boolean(refinement.ok),
+    cacheHit: Boolean(refinement.cacheHit),
+    ...(refinement.ok ? {} : { refinerFallback: refinement.fallbackReason || 'fallback' }),
+  });
+}
+
+export async function handleFeedback(request, env, now = new Date()) {
+  const tailorId = requireAuth(request, env);
+  const body = await readJsonBody(request);
+  await ensureSchema(env).catch(() => {});
+  const result = await recordFeedback(env, {
+    referenceId: String(body.referenceId || ''), tailorId,
+    outcome: String(body.outcome || ''), now,
+  });
+  if (!result.ok) throw validationError(result.reason);
+  return jsonResponse(200, { ok: true });
+}
+
+export async function handleReferenceMatch(request, env) {
+  requireAuth(request, env);
+  const body = await readJsonBody(request);
+  rejectPiiFields(body, 'the request body');
+  const brief = validateBrief(body.brief, { required: false });
+  await ensureSchema(env).catch(() => {});
+  const reference = await matchReference(env, brief, body.editInstruction || '').catch(() => null);
+  if (!reference) return jsonResponse(200, { reference: null });
+  return jsonResponse(200, {
+    reference: {
+      id: reference.design.id,
+      constructionNotes: reference.design.construction_notes,
+      styleTags: reference.design.styleTags,
+      fabricTags: reference.design.fabricTags,
+    },
+  });
+}
+
+// --- Admin (reference gallery) -------------------------------------------
+export function requireAdmin(request, env) {
+  if (!env?.ADMIN_TOKEN) {
+    throw new HttpError(503, 'setup_required',
+      'Admin is not set up yet. In the Cloudflare dashboard: Workers & Pages → tailorbook-studio → Settings → Variables and Secrets → Add → type Secret, name ADMIN_TOKEN, value = a strong password you choose → Deploy. Then reload /admin and enter that value.');
+  }
+  const header = request.headers.get('Authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  if (!match || !timingSafeEqual(match[1].trim(), env.ADMIN_TOKEN)) {
+    throw new HttpError(401, 'unauthorized', 'Valid admin token required.');
+  }
+}
+
+export async function handleAdmin(request, env, pathname, now = new Date()) {
+  if (pathname === '/admin' || pathname === '/admin/') {
+    return new Response(ADMIN_HTML, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  requireAdmin(request, env);
+  await ensureSchema(env).catch(() => {});
+  const url = new URL(request.url);
+
+  if (pathname === '/admin/api/taxonomy' && request.method === 'GET') {
+    return jsonResponse(200, { style: STYLE_TAXONOMY, fabric: FABRIC_TAXONOMY });
+  }
+  if (pathname === '/admin/api/designs' && request.method === 'GET') {
+    const designs = await listDesigns(env, { status: url.searchParams.get('status') || undefined });
+    return jsonResponse(200, { designs });
+  }
+  if (pathname === '/admin/api/designs' && request.method === 'POST') {
+    const body = await readJsonBody(request);
+    const mimeType = ALLOWED_MIME_TYPES.has(body.mimeType) ? body.mimeType : 'image/jpeg';
+    if (typeof body.referenceBase64 !== 'string') throw validationError('referenceBase64 is required.');
+    const referenceBytes = decodeBase64(body.referenceBase64, 'reference image');
+    const originalBytes = typeof body.originalBase64 === 'string'
+      ? decodeBase64(body.originalBase64, 'original image') : null;
+    const result = await createDesign(env, body, { originalBytes, referenceBytes, mimeType, now });
+    if (!result.ok) throw validationError(result.errors.join('; '));
+    return jsonResponse(201, { ok: true, id: result.id, status: 'draft' });
+  }
+  const m = /^\/admin\/api\/designs\/([^/]+)(?:\/(approve|retire|image))?$/.exec(pathname);
+  if (m) {
+    const [, id, action] = m;
+    if (action === 'image' && request.method === 'GET') {
+      const design = await getDesign(env, id);
+      if (!design?.image_ref_key) throw new HttpError(404, 'not_found', 'No image for this design.');
+      const image = await getImage(env, design.image_ref_key);
+      if (!image) throw new HttpError(404, 'not_found', 'Image missing from storage.');
+      return new Response(image.bytes, {
+        status: 200,
+        headers: { 'Content-Type': design.image_mime || image.mimeType, 'Cache-Control': 'no-store' },
+      });
+    }
+    if ((action === 'approve' || action === 'retire') && request.method === 'POST') {
+      const result = await setDesignStatus(env, id, action === 'approve' ? 'approved' : 'retired', now);
+      if (!result.ok) throw validationError(result.reason);
+      return jsonResponse(200, { ok: true, id, status: action === 'approve' ? 'approved' : 'retired' });
+    }
+    if (!action && request.method === 'PATCH') {
+      const body = await readJsonBody(request);
+      const result = await updateDesign(env, id, body, now);
+      if (!result.ok) throw validationError(result.reason || (result.errors || []).join('; '));
+      return jsonResponse(200, { ok: true, id });
+    }
+    if (!action && request.method === 'GET') {
+      const design = await getDesign(env, id);
+      if (!design) throw new HttpError(404, 'not_found', 'Design not found.');
+      return jsonResponse(200, { design });
+    }
+  }
+  throw new HttpError(404, 'not_found', `No admin route for ${pathname}.`);
 }
 
 export async function handleRequest(request, env, now = new Date()) {
@@ -870,6 +1056,22 @@ export async function handleRequest(request, env, now = new Date()) {
         );
       }
       return await handleDesign(request, env, now);
+    }
+
+    if (pathname === '/v1/refine') {
+      if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST for /v1/refine.');
+      return await handleRefine(request, env, now);
+    }
+    if (pathname === '/v1/feedback' || pathname === '/v1/references/feedback') {
+      if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST for feedback.');
+      return await handleFeedback(request, env, now);
+    }
+    if (pathname === '/v1/references/match') {
+      if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST for /v1/references/match.');
+      return await handleReferenceMatch(request, env);
+    }
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+      return await handleAdmin(request, env, pathname, now);
     }
 
     throw new HttpError(404, 'not_found', `No route for ${pathname}.`);
