@@ -364,7 +364,7 @@ const AccountScreen: React.FC = () => {
           <SettingRow label="Privacy" subtitle="Where your records live" styles={styles} Colors={Colors} onPress={() => navigation.navigate('PrivacyScreen')} />
         </CollapsibleSection>
 
-        <Text style={styles.versionText}>TailorBook v1.0.4 · Made for African tailors and designers</Text>
+        <Text style={styles.versionText}>TailorBook v1.0.5 · Made for African tailors and designers</Text>
         <View style={{ height: Spacing.xxxl }} />
       </ScrollView>
 

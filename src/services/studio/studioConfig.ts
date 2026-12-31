@@ -98,7 +98,7 @@ let connectInFlight: Promise<StudioConnection> | null = null;
 
 async function registerDevice(): Promise<StudioConnection> {
   const deviceId = await getOrCreateDeviceId();
-  const appVersion = '1.0.4';
+  const appVersion = '1.0.5';
   const response = await fetch(`${STUDIO_SERVICE_URL}/v1/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
