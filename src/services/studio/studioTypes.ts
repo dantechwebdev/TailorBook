@@ -71,6 +71,10 @@ export interface GenerateDesignResult {
   images: StudioGeneratedImageData[];
   prompt: string;
   credits: StudioCredits;
+  /** Plain-language summary of how Studio understood the brief. */
+  refinedSummary?: string;
+  /** True when a saved style example guided these samples. */
+  referenceUsed?: boolean;
   /** True when fewer images than requested came back. */
   partial?: boolean;
   failures?: string[];
@@ -108,13 +112,13 @@ export class StudioError extends Error {
 }
 
 const DEFAULT_MESSAGES: Record<StudioErrorKind, string> = {
-  not_configured: 'Tailor Studio is not set up yet. Add the worker address and pilot token in Studio settings.',
-  offline: 'Could not reach the Tailor Studio service. Check your internet connection and try again.',
-  unauthorized: 'The pilot token was not accepted. Check it in Studio settings.',
-  daily_limit: 'Today\u2019s design allowance is used up. It resets tomorrow.',
-  validation: 'The design request was not valid. Adjust the brief and try again.',
-  provider_failure: 'The image service failed to generate a design. Please try again in a moment.',
-  unknown: 'Something went wrong generating the design. Please try again.',
+  not_configured: 'Studio could not connect on this phone. Check your internet connection and try again.',
+  offline: 'Studio needs internet. Check your data or Wi-Fi and try again — your saved designs are still here.',
+  unauthorized: 'Studio could not confirm this phone. Close and reopen Studio, then try again.',
+  daily_limit: 'You have used today\u2019s free design samples. More samples unlock tomorrow.',
+  validation: 'Something in the brief needs a fix. Check the outfit details and try again.',
+  provider_failure: 'Studio could not finish these samples. Nothing was saved — please try again in a moment.',
+  unknown: 'Something went wrong making the samples. Please try again.',
 };
 
 export function defaultStudioErrorMessage(kind: StudioErrorKind): string {
@@ -147,10 +151,11 @@ export function mapStudioHttpError(status: number, body: unknown): StudioError {
     else if (status === 400 || status === 413 || status === 422) kind = 'validation';
     else if (status === 502 || status === 503 || status === 504) kind = 'provider_failure';
   }
-  const message =
-    typeof record.message === 'string' && record.message.trim()
-      ? record.message.trim()
-      : DEFAULT_MESSAGES[kind];
+  // Only show service wording when it is plain tailor language — never
+  // surface technical terms or codes to the user.
+  const rawMessage = typeof record.message === 'string' ? record.message.trim() : '';
+  const TECHNICAL = /\b(token|worker|api|server|url|json|database|endpoint|provider|model|pilot|credits?|unauthorized|http|status code)\b/i;
+  const message = rawMessage && !TECHNICAL.test(rawMessage) ? rawMessage : DEFAULT_MESSAGES[kind];
   const resetsAt = typeof record.resetsAt === 'string' ? record.resetsAt : undefined;
   return new StudioError(kind, message, { resetsAt, status });
 }
@@ -162,7 +167,7 @@ export function mapStudioFetchError(error: unknown): StudioError {
   if (name === 'AbortError') {
     return new StudioError(
       'offline',
-      'The design service took too long to respond. Check your connection and try again.'
+      'Studio took too long to answer. Check your connection and try again.'
     );
   }
   return new StudioError('offline', DEFAULT_MESSAGES.offline);

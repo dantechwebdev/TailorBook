@@ -33,17 +33,17 @@ export const LightColors = {
 
   // Neutrals
   white: '#FFFFFF',
-  background: '#F7F8FC',
+  background: '#FAF7F1',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
-  border: '#EAEEF4',
-  borderLight: '#F2F5F8',
-  divider: '#EAEEF4',
+  border: '#E9E2D6',
+  borderLight: '#F1EBE0',
+  divider: '#E9E2D6',
 
   // Text
-  textPrimary: '#1A1A2E',
-  textSecondary: '#6B7280',
-  textTertiary: '#9CA3AF',
+  textPrimary: '#1C1830',
+  textSecondary: '#554E68',
+  textTertiary: '#7E7694',
   textInverse: '#FFFFFF',
   textLink: '#4B3FA0',
 
@@ -105,17 +105,17 @@ export const DarkColors = {
 
   // Neutrals
   white: '#FFFFFF',
-  background: '#0E0C1C',
-  surface: '#1A1730',
-  surfaceElevated: '#221F3A',
-  border: '#2D2860',
-  borderLight: '#1E1B40',
-  divider: '#2D2860',
+  background: '#131020',
+  surface: '#1D1930',
+  surfaceElevated: '#262040',
+  border: '#38305C',
+  borderLight: '#2A2450',
+  divider: '#38305C',
 
   // Text
   textPrimary: '#F0EFF8',
-  textSecondary: '#A5A3C2',
-  textTertiary: '#6B6898',
+  textSecondary: '#C2BCD8',
+  textTertiary: '#9A93B8',
   textInverse: '#1A1A2E',
   textLink: '#9585D4',
 

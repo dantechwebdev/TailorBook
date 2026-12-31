@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { SvgIcon } from '../../../components/common/Icons';
 import {
   View,
   Text,
@@ -8,7 +9,6 @@ import {
   ScrollView,
   FlatList,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, Radius, Shadow } from '../../../constants/theme';
 import { Avatar } from '../../../components/common/UI';
 import ContactPickerButton from '../../../components/common/ContactPickerButton';
@@ -215,7 +215,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
             activeOpacity={0.85}
             onPress={() => setMode('existing')}
           >
-            <Ionicons name="people-outline" size={36} color={Colors.textSecondary} style={{ marginBottom: Spacing.md }} />
+            <SvgIcon name="people-outline" size={36} color={Colors.textSecondary} style={{ marginBottom: Spacing.md }} />
             <Text style={styles.choiceLabel}>Existing Customer</Text>
             <Text style={styles.choiceSub}>{customers.length} saved</Text>
           </TouchableOpacity>
@@ -224,7 +224,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
             activeOpacity={0.85}
             onPress={() => setMode('new')}
           >
-            <Ionicons name="person-add-outline" size={36} color={Colors.primary} style={{ marginBottom: Spacing.md }} />
+            <SvgIcon name="person-add-outline" size={36} color={Colors.primary} style={{ marginBottom: Spacing.md }} />
             <Text style={styles.choiceLabel}>New Customer</Text>
             <Text style={styles.choiceSub}>Add details now</Text>
           </TouchableOpacity>
@@ -277,7 +277,7 @@ const StepCustomer: React.FC<Props> = ({ draft, onChange, onNext, prefilledCusto
                 </View>
                 {selected && (
                   <View style={styles.checkCircle}>
-                    <Ionicons name="checkmark" size={14} color={Colors.onPrimary} />
+                    <SvgIcon name="checkmark" size={14} color={Colors.onPrimary} />
                   </View>
                 )}
               </TouchableOpacity>

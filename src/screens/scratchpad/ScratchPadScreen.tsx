@@ -7,21 +7,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { MenuIcon, NotepadIcon, PlusIcon, TrashIcon, CheckIcon, CloseIcon } from '../../components/common/Icons';
+import { MenuIcon, NotepadIcon, PlusIcon, TrashIcon, CheckIcon, CloseIcon, SvgIcon } from '../../components/common/Icons';
 import { ScratchNote } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 
 // ─── Reminder presets ─────────────────────────────────────────────────────────
 
-interface Preset { label: string; emoji: string; getDate: () => Date }
+interface Preset { label: string; icon: string; getDate: () => Date }
 
 const PRESETS: Preset[] = [
   {
-    label: 'In 1 hour', emoji: '⏰',
+    label: 'In 1 hour', icon: 'time-outline',
     getDate: () => { const d = new Date(); d.setHours(d.getHours() + 1); return d; },
   },
   {
-    label: 'Tonight 6 pm', emoji: '🌆',
+    label: 'Tonight 6 pm', icon: 'sunset-outline',
     getDate: () => {
       const d = new Date();
       d.setHours(18, 0, 0, 0);
@@ -30,15 +30,15 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    label: 'Tomorrow 8 am', emoji: '🌅',
+    label: 'Tomorrow 8 am', icon: 'sunrise-outline',
     getDate: () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d; },
   },
   {
-    label: 'In 3 days', emoji: '📅',
+    label: 'In 3 days', icon: 'calendar-outline',
     getDate: () => { const d = new Date(); d.setDate(d.getDate() + 3); d.setHours(8, 0, 0, 0); return d; },
   },
   {
-    label: 'In 1 week', emoji: '🗓️',
+    label: 'In 1 week', icon: 'calendar-outline',
     getDate: () => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(8, 0, 0, 0); return d; },
   },
 ];
@@ -271,7 +271,7 @@ const ScratchPadScreen: React.FC = () => {
         >
           <MenuIcon size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Scratch Pad</Text>
+        <Text style={styles.headerTitle}>Notes</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -376,7 +376,7 @@ const ScratchPadScreen: React.FC = () => {
             <Text style={styles.charCount}>{draftText.length}/500</Text>
 
             {/* ── Reminder section ── */}
-            <Text style={styles.reminderLabel}>🔔 Set a reminder (optional)</Text>
+            <Text style={styles.reminderLabel}>Set a reminder (optional)</Text>
 
             {/* Show existing reminder on edit */}
             {editingNote?.reminderAt && !selectedPreset && (
@@ -400,7 +400,7 @@ const ScratchPadScreen: React.FC = () => {
                     style={[styles.presetChip, active && styles.presetChipActive]}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.presetEmoji}>{p.emoji}</Text>
+                    <SvgIcon name={p.icon} size={22} color={Colors.primary} />
                     <Text style={[styles.presetText, active && styles.presetTextActive]}>
                       {p.label}
                     </Text>
@@ -457,7 +457,7 @@ const NoteCard: React.FC<{
         {note.reminderAt && !note.isDone && (
           <View style={styles.reminderBadge}>
             <Text style={styles.reminderBadgeText}>
-              🔔 {formatReminderLabel(note.reminderAt)}
+              Reminder: {formatReminderLabel(note.reminderAt)}
             </Text>
           </View>
         )}

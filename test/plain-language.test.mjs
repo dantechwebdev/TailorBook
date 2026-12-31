@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Reginald's rule: a tailor should never see a technical term in the app,
+// and every icon is a real SVG drawing — no emoji, no icon fonts.
+// Reachable UI only: auth/subscription/cloud legacy screens are not
+// registered in navigation (free while testing, no paywall).
+
+const UNREACHABLE = [
+  'src/screens/auth/',
+  'src/screens/settings/SubscriptionScreen.tsx',
+  'src/screens/settings/SettingsScreen.tsx',
+  'src/components/home/CloudStatusCard.tsx',
+  'src/components/ai/',
+];
+
+function walk(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) out.push(...walk(path));
+    else if (path.endsWith('.tsx')) out.push(path);
+  }
+  return out;
+}
+
+const uiFiles = [...walk('src/screens'), ...walk('src/components'), ...walk('src/navigation')]
+  .filter((p) => !UNREACHABLE.some((u) => p.startsWith(u)));
+
+// Words a tailor should never have to read, in visible copy only
+// (string literals and JSX text — not identifiers or comments).
+const BANNED = /\b(token|worker|api|server|url|json|database|endpoint|sqlite|pilot|credits?|sync|export|restore|backup|provider|exact alarm|notification channel)\b/i;
+
+function visibleStrings(source) {
+  const noComments = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const strings = [];
+  for (const match of noComments.matchAll(/'([^'\n]{2,})'|"([^"\n]{2,})"|`([^`]{2,})`/g)) {
+    const value = (match[1] ?? match[2] ?? match[3] ?? '')
+      .replace(/\$\{[^}]*\}/g, ' '); // interpolations are code, not copy
+    if (value.includes('\n') || /[;{}]|=>|\bconst\b|\btype\b/.test(value)) continue;
+    // Skip import paths, style values, route names and other code strings.
+    if (/^[a-z0-9/_.\-]+$/i.test(value) && !value.includes(' ')) continue;
+    if (value.includes('://') || value.startsWith('#')) continue;
+    strings.push(value);
+  }
+  for (const match of noComments.matchAll(/>([^<>{}]{2,})</g)) {
+    const text = match[1].trim();
+    if (!text || text.includes('\n') || /[;=]|=>/.test(text)) continue;
+    strings.push(text);
+  }
+  return strings;
+}
+
+test('no technical terms in reachable user-visible copy', () => {
+  const offenders = [];
+  for (const file of uiFiles) {
+    for (const text of visibleStrings(readFileSync(file, 'utf8'))) {
+      if (BANNED.test(text)) offenders.push(`${file}: "${text.trim().slice(0, 90)}"`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test('no emoji icons in reachable UI', () => {
+  const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const offenders = [];
+  for (const file of uiFiles) {
+    const source = readFileSync(file, 'utf8');
+    // WhatsApp message bodies are message content, not UI icons.
+    const lines = source.split('\n').filter((l) => !l.includes('lines.push') && !l.includes('Hello ${name}'));
+    lines.forEach((line, i) => {
+      if (emoji.test(line)) offenders.push(`${file}:${i + 1}: ${line.trim().slice(0, 90)}`);
+    });
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test('no icon-font icons in reachable UI — SVG only', () => {
+  const offenders = uiFiles.filter((file) =>
+    /@expo\/vector-icons|Ionicons|MaterialIcons|FontAwesome/.test(readFileSync(file, 'utf8'))
+  );
+  assert.deepEqual(offenders, []);
+});
+
+test('Studio has no setup screen or access-code entry', () => {
+  const account = readFileSync('src/screens/settings/AccountScreen.tsx', 'utf8');
+  const studio = readFileSync('src/screens/tailorstudio/TailorStudioScreen.tsx', 'utf8');
+  assert.ok(!/StudioPilot|access code|Connect in Account/i.test(account + studio));
+});

@@ -9,7 +9,7 @@ export async function scheduleScratchReminderDetailed(
   return scheduleAt(
     scratchIdentifier(noteId),
     {
-      title: '📝 Scratch Pad Reminder',
+      title: 'Notes reminder',
       body: text.length > 80 ? text.slice(0, 77) + '…' : text,
       data: { noteId, type: 'scratch' },
     },

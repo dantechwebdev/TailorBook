@@ -15,8 +15,8 @@
  */
 
 import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
+import { SvgIcon } from './Icons';
 import { View, Text, Animated, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography, Spacing, Radius, Motion, IconSize } from '../../constants/theme';
@@ -37,7 +37,7 @@ const ToastContext = createContext<ToastContextValue>({ showToast: () => {} });
 
 export const useToast = () => useContext(ToastContext);
 
-const ICONS: Record<ToastType, keyof typeof Ionicons.glyphMap> = {
+const ICONS: Record<ToastType, string> = {
   success: 'checkmark-circle',
   error: 'alert-circle',
   info: 'information-circle',
@@ -89,7 +89,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           accessibilityRole="alert"
         >
           <View style={[styles.pill, { backgroundColor: colors.surfaceElevated, borderColor: typeColor + '30', ...shadow.md }]}>
-            <Ionicons name={ICONS[toast.type]} size={IconSize.md} color={typeColor} />
+            <SvgIcon name={ICONS[toast.type]} size={IconSize.md} color={typeColor} />
             <Text style={[styles.text, { color: colors.textPrimary }]} numberOfLines={2}>
               {toast.message}
             </Text>

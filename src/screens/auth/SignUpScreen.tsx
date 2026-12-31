@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
+import { SvgIcon } from '../../components/common/Icons';
 import {
   View,
   Text,
@@ -20,7 +21,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
@@ -76,7 +76,7 @@ const SignUpScreen: React.FC = () => {
 
       if (result.success) {
         Alert.alert(
-          'Account Created! 🎉',
+          'Account created',
           'Your TailorBook account is ready. Your workshop will now be backed up securely.',
           [{ text: 'Start Using Cloud', onPress: () => {
             if (navigation.canGoBack()) navigation.goBack();
@@ -138,7 +138,7 @@ const SignUpScreen: React.FC = () => {
             onPress={() => navigation.goBack()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+            <SvgIcon name="chevron-back" size={24} color={Colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -150,7 +150,7 @@ const SignUpScreen: React.FC = () => {
           {/* ─── Branding ─── */}
           <View style={styles.brandBlock}>
             <View style={[styles.logoWrap, { backgroundColor: Colors.primaryFaint }]}>
-              <Text style={styles.logoEmoji}>☁️</Text>
+              <SvgIcon name="checkmark-circle-outline" size={40} color={Colors.primary} />
             </View>
             <Text style={[styles.title, { color: Colors.textPrimary }]}>
               Create your account
@@ -199,7 +199,7 @@ const SignUpScreen: React.FC = () => {
             onSubmitEditing={() => confirmRef.current?.focus()}
             rightElement={
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={Colors.textTertiary} />
+                <SvgIcon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={Colors.textTertiary} />
               </TouchableOpacity>
             }
           />

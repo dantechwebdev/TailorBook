@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
+import { SvgIcon } from './Icons';
 import { TouchableOpacity, Text, StyleSheet, Platform, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -57,7 +57,7 @@ const ContactPickerButton: React.FC<Props> = ({ onSelect, label = 'From Contacts
 
   return (
     <TouchableOpacity onPress={handlePress} style={styles.btn} activeOpacity={0.8}>
-      <Ionicons name="person-outline" size={14} color={Colors.primary} />
+      <SvgIcon name="person-outline" size={14} color={Colors.primary} />
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
   );

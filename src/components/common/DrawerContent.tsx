@@ -7,7 +7,7 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import {
   HomeIcon, AccountIcon, HelpIcon,
   ReportsIcon, NotepadIcon, SparkleIcon, Logo,
-} from '../common/Icons';
+} from './Icons';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
 import { AppearanceSelector } from './AppearanceSelector';
@@ -27,9 +27,9 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
   const attentionCount = (overdueJobs?.length ?? 0) + (dueToday?.length ?? 0);
 
   const navItems = [
-    { key: 'MainTabs',          label: 'Dashboard',    Icon: HomeIcon },
-    { key: 'FinancialsScreen',  label: 'Financials',   Icon: ReportsIcon },
-    { key: 'ScratchPadScreen',  label: 'Scratch Pad',  Icon: NotepadIcon },
+    { key: 'MainTabs',          label: 'Home',    Icon: HomeIcon },
+    { key: 'FinancialsScreen',  label: 'Money',   Icon: ReportsIcon },
+    { key: 'ScratchPadScreen',  label: 'Notes',  Icon: NotepadIcon },
     { key: 'TailorStudioScreen', label: 'Tailor Studio', Icon: SparkleIcon },
     { key: 'AccountScreen',     label: 'Account',      Icon: AccountIcon },
     { key: 'HelpScreen',        label: 'Help',         Icon: HelpIcon },

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SvgIcon } from '../common/Icons';
 import {
   ActivityIndicator,
   Alert,
@@ -10,7 +11,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { Card } from '../common/UI';
 import { useStore } from '../../context/store';
@@ -91,7 +91,7 @@ const NotificationSettingsCard: React.FC = () => {
       if (!perm.granted && !perm.canAskAgain) {
         Alert.alert(
           'Notifications are blocked',
-          'Android is not allowing TailorBook to show notifications. Open system settings and allow notifications for TailorBook.',
+          'Your phone is not allowing TailorBook reminders. Open phone settings and allow reminders for TailorBook.',
           [
             { text: 'Not now', style: 'cancel' },
             { text: 'Open settings', onPress: openNotificationSettings },
@@ -109,13 +109,13 @@ const NotificationSettingsCard: React.FC = () => {
       await refresh();
       if (result.status === 'scheduled') {
         Alert.alert(
-          'Test scheduled',
-          'A test reminder will fire in about 10 seconds. Lock your phone or switch apps — it should arrive with sound like a real job reminder.'
+          'Reminder on its way',
+          'A reminder will arrive in about 10 seconds. Lock your phone or switch apps — it should arrive with sound, like a real job reminder.'
         );
       } else if (result.status === 'permission-denied') {
         Alert.alert(
           'Notifications are blocked',
-          'TailorBook does not have permission to show notifications on this phone, so reminders cannot fire. Allow notifications in system settings.',
+          'Reminders are not allowed on this phone yet. Allow them in phone settings so job reminders can reach you.',
           [
             { text: 'Not now', style: 'cancel' },
             { text: 'Open settings', onPress: openNotificationSettings },
@@ -123,8 +123,8 @@ const NotificationSettingsCard: React.FC = () => {
         );
       } else {
         Alert.alert(
-          'Test could not be scheduled',
-          result.error ?? 'The phone refused the test reminder. Check notification settings and try again.'
+          'Reminder could not be set',
+          'The phone did not accept the reminder. Check reminder settings and try again.'
         );
       }
     } finally {
@@ -137,7 +137,7 @@ const NotificationSettingsCard: React.FC = () => {
     try {
       await reconcileNotifications();
       await refresh();
-      Alert.alert('Reminders checked', 'TailorBook re-checked every job reminder against the phone schedule and repaired anything missing.');
+      Alert.alert('Reminders checked', 'Every job reminder has been checked and anything missing has been set again.');
     } finally {
       setBusy(null);
     }
@@ -146,12 +146,12 @@ const NotificationSettingsCard: React.FC = () => {
   const permissionText = !status
     ? 'Checking…'
     : status.status === 'unsupported'
-      ? 'Notifications are not available in the web preview — use the phone app.'
+      ? 'Reminders work in the phone app.'
       : status.granted
-        ? `Permission: allowed · ${status.scheduledCount} reminder${status.scheduledCount === 1 ? '' : 's'} scheduled on this phone`
+        ? `Reminders are allowed · ${status.scheduledCount} reminder${status.scheduledCount === 1 ? '' : 's'} set on this phone`
         : status.canAskAgain
-          ? 'Permission: not asked yet — tap "Send test notification" to allow.'
-          : 'Permission: BLOCKED in system settings — reminders cannot fire.';
+          ? 'Reminders are not allowed yet — tap "Try a reminder" and allow them.'
+          : 'Reminders are blocked in phone settings, so they cannot reach you.';
 
   return (
     <Card>
@@ -162,9 +162,8 @@ const NotificationSettingsCard: React.FC = () => {
       <Text style={styles.statusLine}>{permissionText}</Text>
       {status?.channelMuted && (
         <Text style={styles.warn}>
-          The "Job Reminders" notification channel is muted or set to silent on this
-          phone, so reminders will not alert. Open system settings → Notifications →
-          Job Reminders and set it to alert with sound.
+          Reminders are set to silent on this phone, so they will not make a sound.
+          Open phone settings, then Notifications, then Job Reminders, and turn sound on.
         </Text>
       )}
       {status?.exactAlarmNote && enabled && (
@@ -186,7 +185,7 @@ const NotificationSettingsCard: React.FC = () => {
           <ActivityIndicator color={Colors.onPrimary} size="small" />
         ) : (
           <Text style={styles.btnText}>
-            <Ionicons name="notifications-outline" size={14} color={Colors.onPrimary} /> Send test notification (10s)
+            Try a reminder in 10 seconds
           </Text>
         )}
       </TouchableOpacity>
@@ -197,7 +196,7 @@ const NotificationSettingsCard: React.FC = () => {
           activeOpacity={0.85}
           onPress={openNotificationSettings}
         >
-          <Text style={[styles.btnText, styles.btnTextSecondary]}>Open notification settings</Text>
+          <Text style={[styles.btnText, styles.btnTextSecondary]}>Open phone reminder settings</Text>
         </TouchableOpacity>
       )}
 
@@ -208,7 +207,7 @@ const NotificationSettingsCard: React.FC = () => {
           onPress={openExactAlarmSettings}
         >
           <Text style={[styles.btnText, styles.btnTextSecondary]}>
-            Allow exact timing (Alarms &amp; reminders)
+            Remind me exactly on time
           </Text>
         </TouchableOpacity>
       )}
@@ -222,7 +221,7 @@ const NotificationSettingsCard: React.FC = () => {
         {busy === 'repair' ? (
           <ActivityIndicator color={Colors.primary} size="small" />
         ) : (
-          <Text style={[styles.btnText, styles.btnTextSecondary]}>Re-check &amp; repair reminders</Text>
+          <Text style={[styles.btnText, styles.btnTextSecondary]}>Check my reminders</Text>
         )}
       </TouchableOpacity>
     </Card>

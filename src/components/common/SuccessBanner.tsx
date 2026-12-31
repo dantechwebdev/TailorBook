@@ -9,8 +9,8 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { SvgIcon } from './Icons';
 import { View, Text, Animated, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography, Spacing, Radius, Motion, IconSize, Opacity } from '../../constants/theme';
 
@@ -44,7 +44,7 @@ export const SuccessBanner: React.FC<SuccessBannerProps> = ({ message, subtitle,
       accessibilityLabel={subtitle ? `${message}. ${subtitle}` : message}
     >
       <View style={[styles.iconWrap, { backgroundColor: colors.ready }]}>
-        <Ionicons name="checkmark" size={IconSize.md} color={colors.onPrimary} />
+        <SvgIcon name="checkmark" size={IconSize.md} color={colors.onPrimary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.message, { color: colors.textPrimary }]}>{message}</Text>
@@ -58,7 +58,7 @@ export const SuccessBanner: React.FC<SuccessBannerProps> = ({ message, subtitle,
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
         >
-          <Ionicons name="close" size={IconSize.sm} color={colors.textTertiary} />
+          <SvgIcon name="close" size={IconSize.sm} color={colors.textTertiary} />
         </TouchableOpacity>
       )}
     </Animated.View>

@@ -12,7 +12,9 @@ allowance.
 
 ## API
 
-All `/v1/*` routes require `Authorization: Bearer <pilot-token>`.
+All `/v1/*` routes except `POST /v1/register` require
+`Authorization: Bearer <pass>`, where the pass is either a device pass
+from auto-connect registration (below) or a legacy pilot token.
 CORS allows `*` for `GET, POST, OPTIONS` with `Authorization, Content-Type`
 (the client is the mobile app).
 
@@ -109,9 +111,85 @@ Errors (all `{ "error": "...", "message": "..." }`):
 | Status | `error`            | When                                                                 |
 | ------ | ------------------ | -------------------------------------------------------------------- |
 | 400    | `validation`       | Bad body, PII field, oversized/invalid image, bad count/aspect/etc.  |
-| 401    | `unauthorized`     | Missing or unknown pilot token.                                      |
+| 401    | `unauthorized`     | Missing/unknown/revoked device pass or pilot token.                 |
 | 429    | `daily_limit`      | No credits left today. Body also has `resetsAt` and `credits`.       |
 | 502    | `provider_failure` | Every generation failed. Nothing is charged.                         |
+
+## Auto-connect registration (no token for the tailor to type)
+
+The app generates a random UUID `deviceId` once, stores it on the device,
+and registers it — no secret is embedded in the APK and the tailor never
+sees or types anything. Existing pilot tokens keep working unchanged.
+
+### `POST /v1/register` (no auth)
+
+Request:
+
+```json
+{ "deviceId": "3f6b2c8e-7a1d-4e5f-9b0a-1c2d3e4f5a6b", "appVersion": "1.0.4" }
+```
+
+- `deviceId` (required): canonical UUID, 36 chars; uppercase is accepted
+  and normalized to lowercase. Anything else is `400 validation`.
+- `appVersion` (optional): string, ≤32 chars (`A-Za-z0-9._+-`), stored on
+  the device record for support/debugging.
+
+Response `201` — the `pass` is shown **once**; only its SHA-256 hash is
+stored (KV `device:<deviceId>` →
+`{passHash, createdAt, updatedAt, appVersion, revoked}`):
+
+```json
+{
+  "pass": "tbdev1.<deviceId>.<43-char base64url secret>",
+  "deviceId": "3f6b2c8e-7a1d-4e5f-9b0a-1c2d3e4f5a6b",
+  "tailorId": "device:3f6b2c8e-7a1d-4e5f-9b0a-1c2d3e4f5a6b",
+  "credits": { "...": "same shape as GET /v1/credits" }
+}
+```
+
+The app stores `pass` and sends it as `Authorization: Bearer <pass>` on
+`/v1/credits`, `/v1/design`, `/v1/refine`, `/v1/feedback` and
+`/v1/references/match` — response shapes are unchanged. A device pass
+resolves to tailorId `device:<deviceId>`, so the per-tailor cap (24/day)
+applies per device and the global cap (80/day) is unchanged.
+
+Re-registering the same `deviceId` **rotates** the pass: a new pass is
+issued and the old one stops working. That is the recovery path if the
+stored pass is lost/corrupt — on a `401` from an authenticated route,
+re-register the same `deviceId` once, replace the stored pass, and retry.
+Do not mint a fresh `deviceId` automatically (that would defeat
+revocation and reset the per-device cap).
+
+Registration is rate-limited per UTC day: **10/day per IP**
+(`cf-connecting-ip`) and **5/day per deviceId**, overridable with the
+`REGISTER_IP_DAILY_LIMIT` / `REGISTER_DEVICE_DAILY_LIMIT` vars. Over the
+limit: `429 { "error": "rate_limited", "message": "...", "resetsAt": "..." }`.
+Counters are KV (`register-rate:YYYY-MM-DD:ip:<ip>` /
+`...:device:<deviceId>`, ~2-day TTL) and eventually consistent, so the
+limits are guardrails; the generation caps remain the real ceiling.
+
+### Revoking a device
+
+Add the `deviceId` to the `REVOKED_DEVICES` env value (comma-separated
+UUIDs). Set it as a secret so deploys do not wipe it:
+
+```bash
+npx wrangler secret put REVOKED_DEVICES   # value: uuid1,uuid2
+```
+
+(or dashboard → Workers & Pages → tailorbook-studio → Settings →
+Variables and Secrets → Add → Secret `REVOKED_DEVICES` → Deploy.)
+A revoked device gets a plain `401 unauthorized` from every route,
+including `/v1/register`, so it cannot rotate its way back in under the
+same `deviceId`; the app should surface the error, not re-register in a
+loop. Removing the id from `REVOKED_DEVICES` un-revokes it (the tailor
+then re-registers to get a fresh pass). `revokeDevice(env, deviceId)` in
+`src/deviceAuth.js` is the programmatic equivalent (sets the stored
+`revoked` flag) for scripts/future admin tooling.
+
+Register errors: `400 validation` (bad/missing `deviceId`, bad
+`appVersion`, bad JSON), `401 unauthorized` (revoked device),
+`429 rate_limited` (above), `405 method_not_allowed` (non-POST).
 
 ## Model notes (verified against Cloudflare docs)
 

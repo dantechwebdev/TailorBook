@@ -13,10 +13,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { MenuIcon } from '../../components/common/Icons';
+import { MenuIcon, SvgIcon } from '../../components/common/Icons';
 import { Card, Divider, Button } from '../../components/common/UI';
 import { useStore } from '../../context/store';
 import { TailorSettings } from '../../types';
@@ -26,10 +25,6 @@ import { useBackupActions } from '../../components/backup/useBackupActions';
 import { getLastBackupAt } from '../../services/backup/BackupService';
 import { persistPhoto } from '../../utils/photoStorage';
 import NotificationSettingsCard from '../../components/notifications/NotificationSettingsCard';
-import {
-  getStudioConfig, setStudioConfig, clearStudioConfig, normalizeWorkerUrl,
-} from '../../services/studio/studioConfig';
-import { checkHealth, fetchCredits, StudioError } from '../../services/studio/studioClient';
 import { AppearanceSelector } from '../../components/common/AppearanceSelector';
 import { ActivityIndicator } from 'react-native';
 
@@ -335,7 +330,7 @@ const AccountScreen: React.FC = () => {
               <Text style={styles.profileName}>{displayName}</Text>
               <Text style={styles.profileRole}>{displayRole}</Text>
               <Text style={styles.profileLocation}>
-                <Ionicons name="location-outline" size={12} color={Colors.textTertiary} />
+                <SvgIcon name="location-outline" size={12} color={Colors.textTertiary} />
                 {' '}{displayLocation}
               </Text>
             </View>
@@ -392,7 +387,7 @@ const AccountScreen: React.FC = () => {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Preferences</Text>
           <Card>
-            <Text style={styles.planDesc}>Theme — Light, Dark, or follow your phone. Applies everywhere, immediately.</Text>
+            <Text style={styles.planDesc}>Appearance — Light, Dark, or follow your phone. Applies everywhere, immediately.</Text>
             <View style={{ marginTop: Spacing.sm }}>
               <AppearanceSelector />
             </View>
@@ -414,30 +409,24 @@ const AccountScreen: React.FC = () => {
           <NotificationSettingsCard />
         </View>
 
-        {/* ─── Tailor Studio pilot ─── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Tailor Studio Pilot</Text>
-          <StudioPilotCard />
-        </View>
-
         {/* ─── Backup & Restore ─── */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Backup & Restore</Text>
+          <Text style={styles.sectionLabel}>Your records</Text>
           <Card>
             <Text style={styles.planDesc}>
               {lastBackupAt
-                ? `Last backup: ${new Date(lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Your records live on this phone — keep your backup file somewhere safe.`
-                : 'No backup yet. Your records live only on this phone. Export one file with all your customers, jobs, measurements and photos, and keep it somewhere safe.'}
+                ? `Last copy saved: ${new Date(lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Your records live on this phone — keep your saved copy somewhere safe.`
+                : 'No saved copy yet. Your records live only on this phone. Save one file with all your customers, jobs, measurements and photos, and keep it somewhere safe.'}
             </Text>
             <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.md }]} activeOpacity={0.85} onPress={doExport} disabled={backupBusy !== null}>
               {backupBusy === 'export'
                 ? <ActivityIndicator color={Colors.onPrimary} size="small" />
-                : <Text style={styles.upgradeText}>Export backup</Text>}
+                : <Text style={styles.upgradeText}>Save a copy of my records</Text>}
             </TouchableOpacity>
             <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.sm, backgroundColor: Colors.primaryFaint }]} activeOpacity={0.85} onPress={doRestore} disabled={backupBusy !== null}>
               {backupBusy === 'restore'
                 ? <ActivityIndicator color={Colors.primary} size="small" />
-                : <Text style={[styles.upgradeText, { color: Colors.primary }]}>Restore from backup</Text>}
+                : <Text style={[styles.upgradeText, { color: Colors.primary }]}>Bring back my records</Text>}
             </TouchableOpacity>
           </Card>
         </View>
@@ -452,7 +441,7 @@ const AccountScreen: React.FC = () => {
           </Card>
         </View>
 
-        <Text style={styles.versionText}>TailorBook v1.0.2 · Made for African tailors</Text>
+        <Text style={styles.versionText}>TailorBook v1.0.4 · Made for African tailors and designers</Text>
         <View style={{ height: Spacing.xxxl }} />
       </ScrollView>
 
@@ -483,7 +472,7 @@ const AccountScreen: React.FC = () => {
                   <Text style={[styles.currencyLabel, isSelected && { color: Colors.primary }]}>
                     {c.label}
                   </Text>
-                  {isSelected && <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />}
+                  {isSelected && <SvgIcon name="checkmark-circle" size={20} color={Colors.primary} />}
                 </TouchableOpacity>
               );
             })}
@@ -510,7 +499,7 @@ const AccountScreen: React.FC = () => {
               <TouchableOpacity onPress={pickPhoto} activeOpacity={0.85}>
                 <ProfileAvatar photoUri={form.profilePhotoUri || ''} name={form.tailorName || displayName} size={88} Colors={Colors} />
                 <View style={styles.cameraOverlay}>
-                  <Ionicons name="camera" size={16} color={Colors.onPrimary} />
+                  <SvgIcon name="camera" size={16} color={Colors.onPrimary} />
                 </View>
               </TouchableOpacity>
               <Text style={styles.photoHint}>Tap to change photo</Text>
@@ -677,250 +666,6 @@ const ProfileField: React.FC<{
       autoCapitalize="words"
     />
   </View>
-  );
-};
-
-// ─── Tailor Studio pilot settings ─────────────────────────────────────────────
-// Worker URL + pilot token for AI design samples. Stored by the studio
-// config service (never in shop settings/backup). Test connection saves the
-// current values first, then checks worker health and remaining samples.
-
-const StudioPilotCard: React.FC = () => {
-  const { colors: Colors, shadow, isDark } = useTheme();
-  const [workerUrl, setWorkerUrl] = useState('');
-  const [pilotToken, setPilotToken] = useState('');
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'clear' | 'test' | null>(null);
-  const [status, setStatus] = useState<{ tone: 'ok' | 'warn' | 'error'; text: string } | null>(null);
-
-  const cardStyles = useMemo(() => StyleSheet.create({
-    hint: { fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17, marginBottom: Spacing.md },
-    label: {
-      fontSize: Typography.sm, fontWeight: Typography.semibold,
-      color: Colors.textSecondary, marginBottom: Spacing.sm, marginTop: Spacing.sm,
-    },
-    input: {
-      backgroundColor: Colors.inputBackground,
-      borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg,
-      paddingHorizontal: Spacing.base, paddingVertical: Spacing.md,
-      fontSize: Typography.base, color: Colors.textPrimary,
-    },
-    statusText: { fontSize: Typography.sm, lineHeight: 19, marginTop: Spacing.md },
-    primaryBtn: {
-      backgroundColor: Colors.primary, borderRadius: Radius.md,
-      paddingVertical: 12, alignItems: 'center', marginTop: Spacing.md, ...shadow.sm,
-    },
-    primaryBtnText: { color: Colors.onPrimary, fontSize: Typography.sm, fontWeight: Typography.semibold },
-    secondaryBtn: {
-      backgroundColor: Colors.primaryFaint, borderRadius: Radius.md,
-      paddingVertical: 12, alignItems: 'center', marginTop: Spacing.sm,
-    },
-    secondaryBtnText: { color: Colors.primary, fontSize: Typography.sm, fontWeight: Typography.semibold },
-    clearBtn: { paddingVertical: Spacing.sm, alignItems: 'center', marginTop: Spacing.xs },
-    clearBtnText: { color: Colors.overdue, fontSize: Typography.sm, fontWeight: Typography.medium },
-    btnDisabled: { opacity: 0.4 },
-  }), [Colors, shadow]);
-
-  useEffect(() => {
-    let live = true;
-    getStudioConfig()
-      .then((config) => {
-        if (!live) return;
-        setWorkerUrl(config.workerUrl ?? '');
-        setPilotToken(config.pilotToken ?? '');
-        setLoaded(true);
-      })
-      .catch(() => { if (live) setLoaded(true); });
-    return () => { live = false; };
-  }, []);
-
-  /** Validate + persist the current inputs. Returns normalized URL or null. */
-  const persistInputs = async (): Promise<string | null> => {
-    const normalized = normalizeWorkerUrl(workerUrl);
-    if (!normalized) {
-      setStatus({ tone: 'error', text: 'Enter a valid worker URL, for example https://tailor-studio.example.workers.dev' });
-      return null;
-    }
-    if (!pilotToken.trim()) {
-      setStatus({ tone: 'error', text: 'Enter the pilot token you were given for Tailor Studio.' });
-      return null;
-    }
-    await setStudioConfig({ workerUrl: normalized, pilotToken: pilotToken.trim() });
-    setWorkerUrl(normalized);
-    return normalized;
-  };
-
-  const handleSave = async () => {
-    if (busy) return;
-    setBusy('save');
-    setStatus(null);
-    try {
-      const normalized = await persistInputs();
-      if (normalized) {
-        setStatus({ tone: 'ok', text: 'Saved. Tap Test connection to confirm the worker accepts this token.' });
-      }
-    } catch {
-      setStatus({ tone: 'error', text: 'Could not save the Studio settings on this phone.' });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleTest = async () => {
-    if (busy) return;
-    setBusy('test');
-    setStatus(null);
-    try {
-      const normalized = await persistInputs();
-      if (!normalized) return;
-      const health = await checkHealth();
-      if (!health.ok) {
-        setStatus({
-          tone: 'warn',
-          text: `Saved, but the worker did not report healthy${health.message ? ` (${health.message})` : ''}. Check the URL and your connection, then test again.`,
-        });
-        return;
-      }
-      const credits = await fetchCredits();
-      const left = Math.max(0, credits.remainingToday);
-      setStatus({
-        tone: 'ok',
-        text: `Connected. ${left} of ${credits.perTailorCap} samples left today. Open Tailor Studio from the drawer or a job to generate.`,
-      });
-    } catch (error) {
-      const kind = error instanceof StudioError ? error.kind : (error as { kind?: string } | null)?.kind;
-      const message =
-        kind === 'unauthorized'
-          ? 'The worker rejected this pilot token. Check the token and test again.'
-          : kind === 'offline'
-            ? 'The worker could not be reached. Check the URL and your data or Wi-Fi, then test again.'
-            : kind === 'daily_limit'
-              ? 'Connected, but today\u2019s sample limit is already used up. More samples unlock tomorrow.'
-              : kind === 'not_configured'
-                ? 'Add the worker URL and pilot token above, then test again.'
-                : error instanceof Error && error.message
-                  ? error.message
-                  : 'Connection test failed. Check the URL and token, then try again.';
-      setStatus({ tone: 'error', text: message });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleClear = () => {
-    if (busy) return;
-    Alert.alert(
-      'Disconnect Tailor Studio?',
-      'The worker URL and pilot token will be removed from this phone. Saved design concepts stay.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Disconnect',
-          style: 'destructive',
-          onPress: async () => {
-            setBusy('clear');
-            try {
-              await clearStudioConfig();
-              setWorkerUrl('');
-              setPilotToken('');
-              setStatus({ tone: 'warn', text: 'Disconnected. Tailor Studio generation is off until you connect again.' });
-            } catch {
-              setStatus({ tone: 'error', text: 'Could not clear the Studio settings.' });
-            } finally {
-              setBusy(null);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const statusColor =
-    status?.tone === 'ok' ? Colors.ready : status?.tone === 'warn' ? Colors.dueSoon : Colors.overdue;
-
-  return (
-    <Card>
-      <Text style={cardStyles.hint}>
-        Connect the design worker to generate AI samples in Tailor Studio. Test connection
-        saves these values first. Customer names and phone numbers are never sent to the AI.
-      </Text>
-
-      <Text style={cardStyles.label}>Worker URL</Text>
-      <TextInput
-        style={cardStyles.input}
-        placeholder="https://tailor-studio.example.workers.dev"
-        placeholderTextColor={Colors.textTertiary}
-        selectionColor={Colors.primary}
-        keyboardAppearance={isDark ? 'dark' : 'light'}
-        value={workerUrl}
-        onChangeText={setWorkerUrl}
-        keyboardType="url"
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={loaded && !busy}
-        accessibilityLabel="Tailor Studio worker URL"
-      />
-
-      <Text style={cardStyles.label}>Pilot token</Text>
-      <TextInput
-        style={cardStyles.input}
-        placeholder="Paste your pilot token"
-        placeholderTextColor={Colors.textTertiary}
-        selectionColor={Colors.primary}
-        keyboardAppearance={isDark ? 'dark' : 'light'}
-        value={pilotToken}
-        onChangeText={setPilotToken}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={loaded && !busy}
-        accessibilityLabel="Tailor Studio pilot token"
-      />
-
-      {status && (
-        <Text style={[cardStyles.statusText, { color: statusColor }]} accessibilityLiveRegion="polite">
-          {status.text}
-        </Text>
-      )}
-
-      <TouchableOpacity
-        style={[cardStyles.primaryBtn, (!loaded || !!busy) && cardStyles.btnDisabled]}
-        activeOpacity={0.85}
-        onPress={handleTest}
-        disabled={!loaded || !!busy}
-        accessibilityRole="button"
-        accessibilityLabel="Test Tailor Studio connection"
-        accessibilityState={{ disabled: !loaded || !!busy }}
-      >
-        {busy === 'test'
-          ? <ActivityIndicator color={Colors.onPrimary} size="small" />
-          : <Text style={cardStyles.primaryBtnText}>Test connection</Text>}
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[cardStyles.secondaryBtn, (!loaded || !!busy) && cardStyles.btnDisabled]}
-        activeOpacity={0.85}
-        onPress={handleSave}
-        disabled={!loaded || !!busy}
-        accessibilityRole="button"
-        accessibilityLabel="Save Tailor Studio settings"
-        accessibilityState={{ disabled: !loaded || !!busy }}
-      >
-        {busy === 'save'
-          ? <ActivityIndicator color={Colors.primary} size="small" />
-          : <Text style={cardStyles.secondaryBtnText}>Save</Text>}
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[cardStyles.clearBtn, (!loaded || !!busy) && cardStyles.btnDisabled]}
-        activeOpacity={0.85}
-        onPress={handleClear}
-        disabled={!loaded || !!busy}
-        accessibilityRole="button"
-        accessibilityLabel="Clear Tailor Studio settings"
-        accessibilityState={{ disabled: !loaded || !!busy }}
-      >
-        <Text style={cardStyles.clearBtnText}>Clear / disconnect</Text>
-      </TouchableOpacity>
-    </Card>
   );
 };
 

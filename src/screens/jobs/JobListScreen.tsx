@@ -266,7 +266,7 @@ const JobListScreen: React.FC = () => {
             Due: {formatDeliveryDate(item.deliveryDate)}
           </Text>
           {urgency === 'overdue' && (
-            <Text style={styles.overdueTag}>⚠ Overdue</Text>
+            <Text style={styles.overdueTag}>Overdue</Text>
           )}
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>

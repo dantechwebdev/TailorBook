@@ -1,35 +1,37 @@
-// Tailor Studio pilot configuration — worker URL + pilot token, kept in
-// expo-secure-store (Keychain/Keystore), never in SQLite or backups.
+// Tailor Studio connection — automatic, invisible to the tailor.
 //
-// Web: SecureStore is unavailable, so reads honestly return null and
-// writes throw — Studio generation is a native-only pilot feature.
+// The tailor never sees a setup screen, address, or code. On first use the
+// app quietly registers this phone with the Studio service and keeps the
+// private pass it receives in secure storage. Older installs that already
+// saved a pilot pass keep working with it. No shared secret lives in the
+// app itself: every phone gets its own pass, which can be cut off on the
+// service side without affecting anyone else.
 
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { normalizeWorkerUrl } from './workerUrl';
 
 export { normalizeWorkerUrl, isValidWorkerUrl } from './workerUrl';
 
-export const STUDIO_WORKER_URL_KEY = 'tailorbook.studio.workerUrl';
-export const STUDIO_TOKEN_KEY = 'tailorbook.studio.token';
+/** Built-in Studio service address — never shown or typed by the tailor. */
+export const STUDIO_SERVICE_URL = 'https://tailorbook-studio.draymond754.workers.dev';
 
-export interface StudioConfig {
-  workerUrl: string | null;
-  pilotToken: string | null;
-}
-
-async function secureStoreAvailable(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  try {
-    return await SecureStore.isAvailableAsync();
-  } catch {
-    return false;
-  }
-}
+const DEVICE_ID_KEY = 'tailorbook.studio.deviceId';
+const DEVICE_PASS_KEY = 'tailorbook.studio.devicePass';
+// Legacy keys from the pilot setup screen (kept working, never shown again).
+const LEGACY_URL_KEY = 'tailorbook.studio.workerUrl';
+const LEGACY_PASS_KEY = 'tailorbook.studio.token';
 
 async function readKey(key: string): Promise<string | null> {
-  if (!(await secureStoreAvailable())) return null;
+  if (Platform.OS === 'web') {
+    try {
+      const value = globalThis.localStorage?.getItem(key);
+      return value && value.trim() ? value : null;
+    } catch {
+      return null;
+    }
+  }
   try {
+    if (!(await SecureStore.isAvailableAsync())) return null;
     const value = await SecureStore.getItemAsync(key);
     return value && value.trim() ? value : null;
   } catch {
@@ -38,83 +40,118 @@ async function readKey(key: string): Promise<string | null> {
 }
 
 async function writeKey(key: string, value: string): Promise<void> {
-  if (!(await secureStoreAvailable())) {
-    throw new Error(
-      'Secure storage is not available on this device, so Tailor Studio settings cannot be saved here.'
-    );
+  if (Platform.OS === 'web') {
+    try {
+      globalThis.localStorage?.setItem(key, value);
+    } catch {
+      // Best effort on web; the pass is re-issued next visit.
+    }
+    return;
   }
   await SecureStore.setItemAsync(key, value);
 }
 
-export async function getStudioConfig(): Promise<StudioConfig> {
-  const [workerUrl, pilotToken] = await Promise.all([
-    readKey(STUDIO_WORKER_URL_KEY),
-    readKey(STUDIO_TOKEN_KEY),
-  ]);
-  return { workerUrl: normalizeWorkerUrl(workerUrl), pilotToken };
+async function deleteKey(key: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    try {
+      globalThis.localStorage?.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+  try {
+    await SecureStore.deleteItemAsync(key);
+  } catch {
+    /* ignore */
+  }
 }
 
-export async function getWorkerUrl(): Promise<string | null> {
-  return normalizeWorkerUrl(await readKey(STUDIO_WORKER_URL_KEY));
+function randomUuid(): string {
+  const bytes = new Uint8Array(16);
+  const cryptoObj = (globalThis as { crypto?: Crypto }).crypto;
+  if (cryptoObj?.getRandomValues) {
+    cryptoObj.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export async function getPilotToken(): Promise<string | null> {
-  return readKey(STUDIO_TOKEN_KEY);
+async function getOrCreateDeviceId(): Promise<string> {
+  const existing = await readKey(DEVICE_ID_KEY);
+  if (existing) return existing;
+  const deviceId = randomUuid();
+  await writeKey(DEVICE_ID_KEY, deviceId);
+  return deviceId;
+}
+
+export interface StudioConnection {
+  serviceUrl: string;
+  pass: string;
+}
+
+let connectInFlight: Promise<StudioConnection> | null = null;
+
+async function registerDevice(): Promise<StudioConnection> {
+  const deviceId = await getOrCreateDeviceId();
+  const appVersion = '1.0.4';
+  const response = await fetch(`${STUDIO_SERVICE_URL}/v1/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId, appVersion }),
+  });
+  const data = (await response.json().catch(() => null)) as
+    | { pass?: string; message?: string }
+    | null;
+  if (!response.ok || !data?.pass) {
+    throw new Error(
+      response.status === 429
+        ? 'Studio has had many new phones today. Please try again tomorrow.'
+        : 'Studio could not connect on this phone. Check your internet connection and try again.'
+    );
+  }
+  await writeKey(DEVICE_PASS_KEY, data.pass);
+  return { serviceUrl: STUDIO_SERVICE_URL, pass: data.pass };
 }
 
 /**
- * Save worker URL + pilot token. The URL is normalized (https required,
- * except localhost for dev) and the normalized value is returned so the
- * settings screen can show exactly what was stored.
+ * Return a working Studio connection, connecting this phone automatically
+ * the first time. Legacy pilot passes are honoured so existing installs
+ * keep working without the tailor doing anything.
  */
-export async function setStudioConfig(config: {
-  workerUrl: string;
-  pilotToken: string;
-}): Promise<{ workerUrl: string }> {
-  const workerUrl = normalizeWorkerUrl(config.workerUrl);
-  if (!workerUrl) {
-    throw new Error(
-      'That worker address does not look right. Enter the full https address, e.g. https://tailor-studio.example.workers.dev'
-    );
+export async function ensureStudioConnection(): Promise<StudioConnection> {
+  const legacyPass = await readKey(LEGACY_PASS_KEY);
+  if (legacyPass) {
+    const legacyUrl = await readKey(LEGACY_URL_KEY);
+    return { serviceUrl: legacyUrl?.replace(/\/+$/, '') || STUDIO_SERVICE_URL, pass: legacyPass };
   }
-  const pilotToken = config.pilotToken.trim();
-  if (!pilotToken) throw new Error('Enter the pilot token.');
-  await writeKey(STUDIO_WORKER_URL_KEY, workerUrl);
-  await writeKey(STUDIO_TOKEN_KEY, pilotToken);
-  return { workerUrl };
-}
-
-export async function setWorkerUrl(workerUrl: string): Promise<{ workerUrl: string }> {
-  const normalized = normalizeWorkerUrl(workerUrl);
-  if (!normalized) {
-    throw new Error(
-      'That worker address does not look right. Enter the full https address, e.g. https://tailor-studio.example.workers.dev'
-    );
+  const savedPass = await readKey(DEVICE_PASS_KEY);
+  if (savedPass) return { serviceUrl: STUDIO_SERVICE_URL, pass: savedPass };
+  if (!connectInFlight) {
+    connectInFlight = registerDevice().finally(() => {
+      connectInFlight = null;
+    });
   }
-  await writeKey(STUDIO_WORKER_URL_KEY, normalized);
-  return { workerUrl: normalized };
+  return connectInFlight;
 }
 
-export async function setPilotToken(pilotToken: string): Promise<void> {
-  const trimmed = pilotToken.trim();
-  if (!trimmed) throw new Error('Enter the pilot token.');
-  await writeKey(STUDIO_TOKEN_KEY, trimmed);
-}
-
-/** Remove both values. Returns false when secure storage is unavailable. */
-export async function clearStudioConfig(): Promise<boolean> {
-  if (!(await secureStoreAvailable())) return false;
-  try {
-    await SecureStore.deleteItemAsync(STUDIO_WORKER_URL_KEY);
-    await SecureStore.deleteItemAsync(STUDIO_TOKEN_KEY);
-    return true;
-  } catch {
-    return false;
+/**
+ * The saved pass was refused (rotated or cut off). Re-register the same
+ * phone once for a fresh pass. Legacy passes are dropped so the phone
+ * moves onto its own pass.
+ */
+export async function reconnectStudio(): Promise<StudioConnection> {
+  await deleteKey(LEGACY_PASS_KEY);
+  await deleteKey(LEGACY_URL_KEY);
+  await deleteKey(DEVICE_PASS_KEY);
+  if (!connectInFlight) {
+    connectInFlight = registerDevice().finally(() => {
+      connectInFlight = null;
+    });
   }
-}
-
-/** True only when both a valid worker URL and a pilot token are saved. */
-export async function isStudioConfigured(): Promise<boolean> {
-  const { workerUrl, pilotToken } = await getStudioConfig();
-  return !!workerUrl && !!pilotToken;
+  return connectInFlight;
 }

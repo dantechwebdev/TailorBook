@@ -15,6 +15,7 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
+import { SvgIcon } from '../../components/common/Icons';
 import {
   View,
   Text,
@@ -29,7 +30,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
@@ -111,7 +111,7 @@ const SignInScreen: React.FC = () => {
             style={styles.backBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+            <SvgIcon name="chevron-back" size={24} color={Colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -123,7 +123,7 @@ const SignInScreen: React.FC = () => {
           {/* ─── Branding ─── */}
           <View style={styles.brandBlock}>
             <View style={[styles.logoWrap, { backgroundColor: Colors.primaryFaint }]}>
-              <Text style={styles.logoEmoji}>🪡</Text>
+              <SvgIcon name="cut-outline" size={40} color={Colors.primary} />
             </View>
             <Text style={[styles.title, { color: Colors.textPrimary }]}>Welcome back</Text>
             <Text style={[styles.subtitle, { color: Colors.textSecondary }]}>
@@ -140,7 +140,7 @@ const SignInScreen: React.FC = () => {
                 styles.inputWrap,
                 { borderColor: emailError ? Colors.overdue : Colors.border, backgroundColor: Colors.surface }
               ]}>
-                <Ionicons name="mail-outline" size={18} color={Colors.textTertiary} style={styles.inputIcon} />
+                <SvgIcon name="mail-outline" size={18} color={Colors.textTertiary} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: Colors.textPrimary }]}
                   value={email}
@@ -164,7 +164,7 @@ const SignInScreen: React.FC = () => {
                 styles.inputWrap,
                 { borderColor: passwordError ? Colors.overdue : Colors.border, backgroundColor: Colors.surface }
               ]}>
-                <Ionicons name="lock-closed-outline" size={18} color={Colors.textTertiary} style={styles.inputIcon} />
+                <SvgIcon name="lock-closed-outline" size={18} color={Colors.textTertiary} style={styles.inputIcon} />
                 <TextInput
                   ref={passwordRef}
                   style={[styles.input, { color: Colors.textPrimary }]}
@@ -181,7 +181,7 @@ const SignInScreen: React.FC = () => {
                   onPress={() => setShowPassword(!showPassword)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons
+                  <SvgIcon
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                     size={18}
                     color={Colors.textTertiary}

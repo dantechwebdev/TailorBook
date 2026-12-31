@@ -24,7 +24,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will I get reminders about delivery dates?',
-    a: 'Yes! TailorBook sends local notifications 7 days, 3 days, 1 day before, and on the delivery date itself — all at 8:00 AM — then daily at 9:00 AM while a job is overdue. If reminders are not firing, open Account → Notifications: check permission is allowed, allow exact timing (Alarms & reminders), and tap "Send test notification" to verify on your phone.',
+    a: 'Yes. TailorBook reminds you 7 days, 3 days and 1 day before delivery, on delivery day at 8:00 AM, then daily while a job is overdue. If reminders are not arriving, open Account, then Notifications: allow reminders, tap "Remind me exactly on time", and try a reminder to check.',
   },
   {
     q: 'Can I reuse a customer\'s measurements?',
@@ -32,19 +32,19 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Does the app work without internet?',
-    a: 'Completely. TailorBook is 100% offline — all data is stored on your device. No internet, no problem.',
+    a: 'Your customers, jobs and measurements work fully without internet. Only Tailor Studio design samples need data or Wi-Fi.',
   },
   {
     q: 'How do I add a fabric sample photo?',
     a: 'When creating or editing a job, scroll to "Sample Reference" and tap "Take Photo" or "From Gallery" to attach a reference image.',
   },
   {
-    q: 'How do I back up my records?',
-    a: 'Tap "Back up now" on the home screen, or go to Account → Backup & Restore. TailorBook creates one file with all your customers, jobs, measurements and photos. Keep that file somewhere safe, like your Drive or a WhatsApp chat with yourself.',
+    q: 'How do I keep a copy of my records?',
+    a: 'Tap "Save a copy" on the home screen, or go to Account, then "Your records". TailorBook makes one file with all your customers, jobs, measurements and photos. Keep it somewhere safe, like your Drive or a WhatsApp chat with yourself.',
   },
   {
     q: 'I changed phones. How do I get my records back?',
-    a: 'Install TailorBook on the new phone, finish the welcome setup, then go to Account → Backup & Restore → Restore from backup and pick your backup file. Your full record book will be restored.',
+    a: 'Install TailorBook on the new phone, finish the welcome setup, then go to Account, then "Your records", tap "Bring back my records" and pick your saved file. Your full record book comes back.',
   },
   {
     q: 'Can multiple tailors use one phone?',
@@ -252,7 +252,7 @@ const HelpScreen: React.FC = () => {
           </Card>
         </View>
 
-        <Text style={styles.tagline}>Made with ❤️ for African tailors</Text>
+        <Text style={styles.tagline}>Made for African tailors</Text>
         <View style={{ height: Spacing.xxxl }} />
       </ScrollView>
     </SafeAreaView>

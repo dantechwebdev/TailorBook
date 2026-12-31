@@ -1,10 +1,10 @@
-// Tailor Studio worker client — the only place that talks to the worker.
-// Reads workerUrl + pilot token from studioConfig (SecureStore) on every
-// call, so settings changes take effect immediately. All failures surface
-// as typed StudioError (see studioTypes) with tailor-readable messages.
+// Tailor Studio service client — the only place that talks to Studio.
+// Connection is automatic (see studioConfig): the tailor just opens Studio
+// and uses it. If a saved pass is refused, the phone quietly re-registers
+// once and the request is retried — the tailor sees nothing unless the
+// retry also fails, and then only plain language.
 
-import { getStudioConfig } from './studioConfig';
-import { normalizeWorkerUrl } from './workerUrl';
+import { ensureStudioConnection, reconnectStudio } from './studioConfig';
 import {
   StudioError,
   defaultStudioErrorMessage,
@@ -14,8 +14,8 @@ import {
 import type {
   GenerateDesignInput,
   GenerateDesignResult,
+  StudioBrief,
   StudioCredits,
-  StudioHealth,
 } from './studioTypes';
 
 export { StudioError, mapStudioHttpError, mapStudioFetchError } from './studioTypes';
@@ -27,12 +27,10 @@ export type {
   StudioCredits,
   StudioErrorKind,
   StudioGeneratedImageData,
-  StudioHealth,
   StudioParentImage,
   StudioReferenceImage,
 } from './studioTypes';
 
-/** Image generation can be slow; credits/health should answer fast. */
 const DESIGN_TIMEOUT_MS = 120_000;
 const QUICK_TIMEOUT_MS = 30_000;
 
@@ -60,21 +58,53 @@ async function readJsonBody(response: Response): Promise<unknown> {
   }
 }
 
-async function requireConfig(): Promise<{ workerUrl: string; pilotToken: string }> {
-  const { workerUrl, pilotToken } = await getStudioConfig();
-  if (!workerUrl || !pilotToken) {
-    throw new StudioError('not_configured', defaultStudioErrorMessage('not_configured'));
+/** Authenticated Studio request with one silent reconnect-and-retry. */
+async function studioRequest(
+  path: string,
+  init: { method: string; body?: unknown },
+  timeoutMs: number
+): Promise<{ response: Response; data: unknown }> {
+  const attempt = async (connection: { serviceUrl: string; pass: string }) => {
+    const response = await fetchWithTimeout(
+      `${connection.serviceUrl}${path}`,
+      {
+        method: init.method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${connection.pass}`,
+        },
+        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      },
+      timeoutMs
+    );
+    return { response, data: await readJsonBody(response) };
+  };
+
+  let connection;
+  try {
+    connection = await ensureStudioConnection();
+  } catch (error) {
+    throw new StudioError(
+      'offline',
+      error instanceof Error ? error.message : defaultStudioErrorMessage('offline')
+    );
   }
-  return { workerUrl, pilotToken };
+  const first = await attempt(connection);
+  if (first.response.status !== 401) return first;
+  // Pass refused — reconnect this phone once and retry silently.
+  try {
+    const fresh = await reconnectStudio();
+    return await attempt(fresh);
+  } catch {
+    return first;
+  }
 }
 
 /**
  * Generate design sample(s) from a brief, optionally with reference
- * images (outfit/fabric) or a parent image + edit instruction for
- * fine-tune iterations. Throws StudioError on any failure.
+ * photos or a parent sample + edit instruction for fine-tuning.
  */
 export async function generateDesign(input: GenerateDesignInput): Promise<GenerateDesignResult> {
-  const { workerUrl, pilotToken } = await requireConfig();
   const body: Record<string, unknown> = { brief: input.brief };
   if (input.referenceImages && input.referenceImages.length > 0) {
     body.referenceImages = input.referenceImages;
@@ -84,19 +114,11 @@ export async function generateDesign(input: GenerateDesignInput): Promise<Genera
   if (input.count !== undefined) body.count = input.count;
   if (input.aspectRatio) body.aspectRatio = input.aspectRatio;
 
-  const response = await fetchWithTimeout(
-    `${workerUrl}/v1/design`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${pilotToken}`,
-      },
-      body: JSON.stringify(body),
-    },
+  const { response, data } = await studioRequest(
+    '/v1/design',
+    { method: 'POST', body },
     DESIGN_TIMEOUT_MS
   );
-  const data = await readJsonBody(response);
   if (!response.ok) throw mapStudioHttpError(response.status, data);
 
   const record = (data ?? {}) as Record<string, unknown>;
@@ -109,16 +131,17 @@ export async function generateDesign(input: GenerateDesignInput): Promise<Genera
       )
     : [];
   if (images.length === 0) {
-    throw new StudioError(
-      'provider_failure',
-      defaultStudioErrorMessage('provider_failure'),
-      { status: response.status }
-    );
+    throw new StudioError('provider_failure', defaultStudioErrorMessage('provider_failure'), {
+      status: response.status,
+    });
   }
   return {
     images,
     prompt: typeof record.prompt === 'string' ? record.prompt : '',
     credits: record.credits as StudioCredits,
+    refinedSummary:
+      typeof record.refinedSummary === 'string' ? record.refinedSummary : undefined,
+    referenceUsed: record.referenceUsed ? true : undefined,
     partial: record.partial === true ? true : undefined,
     failures: Array.isArray(record.failures)
       ? record.failures.filter((f): f is string => typeof f === 'string')
@@ -126,45 +149,61 @@ export async function generateDesign(input: GenerateDesignInput): Promise<Genera
   };
 }
 
-/** Today's generation allowance for this tailor. Throws StudioError. */
+/** Today's free design samples for this phone. */
 export async function fetchCredits(): Promise<StudioCredits> {
-  const { workerUrl, pilotToken } = await requireConfig();
-  const response = await fetchWithTimeout(
-    `${workerUrl}/v1/credits`,
-    { method: 'GET', headers: { Authorization: `Bearer ${pilotToken}` } },
-    QUICK_TIMEOUT_MS
-  );
-  const data = await readJsonBody(response);
+  const { response, data } = await studioRequest('/v1/credits', { method: 'GET' }, QUICK_TIMEOUT_MS);
   if (!response.ok) throw mapStudioHttpError(response.status, data);
-  // Accept both a bare credits object and { credits: {…} }.
   const record = (data ?? {}) as Record<string, unknown>;
-  const credits = (
+  return (
     typeof record.credits === 'object' && record.credits !== null ? record.credits : record
   ) as StudioCredits;
-  return credits;
+}
+
+export interface RefinedBrief {
+  /** Plain-language summary the tailor confirms before samples are made. */
+  plainSummary: string;
 }
 
 /**
- * Check the worker is reachable. Pass a URL to test one typed into
- * settings before saving; without it, the saved URL is used. No token is
- * sent. Resolves { ok: false, status } on an HTTP error response;
- * throws StudioError only when not configured or unreachable.
+ * Ask Studio how it understands the brief, in plain language, so the
+ * tailor can confirm or edit before any samples are made.
  */
-export async function checkHealth(workerUrlOverride?: string): Promise<StudioHealth> {
-  const workerUrl = workerUrlOverride
-    ? normalizeWorkerUrl(workerUrlOverride)
-    : (await getStudioConfig()).workerUrl;
-  if (!workerUrl) {
-    throw new StudioError(
-      'not_configured',
-      workerUrlOverride
-        ? 'That worker address does not look right. Enter the full https address.'
-        : defaultStudioErrorMessage('not_configured')
-    );
-  }
-  const response = await fetchWithTimeout(`${workerUrl}/health`, { method: 'GET' }, QUICK_TIMEOUT_MS);
-  const data = await readJsonBody(response);
+export async function refineBrief(brief: StudioBrief): Promise<RefinedBrief> {
+  const { response, data } = await studioRequest(
+    '/v1/refine',
+    { method: 'POST', body: { brief } },
+    QUICK_TIMEOUT_MS
+  );
+  if (!response.ok) throw mapStudioHttpError(response.status, data);
   const record = (data ?? {}) as Record<string, unknown>;
-  const message = typeof record.message === 'string' ? record.message : undefined;
-  return { ok: response.ok, status: response.status, message };
+  const refined =
+    typeof record.refined === 'object' && record.refined !== null
+      ? (record.refined as Record<string, unknown>)
+      : record;
+  const plainSummary =
+    typeof refined.plainSummary === 'string'
+      ? refined.plainSummary
+      : typeof record.plainSummary === 'string'
+        ? record.plainSummary
+        : '';
+  if (!plainSummary) {
+    throw new StudioError('provider_failure', defaultStudioErrorMessage('provider_failure'));
+  }
+  return { plainSummary };
+}
+
+/** Tell Studio whether a sample worked, so future samples improve. */
+export async function sendStudioFeedback(
+  outcome: 'approved' | 'rejected',
+  referenceId?: string
+): Promise<void> {
+  try {
+    await studioRequest(
+      '/v1/feedback',
+      { method: 'POST', body: { outcome, ...(referenceId ? { referenceId } : {}) } },
+      QUICK_TIMEOUT_MS
+    );
+  } catch {
+    // Feedback is best-effort; never interrupt the tailor for it.
+  }
 }

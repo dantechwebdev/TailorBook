@@ -471,7 +471,8 @@ export type ImageProviderName =
   | 'gemini-image'
   | 'openai-image'
   | 'mock-image'
-  | 'cloudflare-flux';
+  | 'cloudflare-flux'
+  | 'tailor-studio';
 
 export interface ImageGenerationReference {
   /** Base64-encoded image bytes. */

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { SvgIcon } from '../../../components/common/Icons';
 import {
   View,
   Text,
@@ -340,7 +341,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
             deliveryType === 'pickup' && styles.deliveryCardSelected,
           ]}
         >
-          <Text style={styles.deliveryEmoji}>🏪</Text>
+          <SvgIcon name="storefront-outline" size={30} color={Colors.primary} />
           <Text style={[styles.deliveryLabel, deliveryType === 'pickup' && styles.deliveryLabelSelected]}>
             Pick Up
           </Text>
@@ -355,7 +356,7 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
             deliveryType === 'waybill' && styles.deliveryCardSelected,
           ]}
         >
-          <Text style={styles.deliveryEmoji}>📦</Text>
+          <SvgIcon name="cube-outline" size={30} color={Colors.primary} />
           <Text style={[styles.deliveryLabel, deliveryType === 'waybill' && styles.deliveryLabelSelected]}>
             Waybill
           </Text>

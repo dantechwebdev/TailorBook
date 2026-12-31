@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { SvgIcon } from '../../../components/common/Icons';
 import {
   View,
   Text,
@@ -239,7 +240,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
                 onPress={() => removePhoto(index)}
                 hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
               >
-                <Text style={styles.removeBtnText}>✕</Text>
+                <SvgIcon name="close" size={14} color={Colors.onPrimary} />
               </TouchableOpacity>
             </View>
           ))}
@@ -259,7 +260,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
       {/* ─── Empty Prompt ─── */}
       {photos.length === 0 && (
         <View style={styles.emptyBlock}>
-          <Text style={styles.emptyIcon}>📷</Text>
+          <SvgIcon name="camera" size={40} color={Colors.textTertiary} />
           <Text style={styles.emptyTitle}>No photos yet</Text>
           <Text style={styles.emptyHint}>
             Photos help you and your team remember the exact style, fabric pattern, or client design inspiration.
@@ -277,7 +278,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
               activeOpacity={0.85}
               disabled={loading}
             >
-              <Text style={styles.addBtnIcon}>📷</Text>
+              <SvgIcon name="camera" size={26} color={Colors.onPrimary} />
               <Text style={styles.addBtnLabel}>Take Photo</Text>
             </TouchableOpacity>
           )}
@@ -287,7 +288,7 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
             activeOpacity={0.85}
             disabled={loading}
           >
-            <Text style={styles.addBtnIcon}>🖼️</Text>
+            <SvgIcon name="image-outline" size={26} color={Colors.primary} />
             <Text style={[styles.addBtnLabel, { color: Colors.textPrimary }]}>
               {Platform.OS === 'web' ? 'Upload Photo' : 'From Gallery'}
             </Text>

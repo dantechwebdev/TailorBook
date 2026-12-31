@@ -243,7 +243,7 @@ export async function getNotificationStatus(): Promise<NotificationStatus> {
     scheduledCount: scheduled.filter((n) => isTailorBookIdentifier(n.identifier)).length,
     exactAlarmNote:
       Platform.OS === 'android' && Number(Platform.Version) >= 31
-        ? 'For on-the-minute firing, allow "Alarms & reminders" for TailorBook in system settings. Without it Android may deliver reminders late.'
+        ? 'For reminders exactly on time, tap "Remind me exactly on time" below and allow it. Without it, your phone may deliver reminders late.'
         : null,
   };
 }

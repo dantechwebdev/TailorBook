@@ -1,6 +1,6 @@
 import React from 'react';
+import { SvgIcon } from './Icons';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { AppearanceMode, Typography, Spacing, Radius } from '../../constants/theme';
 
@@ -40,8 +40,8 @@ export const AppearanceSelector: React.FC<{ onDrawer?: boolean }> = ({ onDrawer 
               selected && { backgroundColor: C.primary },
             ]}
           >
-            <Ionicons
-              name={opt.icon as any}
+            <SvgIcon
+              name={opt.icon}
               size={16}
               color={selected ? C.onPrimary : idleText}
             />

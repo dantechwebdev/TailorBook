@@ -13,19 +13,19 @@ import { useTheme } from '../../context/ThemeContext';
 const POINTS: Array<{ title: string; body: string }> = [
   {
     title: 'Your records stay on this phone',
-    body: 'TailorBook works completely offline. Your customers, measurements, jobs, prices and photos are stored only on this device. There is no TailorBook account and nothing is sent to us or anyone else.',
+    body: 'Your customers, measurements, jobs, prices and photos live on this phone. There is no account to create and no password to remember.',
   },
   {
-    title: 'No tracking',
-    body: 'This version has no analytics, no advertising, and no tracking of any kind.',
+    title: 'Tailor Studio designs',
+    body: 'When you make design samples, only the outfit brief — and any outfit or fabric photo you add — is sent to make the samples. Customer names and phone numbers are never sent.',
   },
   {
-    title: 'Your backup file is your responsibility',
-    body: 'When you export a backup, the file contains your full record book, including customer phone numbers and photos. Anyone who gets that file can read it. Keep it somewhere private — for example your own Drive or a chat with yourself — and do not share it publicly.',
+    title: 'Keep your saved copy private',
+    body: 'The copy you save contains your full record book, including customer phone numbers and photos. Anyone who gets that file can read it. Keep it somewhere private — for example your own Drive or a chat with yourself.',
   },
   {
     title: 'Deleting the app deletes the records',
-    body: 'If you uninstall TailorBook or lose this phone without a backup file kept somewhere else, your records cannot be recovered. Back up regularly, especially after busy days.',
+    body: 'If you remove TailorBook or lose this phone without a saved copy kept somewhere else, your records cannot be brought back. Save a copy regularly, especially after busy days.',
   },
   {
     title: 'Messages you send',

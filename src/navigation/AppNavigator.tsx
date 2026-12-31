@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Platform, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -81,6 +81,7 @@ const ScheduleStackNav = () => (
   <ScheduleStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' } }}>
     <ScheduleStack.Screen name="Schedule" component={ScheduleScreen} />
     <ScheduleStack.Screen name="JobDetail" component={JobDetailScreen} />
+    <ScheduleStack.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
   </ScheduleStack.Navigator>
 );
 
@@ -143,12 +144,12 @@ const TabBar: React.FC<any> = ({ state, descriptors, navigation }) => {
                 </View>
               )}
             </View>
-            {/* Tap target covers full cell */}
-            <View
+            <Pressable
               style={StyleSheet.absoluteFill}
-              // @ts-ignore
-              onStartShouldSetResponder={() => true}
-              onResponderGrant={onPress}
+              onPress={onPress}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label}
+              accessibilityState={{ selected: isFocused }}
             />
           </View>
         );
@@ -184,7 +185,7 @@ const tabStyles = StyleSheet.create({
     borderRadius: 2,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: Typography.medium,
     letterSpacing: 0.2,
   },
@@ -222,12 +223,11 @@ const MainTabs: React.FC = () => (
 
 // ─── Root Drawer (secondary navigation — wraps the tabs) ───────────────────────
 // The drawer stays for Financials, ScratchPad, Tailor Studio, Account, Help.
-// Tailor Studio (AI design samples, pilot) is registered in the drawer with
-// no params, and in JobStack/CustomerStack with { jobId, customerId } so
-// concepts can scope to a job. It needs a worker URL + pilot token from
-// Account → Tailor Studio pilot; unconfigured it shows a setup card instead
-// of a dead end. Auth and Subscription screens exist in the repo but are
-// still intentionally NOT registered.
+// Tailor Studio is registered in the drawer with no params, and in the
+// Job/Customer/Schedule stacks with { jobId, customerId } so designs can
+// scope to a job. It connects automatically — no setup for the tailor.
+// Auth and Subscription screens exist in the repo but are intentionally
+// NOT registered: TailorBook is free while testing, with no paywall.
 // The four primary screens live in the tab bar.
 
 const AppNavigator: React.FC = () => {

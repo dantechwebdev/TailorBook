@@ -11,8 +11,8 @@
  */
 
 import React from 'react';
+import { SvgIcon } from './Icons';
 import { View, Text, Modal, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography, Spacing, Radius, Opacity, IconSize } from '../../constants/theme';
 import { Button } from './UI';
@@ -51,7 +51,7 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
           accessibilityViewIsModal
         >
           <View style={[styles.iconWrap, { backgroundColor: destructive ? colors.overdueLight : colors.primaryFaint }]}>
-            <Ionicons
+            <SvgIcon
               name={destructive ? 'warning-outline' : 'help-circle-outline'}
               size={IconSize.xl}
               color={destructive ? colors.overdue : colors.primary}

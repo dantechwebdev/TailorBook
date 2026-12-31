@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { SvgIcon } from '../../components/common/Icons';
 import {
   View,
   Text,
@@ -12,7 +13,6 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { persistPhoto } from '../../utils/photoStorage';
 import {
@@ -367,7 +367,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.doneContainer}>
-          <Ionicons name="checkmark-circle" size={72} color={Colors.primary} />
+          <SvgIcon name="checkmark-circle" size={72} color={Colors.primary} />
           <Text style={styles.doneTitle}>You're all set!</Text>
         </View>
       </SafeAreaView>
@@ -382,7 +382,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           contentContainerStyle={[styles.completionContainer, { paddingVertical: Spacing.xxxl }]}
           showsVerticalScrollIndicator={false}
         >
-          <Ionicons name="sparkles" size={64} color={Colors.primary} style={{ marginBottom: Spacing.lg }} />
+          <SvgIcon name="sparkles" size={64} color={Colors.primary} style={{ marginBottom: Spacing.lg }} />
           <Text style={styles.completionTitle}>
             Welcome to TailorBook{tailorName ? `, ${tailorName}!` : '!'}
           </Text>
@@ -395,9 +395,9 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
               onPress={handleFinish}
               activeOpacity={0.85}
             >
-              <Ionicons name="storefront-outline" size={32} color={Colors.onPrimary} style={{ marginBottom: Spacing.sm }} />
+              <SvgIcon name="storefront-outline" size={32} color={Colors.onPrimary} style={{ marginBottom: Spacing.sm }} />
               <Text style={styles.completionBtnPrimaryLabel}>Open My Workshop</Text>
-              <Text style={styles.completionBtnSub}>Your data stays on this device</Text>
+              <Text style={styles.completionBtnSub}>Your records stay on this phone</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -428,7 +428,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           {step === 0 && (
             <View>
               <View style={styles.stepIconWrap}>
-                <Ionicons name="hand-left-outline" size={48} color={Colors.primary} />
+                <SvgIcon name="hand-left-outline" size={48} color={Colors.primary} />
               </View>
               <Text style={styles.stepTitle}>Welcome! Let's set up your workshop</Text>
               <Text style={styles.stepSub}>This takes about 30 seconds. You can change everything later.</Text>
@@ -482,7 +482,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                   <Image source={{ uri: profilePhotoUri }} style={styles.photoPreview} resizeMode="cover" />
                 ) : (
                   <View style={styles.photoPlaceholder}>
-                    <Ionicons name="camera" size={28} color={Colors.textTertiary} />
+                    <SvgIcon name="camera" size={28} color={Colors.textTertiary} />
                     <Text style={styles.photoPlaceholderText}>Tap to add photo</Text>
                   </View>
                 )}
@@ -519,7 +519,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           {step === 1 && (
             <View>
               <View style={styles.stepIconWrap}>
-                <Ionicons name="cut-outline" size={48} color={Colors.primary} />
+                <SvgIcon name="cut-outline" size={48} color={Colors.primary} />
               </View>
               <Text style={styles.stepTitle}>What do you sew?</Text>
               <Text style={styles.stepSub}>
@@ -548,8 +548,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
                           style={{ marginBottom: 4 }}
                         />
                       ) : 'ionicon' in item ? (
-                        <Ionicons
-                          name={item.ionicon as any}
+                        <SvgIcon
+                          name={item.ionicon}
                           size={24}
                           color={isSelected ? Colors.primary : Colors.textTertiary}
                           style={{ marginBottom: 4 }}
@@ -574,7 +574,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           {step === 2 && (
             <View>
               <View style={styles.stepIconWrap}>
-                <Ionicons name="calendar-outline" size={48} color={Colors.primary} />
+                <SvgIcon name="calendar-outline" size={48} color={Colors.primary} />
               </View>
               <Text style={styles.stepTitle}>When do you work?</Text>
               <Text style={styles.stepSub}>Select your regular working days</Text>
@@ -622,7 +622,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
 
             {step > 0 && (
               <TouchableOpacity onPress={() => setStep((s) => s - 1)} style={{ marginTop: Spacing.md }}>
-                <Text style={styles.backText}>← Back</Text>
+                <Text style={styles.backText}>Back</Text>
               </TouchableOpacity>
             )}
           </View>

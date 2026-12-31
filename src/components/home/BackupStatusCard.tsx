@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SvgIcon } from '../common/Icons';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { getLastBackupAt } from '../../services/backup/BackupService';
@@ -72,7 +72,7 @@ const BackupStatusCard: React.FC<{ onOpenAccount: () => void }> = ({ onOpenAccou
     <View style={styles.card}>
       <TouchableOpacity style={styles.row} onPress={onOpenAccount} activeOpacity={0.8}>
         <View style={styles.iconWrap}>
-          <Ionicons
+          <SvgIcon
             name={never ? 'shield-outline' : 'shield-checkmark-outline'}
             size={22}
             color={never ? C.overdue : C.ready}
@@ -80,20 +80,20 @@ const BackupStatusCard: React.FC<{ onOpenAccount: () => void }> = ({ onOpenAccou
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>
-            {never ? 'No backup yet' : `Backed up ${daysAgoLabel(lastBackupAt!)}`}
+            {never ? 'No saved copy yet' : `Copy saved ${daysAgoLabel(lastBackupAt!)}`}
           </Text>
           <Text style={styles.subtitle}>
             {never
-              ? 'Your records live only on this phone. If it is lost or breaks, they are gone. Make a backup file you keep.'
-              : 'Your records live on this phone. Back up again after busy days so your file stays current.'}
+              ? 'Your records live only on this phone. If it is lost or breaks, they are gone. Save a copy you keep.'
+              : 'Your records live on this phone. Save a fresh copy after busy days.'}
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={C.textTertiary} />
+        <SvgIcon name="chevron-forward" size={18} color={C.textTertiary} />
       </TouchableOpacity>
       <TouchableOpacity style={styles.btn} onPress={doExport} activeOpacity={0.85} disabled={busy !== null}>
         {busy === 'export'
           ? <ActivityIndicator color={C.onPrimary} size="small" />
-          : <Text style={styles.btnText}>Back up now</Text>}
+          : <Text style={styles.btnText}>Save a copy of my records</Text>}
       </TouchableOpacity>
     </View>
   );

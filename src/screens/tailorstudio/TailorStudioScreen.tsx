@@ -9,11 +9,8 @@
  *      shows the most recent concepts across all jobs/customers.
  *   3. With only a customerId — concepts scoped to that customer.
  *
- * Generation goes through the studio services layer (worker URL + pilot
- * token configured in Account → Tailor Studio pilot). Without that config
- * the screen still opens: brief + history are viewable offline, generation
- * is disabled with a clear setup card. Customer name and phone number are
- * never included in the brief sent to the AI.
+ * Studio connects automatically — the tailor just opens it and creates.
+ * Customer name and phone number are never included in the brief.
  */
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -33,20 +30,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute, useFocusEffect, DrawerActions } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import {
   Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens,
 } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useStore } from '../../context/store';
-import { MenuIcon, SparkleIcon, BackIcon } from '../../components/common/Icons';
+import { MenuIcon, SparkleIcon, BackIcon, SvgIcon } from '../../components/common/Icons';
 import { Card } from '../../components/common/UI';
 import * as db from '../../utils/database';
 import { generateId } from '../../utils/helpers';
 import { persistPhoto } from '../../utils/photoStorage';
 import { StudioConcept, GeneratedImage } from '../../types';
-import { getStudioConfig } from '../../services/studio/studioConfig';
-import { generateDesign, fetchCredits, StudioError } from '../../services/studio/studioClient';
+import { generateDesign, fetchCredits, refineBrief, sendStudioFeedback, StudioError } from '../../services/studio/studioClient';
 import {
   saveGeneratedImage, downscaleReference, readImageBase64, saveToGallery, shareImage,
 } from '../../services/studio/studioImages';
@@ -122,16 +117,11 @@ function describeStudioError(error: unknown): { title: string; message: string; 
 
   switch (kind) {
     case 'not_configured':
-      return {
-        kind,
-        title: 'Studio pilot not connected',
-        message: 'Add the worker URL and pilot token in Account → Tailor Studio pilot, then try again.',
-      };
     case 'unauthorized':
       return {
         kind,
-        title: 'Pilot token rejected',
-        message: 'The worker refused this pilot token. Check the token in Account → Tailor Studio pilot.',
+        title: 'Studio could not connect',
+        message: 'Check your internet connection, then try again. Your saved designs are still here.',
       };
     case 'daily_limit': {
       const reset = formatResetTime(resetsAt);
@@ -147,25 +137,25 @@ function describeStudioError(error: unknown): { title: string; message: string; 
       return {
         kind,
         title: 'No connection to Studio',
-        message: 'The design worker could not be reached. Check your data or Wi-Fi and try again. Saved concepts still work offline.',
+        message: 'Studio needs internet. Check your data or Wi-Fi and try again. Your saved designs still open.',
       };
     case 'validation':
       return {
         kind,
         title: 'Brief needs a fix',
-        message: raw || 'The design brief was rejected. Check the outfit details and try again.',
+        message: 'Check the outfit details in the brief and try again.',
       };
     case 'provider_failure':
       return {
         kind,
-        title: 'Image service failed',
-        message: 'The AI image service could not finish these samples. Nothing was saved — please try again in a moment.',
+        title: 'Samples not finished',
+        message: 'Studio could not finish these samples. Nothing was saved — please try again in a moment.',
       };
     default:
       return {
         kind,
         title: 'Something went wrong',
-        message: raw || 'Could not generate samples right now. Please try again.',
+        message: 'Could not make samples right now. Please try again.',
       };
   }
 }
@@ -236,25 +226,15 @@ const TailorStudioScreen: React.FC = () => {
     [measurements, outfitType, job?.outfitType]
   );
 
-  // ── Config / credits ─────────────────────────────────────────────────────
-  const [configured, setConfigured] = useState<boolean | null>(null);
+  // ── Free samples left today (Studio connects by itself) ──────────────────
   const [credits, setCredits] = useState<Credits | null>(null);
   const [creditErrorKind, setCreditErrorKind] = useState<string | null>(null);
+  const [checkingSamples, setCheckingSamples] = useState(true);
+  const [briefPreview, setBriefPreview] = useState<string | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [feedbackGiven, setFeedbackGiven] = useState<Record<string, 'approved' | 'rejected'>>({});
 
   const refreshConfigAndCredits = useCallback(async () => {
-    try {
-      const config = await getStudioConfig();
-      const isConfigured = !!(config.workerUrl && config.pilotToken);
-      setConfigured(isConfigured);
-      if (!isConfigured) {
-        setCredits(null);
-        setCreditErrorKind(null);
-        return;
-      }
-    } catch {
-      setConfigured(false);
-      return;
-    }
     try {
       const next = await fetchCredits();
       setCredits(next);
@@ -262,6 +242,8 @@ const TailorStudioScreen: React.FC = () => {
     } catch (error) {
       setCredits(null);
       setCreditErrorKind(describeStudioError(error).kind);
+    } finally {
+      setCheckingSamples(false);
     }
   }, []);
 
@@ -299,8 +281,8 @@ const TailorStudioScreen: React.FC = () => {
     loadConcepts(true);
   }, [loadConcepts]);
 
-  // Returning from Account (after saving config) or JobDetail refreshes
-  // credits + history without touching the brief draft.
+  // Returning to Studio refreshes samples-left + history without
+  // touching the brief draft.
   useFocusEffect(
     useCallback(() => {
       refreshConfigAndCredits();
@@ -444,7 +426,7 @@ const TailorStudioScreen: React.FC = () => {
               id: generateId(),
               uri,
               prompt,
-              provider: 'cloudflare-flux',
+              provider: 'tailor-studio',
               createdAt: new Date().toISOString(),
             });
           } catch {
@@ -498,7 +480,6 @@ const TailorStudioScreen: React.FC = () => {
         }
       } catch (error) {
         const { title, message, kind } = describeStudioError(error);
-        if (kind === 'not_configured') setConfigured(false);
         if (kind === 'daily_limit') refreshConfigAndCredits();
         Alert.alert(title, message);
       } finally {
@@ -512,7 +493,23 @@ const TailorStudioScreen: React.FC = () => {
     ]
   );
 
-  const handleGenerate = useCallback(() => runGeneration({}), [runGeneration]);
+  const handleGenerate = useCallback(async () => {
+    if (!outfitType.trim()) {
+      Alert.alert('Outfit needed', 'Add the outfit type (for example Agbada or Gown) before making samples.');
+      return;
+    }
+    setPreviewBusy(true);
+    try {
+      const { plainSummary } = await refineBrief(buildBrief());
+      setBriefPreview(plainSummary);
+    } catch {
+      // If the preview cannot load, go straight to samples rather than
+      // blocking the tailor.
+      runGeneration({});
+    } finally {
+      setPreviewBusy(false);
+    }
+  }, [outfitType, buildBrief, runGeneration]);
 
   const handleFineTune = useCallback(() => {
     if (!activeConcept) return;
@@ -700,8 +697,7 @@ const TailorStudioScreen: React.FC = () => {
       : 'Design samples for any outfit';
 
   const creditChip = (() => {
-    if (configured === null) return { label: 'Checking Studio…', tone: 'muted' as const };
-    if (!configured) return { label: 'Studio not connected', tone: 'warn' as const };
+    if (checkingSamples && !credits) return { label: 'Opening Studio…', tone: 'muted' as const };
     if (credits) {
       const left = Math.max(0, credits.remainingToday);
       return {
@@ -709,13 +705,12 @@ const TailorStudioScreen: React.FC = () => {
         tone: left > 0 ? ('ok' as const) : ('warn' as const),
       };
     }
-    if (creditErrorKind === 'unauthorized') return { label: 'Pilot token rejected', tone: 'warn' as const };
     if (creditErrorKind === 'daily_limit') return { label: '0 samples left today', tone: 'warn' as const };
-    return { label: 'Studio offline', tone: 'warn' as const };
+    return { label: 'Studio needs internet', tone: 'warn' as const };
   })();
 
   const knownZeroCredits = !!credits && credits.remainingToday <= 0;
-  const generateDisabled = isGenerating || configured === false || knownZeroCredits;
+  const generateDisabled = isGenerating || previewBusy || knownZeroCredits;
 
   const tileWidth = (windowWidth - Spacing.base * 2 - Spacing.md * 2 - Spacing.sm) / 2;
 
@@ -755,7 +750,7 @@ const TailorStudioScreen: React.FC = () => {
           ]}
           accessibilityLabel={creditChip.label}
         >
-          <Ionicons
+          <SvgIcon
             name={creditChip.tone === 'ok' ? 'sparkles-outline' : 'information-circle-outline'}
             size={14}
             color={
@@ -783,44 +778,6 @@ const TailorStudioScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ─── Not-connected / token-rejected setup card ─── */}
-        {configured === false && (
-          <Card style={styles.setupCard}>
-            <Text style={styles.setupTitle}>Studio pilot not connected yet</Text>
-            <Text style={styles.setupText}>
-              Add the worker URL and pilot token in Account → Tailor Studio pilot to start
-              generating samples. Your brief and saved concepts below still work offline.
-            </Text>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('AccountScreen')}
-              style={styles.setupBtn}
-              activeOpacity={Opacity.pressed}
-              accessibilityRole="button"
-              accessibilityLabel="Open Account to connect Tailor Studio pilot"
-            >
-              <Text style={styles.setupBtnText}>Connect in Account</Text>
-            </TouchableOpacity>
-          </Card>
-        )}
-        {configured && creditErrorKind === 'unauthorized' && (
-          <Card style={styles.setupCard}>
-            <Text style={styles.setupTitle}>Pilot token rejected</Text>
-            <Text style={styles.setupText}>
-              The design worker refused the saved pilot token. Check it in Account → Tailor
-              Studio pilot. Saved concepts below still work offline.
-            </Text>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('AccountScreen')}
-              style={styles.setupBtn}
-              activeOpacity={Opacity.pressed}
-              accessibilityRole="button"
-              accessibilityLabel="Open Account to fix the pilot token"
-            >
-              <Text style={styles.setupBtnText}>Fix token in Account</Text>
-            </TouchableOpacity>
-          </Card>
-        )}
-
         {/* ─── Brief confirmation ─── */}
         <Card style={styles.card}>
           <View style={styles.cardHeaderRow}>
@@ -926,7 +883,7 @@ const TailorStudioScreen: React.FC = () => {
           />
 
           <Text style={styles.privacyLine}>
-            Customer name and phone number are never sent to the AI.
+            Customer name and phone number are never sent with the brief.
           </Text>
 
           {/* Reference photos */}
@@ -954,7 +911,7 @@ const TailorStudioScreen: React.FC = () => {
                         accessibilityRole="button"
                         accessibilityLabel={`Remove ${label.toLowerCase()}`}
                       >
-                        <Ionicons name="close-circle" size={22} color={colors.textSecondary} />
+                        <SvgIcon name="close-circle" size={22} color={colors.textSecondary} />
                       </TouchableOpacity>
                       <Text style={styles.referenceLabel}>{label}</Text>
                     </>
@@ -966,7 +923,7 @@ const TailorStudioScreen: React.FC = () => {
                       accessibilityRole="button"
                       accessibilityLabel={`Add ${label.toLowerCase()}`}
                     >
-                      <Ionicons
+                      <SvgIcon
                         name={role === 'outfit' ? 'shirt-outline' : 'color-palette-outline'}
                         size={20}
                         color={colors.primary}
@@ -985,7 +942,7 @@ const TailorStudioScreen: React.FC = () => {
             style={[styles.generateBtn, generateDisabled && styles.btnDisabled]}
             activeOpacity={Opacity.pressed}
             accessibilityRole="button"
-            accessibilityLabel="Generate 4 samples"
+            accessibilityLabel="Check brief and make 4 samples"
             accessibilityState={{ disabled: generateDisabled }}
           >
             {isGenerating ? (
@@ -993,7 +950,7 @@ const TailorStudioScreen: React.FC = () => {
             ) : (
               <>
                 <SparkleIcon size={16} color={colors.onPrimary} />
-                <Text style={styles.generateBtnText}>Generate 4 samples</Text>
+                <Text style={styles.generateBtnText}>{previewBusy ? 'Checking your brief…' : 'Make 4 samples'}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -1050,7 +1007,7 @@ const TailorStudioScreen: React.FC = () => {
                     </View>
                     {isSelected && (
                       <View style={styles.sampleCheck}>
-                        <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
+                        <SvgIcon name="checkmark" size={14} color={colors.onPrimary} />
                       </View>
                     )}
                   </TouchableOpacity>
@@ -1094,6 +1051,30 @@ const TailorStudioScreen: React.FC = () => {
                 onPress={handleShare}
                 busy={actionBusy === 'share'}
                 disabled={!!actionBusy || !selectedImage}
+                styles={styles}
+                colors={colors}
+              />
+              <ActionButton
+                icon="thumbs-up-outline"
+                label={feedbackGiven[activeConcept.id] === 'approved' ? 'Liked' : 'This works'}
+                onPress={() => {
+                  setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'approved' }));
+                  sendStudioFeedback('approved');
+                }}
+                busy={false}
+                disabled={!!feedbackGiven[activeConcept.id]}
+                styles={styles}
+                colors={colors}
+              />
+              <ActionButton
+                icon="thumbs-down-outline"
+                label={feedbackGiven[activeConcept.id] === 'rejected' ? 'Noted' : 'Not right'}
+                onPress={() => {
+                  setFeedbackGiven((prev) => ({ ...prev, [activeConcept.id]: 'rejected' }));
+                  sendStudioFeedback('rejected');
+                }}
+                busy={false}
+                disabled={!!feedbackGiven[activeConcept.id]}
                 styles={styles}
                 colors={colors}
               />
@@ -1182,7 +1163,7 @@ const TailorStudioScreen: React.FC = () => {
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
                   <>
-                    <Ionicons name="refresh-outline" size={16} color={colors.primary} />
+                    <SvgIcon name="refresh-outline" size={16} color={colors.primary} />
                     <Text style={styles.secondaryBtnText}>Generate new version</Text>
                   </>
                 )}
@@ -1233,7 +1214,7 @@ const TailorStudioScreen: React.FC = () => {
                       <Image source={{ uri: thumb.uri }} style={styles.historyThumb} resizeMode="cover" />
                     ) : (
                       <View style={[styles.historyThumb, styles.historyThumbEmpty]}>
-                        <Ionicons name="image-outline" size={18} color={colors.textTertiary} />
+                        <SvgIcon name="image-outline" size={18} color={colors.textTertiary} />
                       </View>
                     )}
                     <View style={styles.historyText}>
@@ -1251,7 +1232,7 @@ const TailorStudioScreen: React.FC = () => {
                       </Text>
                     </View>
                     {isFavourite(concept) && (
-                      <Ionicons name="star" size={16} color={colors.accent} />
+                      <SvgIcon name="star" size={16} color={colors.accent} />
                     )}
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -1285,6 +1266,57 @@ const TailorStudioScreen: React.FC = () => {
         )}
       </ScrollView>
 
+            {/* ─── Brief confirmation sheet ─── */}
+      <Modal
+        visible={briefPreview !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setBriefPreview(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>Is this the design you mean?</Text>
+              <TouchableOpacity
+                onPress={() => setBriefPreview(null)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close brief check"
+              >
+                <SvgIcon name="close" size={22} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.briefPreviewText}>{briefPreview}</Text>
+            <Text style={styles.cardHint}>
+              Making samples uses 4 of today’s free samples. Edit the brief first if
+              anything here is not right.
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                setBriefPreview(null);
+                runGeneration({});
+              }}
+              style={styles.generateBtn}
+              activeOpacity={Opacity.pressed}
+              accessibilityRole="button"
+              accessibilityLabel="Yes, make 4 samples"
+            >
+              <SparkleIcon size={16} color={colors.onPrimary} />
+              <Text style={styles.generateBtnText}>Yes, make 4 samples</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setBriefPreview(null)}
+              style={styles.previewEditBtn}
+              activeOpacity={Opacity.pressed}
+              accessibilityRole="button"
+              accessibilityLabel="Edit the brief"
+            >
+              <Text style={styles.previewEditBtnText}>Edit the brief</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* ─── Compare modal ─── */}
       <Modal
         visible={compareOpen && compareConcepts.length === 2}
@@ -1302,7 +1334,7 @@ const TailorStudioScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Close comparison"
               >
-                <Ionicons name="close" size={22} color={colors.textPrimary} />
+                <SvgIcon name="close" size={22} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
             <View style={styles.compareRow}>
@@ -1315,7 +1347,7 @@ const TailorStudioScreen: React.FC = () => {
                       <Image source={{ uri: image.uri }} style={styles.compareImage} resizeMode="cover" />
                     ) : (
                       <View style={[styles.compareImage, styles.historyThumbEmpty]}>
-                        <Ionicons name="image-outline" size={22} color={colors.textTertiary} />
+                        <SvgIcon name="image-outline" size={22} color={colors.textTertiary} />
                       </View>
                     )}
                     <Text style={styles.compareLabel}>
@@ -1399,7 +1431,7 @@ const ActionButton: React.FC<{
     {busy ? (
       <ActivityIndicator size="small" color={colors.primary} />
     ) : (
-      <Ionicons name={icon as any} size={18} color={colors.primary} />
+      <SvgIcon name={icon} size={18} color={colors.primary} />
     )}
     <Text style={styles.actionBtnText}>{label}</Text>
   </TouchableOpacity>
@@ -1423,7 +1455,9 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     creditChipText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.textSecondary },
     content: { padding: Spacing.base, paddingBottom: Spacing.xxxl },
 
-    setupCard: { marginBottom: Spacing.lg, borderWidth: 1, borderColor: colors.dueSoon },
+    briefPreviewText: { fontSize: Typography.md, lineHeight: 24, color: colors.textPrimary, marginBottom: Spacing.md },
+    previewEditBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm },
+    previewEditBtnText: { color: colors.primary, fontSize: Typography.base, fontWeight: Typography.semibold },
     setupTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.textPrimary, marginBottom: Spacing.xs },
     setupText: { fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
     setupBtn: {

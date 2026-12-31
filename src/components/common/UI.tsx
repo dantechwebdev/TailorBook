@@ -74,8 +74,8 @@ export const Button: React.FC<ButtonProps> = ({
     },
 
     btn_sm: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: Radius.md },
-    btn_md: { paddingVertical: 14, paddingHorizontal: Spacing.lg },
-    btn_lg: { paddingVertical: 16, paddingHorizontal: Spacing.xl },
+    btn_md: { paddingVertical: 15, paddingHorizontal: Spacing.lg, minHeight: 52 },
+    btn_lg: { paddingVertical: 17, paddingHorizontal: Spacing.xl, minHeight: 56 },
 
     btnText: {
       fontWeight: Typography.semibold,
@@ -276,7 +276,9 @@ export const Card: React.FC<CardProps> = ({ children, style, onPress, padding = 
           // shadow alone against a near-black background (surfaceElevated
           // was defined but never used anywhere — this is its first consumer).
           backgroundColor: isDark ? Colors.surfaceElevated : Colors.surface,
-          borderRadius: Radius.lg,
+          borderRadius: Radius.xl,
+          borderWidth: 1,
+          borderColor: Colors.borderLight,
           padding,
           ...shadow.sm,
         },
@@ -342,8 +344,6 @@ export const InputField: React.FC<InputProps> = ({
             fontWeight: Typography.semibold,
             color: Colors.textSecondary,
             marginBottom: Spacing.xs,
-            textTransform: 'uppercase',
-            letterSpacing: 0.5,
           }}
         >
           {label}

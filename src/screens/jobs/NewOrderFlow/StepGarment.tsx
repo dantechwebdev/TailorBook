@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
+import { SvgIcon } from '../../../components/common/Icons';
 import {
   View,
   Text,
@@ -34,10 +35,8 @@ interface Props {
 type GarmentOption = {
   type: OutfitType;
   desc: string;
-} & (
-  | { Icon: React.FC<IconProps>; emoji?: never }
-  | { Icon?: never; emoji: string }
-);
+  Icon: React.FC<IconProps>;
+};
 
 const GARMENT_OPTIONS: GarmentOption[] = [
   { type: 'Senator', Icon: SenatorIcon, desc: 'Senator suit' },
@@ -262,15 +261,11 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
               activeOpacity={0.8}
               style={[styles.garmentCard, isSelected && styles.garmentCardSelected]}
             >
-              {'Icon' in item && item.Icon ? (
-                <item.Icon
-                  size={30}
-                  color={isSelected ? Colors.primary : Colors.textSecondary}
-                  style={{ marginBottom: Spacing.sm }}
-                />
-              ) : (
-                <Text style={styles.garmentEmoji}>{item.emoji}</Text>
-              )}
+              <item.Icon
+                size={30}
+                color={isSelected ? Colors.primary : Colors.textSecondary}
+                style={{ marginBottom: Spacing.sm }}
+              />
               <Text style={[styles.garmentName, isSelected && styles.garmentNameSelected]}>
                 {item.type}
               </Text>
@@ -279,7 +274,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
               </Text>
               {isSelected && (
                 <View style={styles.selectedTick}>
-                  <Text style={styles.tickText}>✓</Text>
+                  <SvgIcon name="checkmark" size={14} color={Colors.onPrimary} />
                 </View>
               )}
             </TouchableOpacity>

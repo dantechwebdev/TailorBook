@@ -9,8 +9,8 @@
  */
 
 import React from 'react';
+import { SvgIcon } from './Icons';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography, Spacing, IconSize } from '../../constants/theme';
 import { Button } from './UI';
@@ -41,7 +41,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         }}
         importantForAccessibility="no-hide-descendants"
       >
-        <Ionicons name="cloud-offline-outline" size={IconSize.xl} color={colors.overdue} />
+        <SvgIcon name="cloud-offline-outline" size={IconSize.xl} color={colors.overdue} />
       </View>
       <Text style={{ fontSize: Typography.base, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 }}>
         {message}

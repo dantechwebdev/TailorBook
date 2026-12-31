@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import {
   AgbadaIcon, BlouseIcon, GownIcon, KaftanIcon, OtherIcon,
   SenatorIcon, ShirtIcon, SkirtIcon, SuitIcon, TrouserIcon,
@@ -22,7 +21,7 @@ import {
 } from '../../../assets/icons/custom';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow, Opacity, getJobStatusConfig } from '../../constants/theme';
-import { MenuIcon, NotificationsIcon, ChevronRightIcon } from '../../components/common/Icons';
+import { MenuIcon, NotificationsIcon, ChevronRightIcon, SvgIcon } from '../../components/common/Icons';
 import { getFirstName, formatNaira } from '../../utils/helpers';
 import { Job } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
@@ -702,7 +701,7 @@ const HomeScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Account"
               >
-                <Ionicons name="person-circle-outline" size={44} color={Colors.textTertiary} />
+                <SvgIcon name="person-circle-outline" size={44} color={Colors.textTertiary} />
               </TouchableOpacity>
             )}
           </View>
@@ -813,7 +812,7 @@ const HomeScreen: React.FC = () => {
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="cube-outline" size={18} color={Colors.textPrimary} />
+                <SvgIcon name="cube-outline" size={18} color={Colors.textPrimary} />
                 <Text style={styles.sectionTitle}>Awaiting Dispatch</Text>
               </View>
               <View style={styles.taskCountBadge}>
@@ -852,7 +851,7 @@ const HomeScreen: React.FC = () => {
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="wallet-outline" size={18} color={Colors.textPrimary} />
+                <SvgIcon name="wallet-outline" size={18} color={Colors.textPrimary} />
                 <Text style={styles.sectionTitle}>Outstanding Balances</Text>
               </View>
               <Text style={styles.balanceTotalText}>
@@ -901,7 +900,7 @@ const HomeScreen: React.FC = () => {
                       style={styles.balanceWaBtn}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Ionicons name="logo-whatsapp" size={20} color={Colors.whatsapp} />
+                      <SvgIcon name="logo-whatsapp" size={20} color={Colors.whatsapp} />
                     </TouchableOpacity>
                   </View>
                 );
@@ -917,7 +916,7 @@ const HomeScreen: React.FC = () => {
           style={styles.digestCard}
         >
           <View style={styles.digestIconWrap}>
-            <Ionicons name="logo-whatsapp" size={24} color={Colors.onPrimary} />
+            <SvgIcon name="logo-whatsapp" size={24} color={Colors.onPrimary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.digestTitle}>Send Daily Digest</Text>
@@ -934,7 +933,7 @@ const HomeScreen: React.FC = () => {
               })()}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={Colors.whatsapp} />
+          <SvgIcon name="chevron-forward" size={18} color={Colors.whatsapp} />
         </TouchableOpacity>
 
         {/* ─── Quick Links — Improvement #14: add ScratchPad ─── */}
@@ -944,7 +943,7 @@ const HomeScreen: React.FC = () => {
             onPress={() => navigation.navigate('CustomersStack')}
             activeOpacity={0.85}
           >
-            <Text style={styles.quickBtnEmoji}>👥</Text>
+            <SvgIcon name="people-outline" size={26} color={Colors.primary} />
             <Text style={styles.quickBtnLabel}>Customers</Text>
             <Text style={styles.quickBtnSub}>Browse all</Text>
           </TouchableOpacity>
@@ -953,7 +952,7 @@ const HomeScreen: React.FC = () => {
             onPress={() => navigation.navigate('JobsStack', { screen: 'JobList' })}
             activeOpacity={0.85}
           >
-            <Text style={styles.quickBtnEmoji}>💼</Text>
+            <SvgIcon name="cube-outline" size={26} color={Colors.primary} />
             <Text style={styles.quickBtnLabel}>All Jobs</Text>
             <Text style={styles.quickBtnSub}>Full list</Text>
           </TouchableOpacity>
@@ -963,7 +962,7 @@ const HomeScreen: React.FC = () => {
             onPress={() => navigation.navigate('ScratchPadScreen')}
             activeOpacity={0.85}
           >
-            <Text style={styles.quickBtnEmoji}>📝</Text>
+            <SvgIcon name="document-text-outline" size={26} color={Colors.primary} />
             <Text style={styles.quickBtnLabel}>Notes</Text>
             <Text style={styles.quickBtnSub}>Scratch pad</Text>
           </TouchableOpacity>
@@ -1063,7 +1062,7 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
           {/* Photo count */}
           {photos.length > 1 && (
             <View style={styles.photoCountBadge}>
-              <Ionicons name="camera" size={11} color={Colors.onPrimary} />
+              <SvgIcon name="camera" size={11} color={Colors.onPrimary} />
               <Text style={styles.photoCountText}>{photos.length}</Text>
             </View>
           )}
@@ -1128,7 +1127,7 @@ const EmptyTaskCard: React.FC<{ Colors: any; styles: any; onNewOrder: () => void
   return (
     <View style={styles.emptyTaskCard}>
       <Animated.View style={floatAnim.style}>
-        <Ionicons
+        <SvgIcon
           name="checkmark-circle-outline"
           size={40}
           color={Colors.primary}

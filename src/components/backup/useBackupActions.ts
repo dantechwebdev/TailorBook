@@ -14,7 +14,12 @@ function formatDate(iso: string): string {
   });
 }
 
-/** Shared export/restore actions with honest confirmations and errors. */
+/** Shared save/bring-back actions with honest confirmations and errors. */
+const TECHNICAL = /\b(token|worker|api|server|url|json|database|endpoint|sqlite|export|restore|backup)\b/i;
+function plainError(e: any, fallback: string): string {
+  const message = typeof e?.message === 'string' ? e.message.trim() : '';
+  return message && !TECHNICAL.test(message) ? message : fallback;
+}
 export function useBackupActions(onDone?: () => void) {
   const initialize = useStore((s) => s.initialize);
   const [busy, setBusy] = useState<'export' | 'restore' | null>(null);
@@ -26,19 +31,19 @@ export function useBackupActions(onDone?: () => void) {
       const result = await exportBackup();
       const { summary } = result;
       const photoLine = summary.missingPhotos > 0
-        ? `\n\nNote: ${summary.missingPhotos} photo(s) could not be found on this phone and are NOT in the backup. Everything else is included.`
+        ? `\n\nNote: ${summary.missingPhotos} photo(s) could not be found on this phone and are not in this copy. Everything else is included.`
         : `\n\n${summary.photos} photo(s) included.`;
       Alert.alert(
-        result.shared ? 'Backup ready' : 'Backup saved in app',
+        result.shared ? 'Your copy is ready' : 'Copy saved in the app',
         `Your record book (${summary.customers} customers, ${summary.jobs} jobs) is in ${result.fileName}.` +
           (result.shared
-            ? ' Keep that file somewhere safe — WhatsApp to yourself, Drive, or email. Anyone with the file can read your records, so do not share it publicly.'
+            ? ' Keep that file somewhere safe — WhatsApp to yourself, Drive, or email. Anyone with the file can read your records, so keep it private.'
             : ' Sharing is not available on this device, so the file is saved inside the app only.') +
           photoLine
       );
       onDone?.();
     } catch (e: any) {
-      Alert.alert('Backup failed', e?.message || 'Something went wrong. Your records are unchanged.');
+      Alert.alert('Copy not saved', plainError(e, 'Something went wrong. Your records are unchanged — please try again.'));
     } finally {
       setBusy(null);
     }
@@ -52,12 +57,12 @@ export function useBackupActions(onDone?: () => void) {
       if (!picked) return;
       const { backup, summary, fileName } = picked;
       Alert.alert(
-        'Replace everything with this backup?',
+        'Replace your records with this copy?',
         `${fileName}\nMade: ${formatDate(summary.exportedAt)}\n` +
           `Contains: ${summary.customers} customers, ${summary.jobs} jobs, ` +
           `${summary.measurements} measurements, ${summary.photos} photos.\n\n` +
-          'This will DELETE the records currently on this phone and replace them with the backup. ' +
-          'This cannot be undone. If you are not sure, cancel and export a fresh backup first.',
+          'This will remove the records currently on this phone and replace them with this copy. ' +
+          'This cannot be undone. If you are not sure, cancel and save a fresh copy first.',
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -69,14 +74,14 @@ export function useBackupActions(onDone?: () => void) {
                 await restoreBackup(backup);
                 await initialize();
                 Alert.alert(
-                  'Restore complete',
+                  'Your records are back',
                   `Your record book is back: ${summary.customers} customers and ${summary.jobs} jobs.`
                 );
                 onDone?.();
               } catch (e: any) {
                 Alert.alert(
-                  'Restore failed',
-                  `${e?.message || 'Something went wrong.'}\n\nYour current records were not changed.`
+                  'Records not brought back',
+                  `${plainError(e, 'Something went wrong.')}\n\nYour current records were not changed.`
                 );
               } finally {
                 setBusy(null);
@@ -86,7 +91,7 @@ export function useBackupActions(onDone?: () => void) {
         ]
       );
     } catch (e: any) {
-      Alert.alert('Could not use that file', e?.message || 'That file could not be read as a TailorBook backup.');
+      Alert.alert('Could not use that file', plainError(e, 'That file is not a TailorBook copy. Pick the file you saved from TailorBook.'));
     } finally {
       setBusy(null);
     }

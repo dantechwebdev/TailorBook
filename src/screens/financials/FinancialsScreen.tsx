@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { SvgIcon } from '../../components/common/Icons';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated,
 } from 'react-native';
@@ -384,7 +385,7 @@ const FinancialsScreen: React.FC = () => {
           >
             <MenuIcon size={22} color={Colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Financials</Text>
+          <Text style={styles.headerTitle}>Money</Text>
           <View style={{ width: 22 }} />
         </View>
 
@@ -417,8 +418,8 @@ const FinancialsScreen: React.FC = () => {
               let sentence = '';
               if (stats.revenueChange !== null) {
                 sentence = stats.revenueChange >= 0
-                  ? `📈 Revenue is up ${stats.revenueChange}% vs the previous ${periodLabel}.`
-                  : `📉 Revenue is down ${Math.abs(stats.revenueChange)}% vs last ${periodLabel}.`;
+                  ? `Revenue is up ${stats.revenueChange}% vs the previous ${periodLabel}.`
+                  : `Revenue is down ${Math.abs(stats.revenueChange)}% vs last ${periodLabel}.`;
               } else if (stats.totalRevenue > 0) {
                 sentence = `${stats.jobCount} job${stats.jobCount !== 1 ? 's' : ''} recorded this ${periodLabel}.`;
               } else {
@@ -477,7 +478,7 @@ const FinancialsScreen: React.FC = () => {
           <Text style={styles.sectionTitle}>Outstanding Balances</Text>
           {customerBalances.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyIcon}>✅</Text>
+              <SvgIcon name="checkmark-circle-outline" size={40} color={Colors.ready} />
               <Text style={styles.emptyText}>All balances cleared</Text>
               <Text style={styles.emptySubText}>No outstanding payments for this period</Text>
             </View>

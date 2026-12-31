@@ -455,3 +455,124 @@ export const CloudIcon = ({ size = 24, color, strokeWidth = 1.8 }: IconProps) =>
   </Svg>
   );
 };
+
+// ─── Unified SVG icon system ──────────────────────────────────────────────────
+// Every icon in the app is a real SVG stroke drawing from this file — no
+// emoji, no icon fonts. One stroke weight (1.8), rounded caps/joins, theme
+// colours. SvgIcon takes a semantic name; garment icons are drawn silhouettes.
+
+import { View } from 'react-native';
+
+type PathDef = { d: string; fill?: boolean };
+const P = (d: string): PathDef => ({ d });
+const F = (d: string): PathDef => ({ d, fill: true });
+
+const ICON_PATHS: Record<string, PathDef[]> = {
+  'chevron-forward': [P('M9 18L15 12L9 6')],
+  'chevron-back': [P('M15 18L9 12L15 6')],
+  'chevron-down': [P('M6 9L12 15L18 9')],
+  checkmark: [P('M20 6L9 17L4 12')],
+  'checkmark-done': [P('M18 6L8.5 15.5L5 12'), P('M22 6L12.5 15.5L11 14')],
+  'checkmark-done-outline': [P('M18 6L8.5 15.5L5 12'), P('M22 6L12.5 15.5L11 14')],
+  'checkmark-circle': [P('M21 12A9 9 0 1 1 12 3A9 9 0 0 1 21 12Z'), P('M8.5 12.5L11 15L15.5 9.5')],
+  'checkmark-circle-outline': [P('M21 12A9 9 0 1 1 12 3A9 9 0 0 1 21 12Z'), P('M8.5 12.5L11 15L15.5 9.5')],
+  close: [P('M18 6L6 18'), P('M6 6L18 18')],
+  'close-circle': [P('M21 12A9 9 0 1 1 12 3A9 9 0 0 1 21 12Z'), P('M15 9L9 15'), P('M9 9L15 15')],
+  camera: [P('M4 7H7L9.5 4H14.5L17 7H20A1 1 0 0 1 21 8V19A1 1 0 0 1 20 20H4A1 1 0 0 1 3 19V8A1 1 0 0 1 4 7Z'), P('M15.5 13.5A3.5 3.5 0 1 1 8.5 13.5A3.5 3.5 0 0 1 15.5 13.5Z')],
+  'image-outline': [P('M4 4H20A1 1 0 0 1 21 5V19A1 1 0 0 1 20 20H4A1 1 0 0 1 3 19V5A1 1 0 0 1 4 4Z'), P('M10 10A1.6 1.6 0 1 1 6.8 10A1.6 1.6 0 0 1 10 10Z'), P('M21 15L16 10L5 21')],
+  'notifications-outline': [P('M18 8A6 6 0 1 0 6 8C6 15 3 17 3 17H21C21 17 18 15 18 8Z'), P('M10.3 21A2 2 0 0 0 13.7 21')],
+  'calendar-outline': [P('M5 5H19A2 2 0 0 1 21 7V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V7A2 2 0 0 1 5 5Z'), P('M3 10H21'), P('M8 3V7'), P('M16 3V7')],
+  'person-outline': [P('M16 11A4 4 0 1 1 8 11A4 4 0 0 1 16 11Z'), P('M4 21C4 17.7 7.6 15.5 12 15.5C16.4 15.5 20 17.7 20 21')],
+  'person-circle-outline': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M15 10A3 3 0 1 1 9 10A3 3 0 0 1 15 10Z'), P('M5.5 19C6.8 16.8 9.2 15.8 12 15.8C14.8 15.8 17.2 16.8 18.5 19')],
+  'person-add-outline': [P('M14 11A4 4 0 1 1 6 11A4 4 0 0 1 14 11Z'), P('M2 21C2 17.7 5.1 15.5 9 15.5C11 15.5 12.8 16 14.2 17'), P('M19 8V14'), P('M16 11H22')],
+  'people-outline': [P('M13 10A3.5 3.5 0 1 1 6 10A3.5 3.5 0 0 1 13 10Z'), P('M2.5 20C2.5 16.9 5.4 15 9 15C12.6 15 15.5 16.9 15.5 20'), P('M16 6.7A3.5 3.5 0 0 1 16 13.3'), P('M18.5 15.4C20.3 16.2 21.5 17.8 21.5 20')],
+  'mail-outline': [P('M4 5H20A1 1 0 0 1 21 6V18A1 1 0 0 1 20 19H4A1 1 0 0 1 3 18V6A1 1 0 0 1 4 5Z'), P('M3.5 6.5L12 13L20.5 6.5')],
+  'lock-closed-outline': [P('M6 11H18A1 1 0 0 1 19 12V20A1 1 0 0 1 18 21H6A1 1 0 0 1 5 20V12A1 1 0 0 1 6 11Z'), P('M8 11V7A4 4 0 0 1 16 7V11')],
+  'eye-outline': [P('M2.5 12C4.5 7.5 8 5 12 5C16 5 19.5 7.5 21.5 12C19.5 16.5 16 19 12 19C8 19 4.5 16.5 2.5 12Z'), P('M15 12A3 3 0 1 1 9 12A3 3 0 0 1 15 12Z')],
+  'eye-off-outline': [P('M4 4L20 20'), P('M10.6 6.1C11.1 6 11.5 6 12 6C16 6 19.5 8.5 21.5 12C20.6 14 19.4 15.6 18 16.7'), P('M6.6 6.9C4.9 8.2 3.5 9.9 2.5 12C4.5 16.5 8 19 12 19C13.1 19 14.2 18.8 15.2 18.4')],
+  'wallet-outline': [P('M3 7A2 2 0 0 1 5 5H19A2 2 0 0 1 21 7V17A2 2 0 0 1 19 19H5A2 2 0 0 1 3 17Z'), P('M16.5 12H21V16H16.5A2 2 0 0 1 14.5 14A2 2 0 0 1 16.5 12Z')],
+  'trash-outline': [P('M4 7H20'), P('M9 7V4H15V7'), P('M6 7L7 20H17L18 7'), P('M10 11V16'), P('M14 11V16')],
+  'storefront-outline': [P('M4 10V20H20V10'), P('M3 6L5 3H19L21 6C21 8 19.5 9.5 17.8 9.5C16.4 9.5 15.2 8.7 14.7 7.5C14.2 8.7 13 9.5 11.6 9.5C10.2 9.5 9 8.7 8.5 7.5C8 8.7 6.8 9.5 5.4 9.5C3.9 9.5 3 8 3 6Z'), P('M9 20V14H15V20')],
+  'cube-outline': [P('M12 3L20 7.5V16.5L12 21L4 16.5V7.5Z'), P('M4 7.5L12 12L20 7.5'), P('M12 12V21')],
+  'bag-check-outline': [P('M5 8H19L18 20H6Z'), P('M9 8V6A3 3 0 0 1 15 6V8'), P('M9.5 14L11.5 16L15 12.5')],
+  'document-text-outline': [P('M7 3H14L19 8V20A1 1 0 0 1 18 21H7A1 1 0 0 1 6 20V4A1 1 0 0 1 7 3Z'), P('M14 3V8H19'), P('M9 13H15'), P('M9 17H15')],
+  'location-outline': [P('M12 21C12 21 5 15.5 5 10A7 7 0 0 1 19 10C19 15.5 12 21 12 21Z'), P('M14.5 10A2.5 2.5 0 1 1 9.5 10A2.5 2.5 0 0 1 14.5 10Z')],
+  'hand-left-outline': [P('M8 12V5.5A1.5 1.5 0 0 1 11 5.5V11'), P('M11 11V4.5A1.5 1.5 0 0 1 14 4.5V11'), P('M14 11V5.5A1.5 1.5 0 0 1 17 5.5V13'), P('M8 12L6.2 10.2A1.6 1.6 0 0 0 4 12.4C4.8 17.5 7.8 21 12 21C15.9 21 18.5 18.2 18.5 14V13')],
+  'cut-outline': [P('M9 9A3 3 0 1 1 3 9A3 3 0 0 1 9 9Z'), P('M9 15A3 3 0 1 1 3 15A3 3 0 0 1 9 15Z'), P('M20 4L8.1 15.9'), P('M14.5 14.5L20 20'), P('M8.1 8.1L12 12')],
+  'cloud-offline-outline': [P('M4 4L20 20'), P('M7 18H17A4.5 4.5 0 0 0 17.5 9.1'), P('M6.7 10.7A5 5 0 0 1 15.8 7.6')],
+  'add-circle-outline': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M12 8V16'), P('M8 12H16')],
+  'refresh-outline': [P('M20 12A8 8 0 1 1 17.7 6.3'), P('M20 3V8H15')],
+  sparkles: [P('M12 4L13.4 9.6L19 11L13.4 12.4L12 18L10.6 12.4L5 11L10.6 9.6Z'), P('M18.5 15.5L19.2 18L21.7 18.7L19.2 19.4L18.5 22L17.8 19.4L15.3 18.7L17.8 18Z')],
+  'sparkles-outline': [P('M12 4L13.4 9.6L19 11L13.4 12.4L12 18L10.6 12.4L5 11L10.6 9.6Z'), P('M18.5 15.5L19.2 18L21.7 18.7L19.2 19.4L18.5 22L17.8 19.4L15.3 18.7L17.8 18Z')],
+  star: [F('M12 3.5L14.7 9.3L21 10.1L16.4 14.5L17.6 20.8L12 17.7L6.4 20.8L7.6 14.5L3 10.1L9.3 9.3Z')],
+  'star-outline': [P('M12 3.5L14.7 9.3L21 10.1L16.4 14.5L17.6 20.8L12 17.7L6.4 20.8L7.6 14.5L3 10.1L9.3 9.3Z')],
+  'sunny-outline': [P('M16 12A4 4 0 1 1 8 12A4 4 0 0 1 16 12Z'), P('M12 2.5V5'), P('M12 19V21.5'), P('M2.5 12H5'), P('M19 12H21.5'), P('M5.3 5.3L7 7'), P('M17 17L18.7 18.7'), P('M18.7 5.3L17 7'), P('M7 17L5.3 18.7')],
+  'moon-outline': [P('M20 14.5A8.5 8.5 0 1 1 9.5 4A7 7 0 0 0 20 14.5Z')],
+  'phone-portrait-outline': [P('M8 3H16A1 1 0 0 1 17 4V20A1 1 0 0 1 16 21H8A1 1 0 0 1 7 20V4A1 1 0 0 1 8 3Z'), P('M11 18H13')],
+  'shirt-outline': [P('M8 4L4 7L6 11L8 10V20H16V10L18 11L20 7L16 4C15.5 6 13.9 7 12 7C10.1 7 8.5 6 8 4Z')],
+  'color-palette-outline': [P('M12 4A8 8 0 1 0 12 20C13.5 20 14 19 13.6 17.8C13.2 16.7 14 15.5 15.3 15.5H16A4.5 4.5 0 0 0 20.5 11C20.5 7.1 16.7 4 12 4Z'), F('M7.5 10.5A1.2 1.2 0 1 1 5.1 10.5A1.2 1.2 0 0 1 7.5 10.5Z'), F('M11.5 7.5A1.2 1.2 0 1 1 9.1 7.5A1.2 1.2 0 0 1 11.5 7.5Z'), F('M16.5 9.5A1.2 1.2 0 1 1 14.1 9.5A1.2 1.2 0 0 1 16.5 9.5Z')],
+  'shield-outline': [P('M12 3L5 5.5V11C5 16 8 19.5 12 21C16 19.5 19 16 19 11V5.5Z')],
+  'shield-checkmark-outline': [P('M12 3L5 5.5V11C5 16 8 19.5 12 21C16 19.5 19 16 19 11V5.5Z'), P('M9 11.5L11.2 13.7L15 9.8')],
+  'warning-outline': [P('M12 4L21 20H3Z'), P('M12 10V14'), F('M12.8 16.8A0.9 0.9 0 1 1 11 16.8A0.9 0.9 0 0 1 12.8 16.8Z')],
+  'help-circle-outline': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M9.5 9.5A2.5 2.5 0 1 1 12 12V13.5'), F('M12.8 16.8A0.9 0.9 0 1 1 11 16.8A0.9 0.9 0 0 1 12.8 16.8Z')],
+  'information-circle': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M12 11V16'), F('M12.8 8A0.9 0.9 0 1 1 11 8A0.9 0.9 0 0 1 12.8 8Z')],
+  'information-circle-outline': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M12 11V16'), F('M12.8 8A0.9 0.9 0 1 1 11 8A0.9 0.9 0 0 1 12.8 8Z')],
+  'alert-circle': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M12 8V13'), F('M12.8 16A0.9 0.9 0 1 1 11 16A0.9 0.9 0 0 1 12.8 16Z')],
+  'git-commit-outline': [P('M4 12H9'), P('M15 12H20'), P('M15 12A3 3 0 1 1 9 12A3 3 0 0 1 15 12Z')],
+  'layers-outline': [P('M12 4L21 9L12 14L3 9Z'), P('M3.5 13.5L12 18L20.5 13.5'), P('M3.5 17.5L12 22L20.5 17.5')],
+  // Chat bubble + phone — WhatsApp-style contact action, drawn, not a brand asset
+  'logo-whatsapp': [P('M20.5 12A8.5 8.5 0 0 1 8.2 19.2L4 20.5L5.3 16.5A8.5 8.5 0 1 1 20.5 12Z'), P('M9.5 8.5C9.5 12 11.5 14.5 15 15.5L16 14L13.8 12.8L12.8 13.8C11.6 13 10.7 12 10.1 10.8L11 9.8L9.9 7.6Z')],
+  'thumbs-up-outline': [P('M7 11V20H4V11Z'), P('M7 11L11.5 4.5C13 4.5 13.8 5.7 13.4 7.2L12.8 9.5H19A1.5 1.5 0 0 1 20.4 11.3L19 18.5A2 2 0 0 1 17 20H7')],
+  'thumbs-down-outline': [P('M7 13V4H4V13Z'), P('M7 13L11.5 19.5C13 19.5 13.8 18.3 13.4 16.8L12.8 14.5H19A1.5 1.5 0 0 0 20.4 12.7L19 5.5A2 2 0 0 0 17 4H7')],
+  'share-outline': [P('M12 15V4'), P('M8 7.5L12 3.5L16 7.5'), P('M5 12V19A1.5 1.5 0 0 0 6.5 20.5H17.5A1.5 1.5 0 0 0 19 19V12')],
+  'download-outline': [P('M12 4V15'), P('M7.5 11L12 15.5L16.5 11'), P('M4.5 19.5H19.5')],
+  'heart-outline': [P('M12 20.5C7 16.5 3.5 13.3 3.5 9.6C3.5 6.9 5.6 5 8 5C9.7 5 11.2 5.9 12 7.2C12.8 5.9 14.3 5 16 5C18.4 5 20.5 6.9 20.5 9.6C20.5 13.3 17 16.5 12 20.5Z')],
+  'time-outline': [P('M21 12A9 9 0 1 1 3 12A9 9 0 0 1 21 12Z'), P('M12 7V12L15.5 14')],
+  'sunrise-outline': [P('M5 18A7 7 0 0 1 19 18'), P('M12 5V2.5'), P('M5.6 8.6L3.8 6.8'), P('M18.4 8.6L20.2 6.8'), P('M3 21H21')],
+  'sunset-outline': [P('M5 18A7 7 0 0 1 19 18'), P('M12 2.5V6'), P('M9.5 4L12 6.5L14.5 4'), P('M3 21H21')],
+  'trending-up-outline': [P('M3.5 17L9 11.5L13 14.5L20 7.5'), P('M15 7H20.5V12.5')],
+  'trending-down-outline': [P('M3.5 7L9 12.5L13 9.5L20 16.5'), P('M15 17H20.5V11.5')],
+};
+
+export type SvgIconName = keyof typeof ICON_PATHS;
+
+export const SvgIcon = ({ name, size = 24, color, strokeWidth = 1.8, style }: IconProps & { name: string; style?: any }) => {
+  const { colors } = useTheme();
+  const c = color ?? colors.textPrimary;
+  const paths = ICON_PATHS[name] ?? ICON_PATHS['information-circle-outline'];
+  const svg = (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      {paths.map((p, i) => (
+        <Path key={i} d={p.d} stroke={c} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill={p.fill ? c : 'none'} />
+      ))}
+    </Svg>
+  );
+  return style ? <View style={style}>{svg}</View> : svg;
+};
+
+// ─── Garment silhouettes (outfit types) ───────────────────────────────────────
+const GARMENT_PATHS: Record<string, PathDef[]> = {
+  Agbada: [P('M9 3.5C10 5 11 5.6 12 5.6C13 5.6 14 5 15 3.5L19.5 7L21 16.5L17.5 15.5V20.5H6.5V15.5L3 16.5L4.5 7Z'), P('M12 5.6V12'), P('M9.5 8.5H14.5')],
+  Senator: [P('M9.5 3.5H14.5L17 6V20.5H7V6Z'), P('M12 3.5V14'), P('M7 16.5H17')],
+  Suit: [P('M8.5 3.5L12 8L15.5 3.5L18 5.5V20.5H6V5.5Z'), P('M12 8V20.5'), P('M8.5 3.5L10 10'), P('M15.5 3.5L14 10')],
+  Shirt: [P('M8.5 4L4.5 7L6.3 11L8.3 10V20H15.7V10L17.7 11L19.5 7L15.5 4C15 6 13.7 7 12 7C10.3 7 9 6 8.5 4Z'), P('M12 7V20')],
+  Trouser: [P('M7 3.5H17L18 20.5H14L12 10.5L10 20.5H6Z'), P('M7 7H17')],
+  Gown: [P('M9.5 3.5C10.2 5 11 5.6 12 5.6C13 5.6 13.8 5 14.5 3.5L15.5 9L19 20.5H5L8.5 9Z'), P('M8.5 9H15.5')],
+  Kaftan: [P('M9.5 3.5C10.3 5 11.1 5.6 12 5.6C12.9 5.6 13.7 5 14.5 3.5L18 6L19 11L16.5 10V20.5H7.5V10L5 11L6 6Z'), P('M12 5.6V11')],
+  Skirt: [P('M8 4H16L19.5 20H4.5Z'), P('M8 7.5H16'), P('M10 7.5L9 20'), P('M14 7.5L15 20')],
+  Blouse: [P('M9 4L5 6.5L6.5 10.5L8.5 9.5V19H15.5V9.5L17.5 10.5L19 6.5L15 4C14.5 6.2 13.4 7.2 12 7.2C10.6 7.2 9.5 6.2 9 4Z'), P('M8.5 15.5H15.5')],
+  Other: [P('M20 4L8.1 15.9'), P('M9 9A3 3 0 1 1 3 9A3 3 0 0 1 9 9Z'), P('M9 15A3 3 0 1 1 3 15A3 3 0 0 1 9 15Z'), P('M14.5 14.5L20 20')],
+};
+
+export const OutfitIcon = ({ outfitType, size = 24, color, strokeWidth = 1.8 }: IconProps & { outfitType?: string | null }) => {
+  const { colors } = useTheme();
+  const c = color ?? colors.primary;
+  const paths = GARMENT_PATHS[outfitType ?? 'Other'] ?? GARMENT_PATHS.Other;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      {paths.map((p, i) => (
+        <Path key={i} d={p.d} stroke={c} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      ))}
+    </Svg>
+  );
+};

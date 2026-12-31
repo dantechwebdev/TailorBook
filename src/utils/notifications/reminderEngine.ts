@@ -195,7 +195,7 @@ export async function reconcileReminders(
       identifier: scratchIdentifier(note.id),
       fireAt,
       content: {
-        title: '📝 Scratch Pad Reminder',
+        title: 'Notes reminder',
         body: note.text.length > 80 ? note.text.slice(0, 77) + '…' : note.text,
         data: { noteId: note.id, type: 'scratch' },
       },

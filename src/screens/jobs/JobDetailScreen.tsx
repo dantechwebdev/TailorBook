@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { parseISO, subDays, isAfter, isBefore, format } from 'date-fns';
 import { useSpringScale, useEntrance, useShimmerPress } from '../../utils/animations';
 import { useStore } from '../../context/store';
@@ -38,8 +37,7 @@ import {
   CheckIcon,
   ScissorsIcon,
   HomeIcon,
-  SparkleIcon,
-} from '../../components/common/Icons';
+  SparkleIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
 import { Avatar, StatusBadge, Card, Button } from '../../components/common/UI';
 import { formatDeliveryDate, formatDate, formatDateTime, formatNaira, getDeliveryUrgency, getFirstName } from '../../utils/helpers';
 import { JobStatus, JobReminder, JobImage } from '../../types';
@@ -58,18 +56,12 @@ let Haptics: any = null;
 try { Haptics = require('expo-haptics'); } catch {}
 const hapticLight = () => { try { Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light); } catch {} };
 function reminderStatusMessage(status: string): string {
-  if (status === 'permission-denied') return 'Notifications are blocked for TailorBook on this phone. Allow them in Account → Notifications, and this reminder will be scheduled automatically.';
-  if (status === 'disabled') return 'Job reminders are turned off in Account → Notifications. Turn them on and this reminder will be scheduled automatically.';
-  return 'The phone did not accept this reminder. Open Account → Notifications and tap "Re-check & repair reminders".';
+  if (status === 'permission-denied') return 'Reminders are blocked for TailorBook on this phone. Allow them in Account, then Notifications, and this reminder will be set for you.';
+  if (status === 'disabled') return 'Job reminders are turned off in Account, then Notifications. Turn them on and this reminder will be set for you.';
+  return 'The phone did not accept this reminder. Open Account, then Notifications, and tap "Check my reminders".';
 }
 const hapticSuccess = () => { try { Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType?.Success); } catch {} };
 
-// ─── Improvement #12 — outfit type emoji map ──────────────────────────────────
-const OUTFIT_EMOJI: Record<string, string> = {
-  Agbada: '👘', Senator: '🥻', Suit: '🤵', Shirt: '👔',
-  Trouser: '👖', Gown: '👗', Kaftan: '🧥', Skirt: '👗',
-  Blouse: '👚', Other: '🪡',
-};
 
 // ─── Design gallery category labels ───────────────────────────────────────────
 const JOB_IMAGE_LABELS: Record<string, string> = {
@@ -446,7 +438,7 @@ const JobDetailScreen: React.FC = () => {
         {job.status === 'Ready' && (
           <TouchableOpacity onPress={() => handleWhatsApp(primaryWaType)} activeOpacity={0.88} style={styles.notifyBanner}>
             <View style={styles.notifyBannerLeft}>
-              <Ionicons name="logo-whatsapp" size={22} color={Colors.whatsapp} />
+              <SvgIcon name="logo-whatsapp" size={22} color={Colors.whatsapp} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.notifyBannerTitle}>
                   Notify {getFirstName(job.customerName)} — order is ready!
@@ -456,7 +448,7 @@ const JobDetailScreen: React.FC = () => {
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.whatsapp} />
+            <SvgIcon name="chevron-forward" size={18} color={Colors.whatsapp} />
           </TouchableOpacity>
         )}
 
@@ -479,8 +471,7 @@ const JobDetailScreen: React.FC = () => {
               <Image source={{ uri: job.photoUris[0] }} style={styles.sampleThumb} />
             ) : (
               <View style={styles.samplePlaceholder}>
-                {/* Improvement #12 — meaningful outfit emoji, not a generic scissors */}
-                <Text style={{ fontSize: 36 }}>{OUTFIT_EMOJI[job.outfitType] ?? '🪡'}</Text>
+                <OutfitIcon outfitType={job.outfitType} size={44} color={Colors.primary} />
               </View>
             )}
           </View>
@@ -491,7 +482,7 @@ const JobDetailScreen: React.FC = () => {
               <StatusBadge status={job.status} />
             </Animated.View>
             <View style={[styles.deliveryTypeChip, job.deliveryType === 'waybill' ? { backgroundColor: Colors.cuttingLight } : { backgroundColor: Colors.readyLight }]}>
-              <Ionicons
+              <SvgIcon
                 name={job.deliveryType === 'waybill' ? 'cube-outline' : 'storefront-outline'}
                 size={11}
                 color={job.deliveryType === 'waybill' ? Colors.cutting : Colors.ready}
@@ -506,7 +497,7 @@ const JobDetailScreen: React.FC = () => {
               urgency === 'today'   && { backgroundColor: Colors.overdueLight },
               urgency === 'soon'    && { backgroundColor: Colors.dueSoonLight },
             ]}>
-              <Ionicons
+              <SvgIcon
                 name="calendar-outline" size={11}
                 color={urgency === 'overdue' || urgency === 'today' ? Colors.overdue : urgency === 'soon' ? Colors.dueSoon : Colors.textSecondary}
               />
@@ -544,7 +535,7 @@ const JobDetailScreen: React.FC = () => {
               </Text>
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+          <SvgIcon name="chevron-forward" size={18} color={Colors.textTertiary} />
         </TouchableOpacity>
 
         {/* ─── Design gallery (approved designs first) ─── */}
@@ -651,7 +642,7 @@ const JobDetailScreen: React.FC = () => {
                 <View key={r.id}>
                   <View style={[styles.reminderRow, isPast && styles.reminderRowPast]}>
                     <View style={[styles.reminderIconWrap, { backgroundColor: isPast ? Colors.borderLight : Colors.dueSoonLight }]}>
-                      <Ionicons
+                      <SvgIcon
                         name={isPast ? 'checkmark' : 'notifications-outline'}
                         size={14}
                         color={isPast ? Colors.textTertiary : Colors.dueSoon}
@@ -671,7 +662,7 @@ const JobDetailScreen: React.FC = () => {
                       </View>
                     )}
                     <TouchableOpacity onPress={() => handleDeleteReminder(r.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <Ionicons name="trash-outline" size={16} color={Colors.overdue} />
+                      <SvgIcon name="trash-outline" size={16} color={Colors.overdue} />
                     </TouchableOpacity>
                   </View>
                   {idx < customReminders.length - 1 && <View style={styles.waDivider} />}
@@ -682,7 +673,7 @@ const JobDetailScreen: React.FC = () => {
             {/* Add reminder button */}
             {customReminders.length > 0 && <View style={styles.waDivider} />}
             <TouchableOpacity onPress={() => setShowAddReminder(true)} style={styles.addReminderBtn}>
-              <Ionicons name="add-circle-outline" size={18} color={Colors.primary} />
+              <SvgIcon name="add-circle-outline" size={18} color={Colors.primary} />
               <Text style={styles.addReminderText}>Add Custom Reminder</Text>
             </TouchableOpacity>
           </Card>
@@ -775,12 +766,12 @@ const JobDetailScreen: React.FC = () => {
             activeOpacity={0.88}
             style={[styles.nextStepBtn, statusLoading && { opacity: 0.7 }]}
           >
-            <Ionicons name={nextStep.icon as any} size={18} color={Colors.onPrimary} />
+            <SvgIcon name={nextStep.icon} size={18} color={Colors.onPrimary} />
             <Text style={styles.nextStepText}>{nextStep.label}</Text>
           </TouchableOpacity>
         ) : (
           <View style={[styles.nextStepBtn, { backgroundColor: Colors.delivered }]}>
-            <Ionicons name="checkmark-done" size={18} color={Colors.onPrimary} />
+            <SvgIcon name="checkmark-done" size={18} color={Colors.onPrimary} />
             <Text style={styles.nextStepText}>Delivered</Text>
           </View>
         )}
@@ -796,7 +787,7 @@ const JobDetailScreen: React.FC = () => {
             <View style={[styles.modalSheet, styles.previewSheet]}>
               <View style={styles.modalHandle} />
               <View style={styles.previewHeader}>
-                <Ionicons name="logo-whatsapp" size={28} color={Colors.whatsapp} />
+                <SvgIcon name="logo-whatsapp" size={28} color={Colors.whatsapp} />
                 <View style={{ flex: 1, marginLeft: Spacing.md }}>
                   <Text style={styles.previewTitle}>Preview message</Text>
                   <Text style={styles.previewRecipient}>To: {waPreview.recipientName} · {waPreview.phone}</Text>
@@ -810,7 +801,7 @@ const JobDetailScreen: React.FC = () => {
                 </ScrollView>
               </View>
               <TouchableOpacity onPress={handleConfirmSend} style={styles.sendWaBtn} activeOpacity={0.85}>
-                <Ionicons name="logo-whatsapp" size={18} color={Colors.onPrimary} />
+                <SvgIcon name="logo-whatsapp" size={18} color={Colors.onPrimary} />
                 <Text style={styles.sendWaBtnText}>Open in WhatsApp</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setWaPreview(null)} style={styles.cancelPreviewBtn}>
@@ -922,7 +913,7 @@ const JobDetailScreen: React.FC = () => {
               disabled={addingReminder}
               style={[styles.addReminderSaveBtn, addingReminder && { opacity: 0.7 }]}
             >
-              <Ionicons name="notifications-outline" size={16} color={Colors.onPrimary} />
+              <SvgIcon name="notifications-outline" size={16} color={Colors.onPrimary} />
               <Text style={styles.addReminderSaveBtnText}>
                 {addingReminder ? 'Saving…' : 'Add Reminder'}
               </Text>
@@ -1171,13 +1162,13 @@ const WhatsAppRow: React.FC<{
   >
     {/* WhatsApp brand green via theme token */}
     <View style={[styles.waIcon, highlight && { backgroundColor: colors.whatsapp }]}>
-      <Ionicons name={iconName as any} size={20} color={highlight ? colors.onPrimary : colors.whatsapp} />
+      <SvgIcon name={iconName} size={20} color={highlight ? colors.onPrimary : colors.whatsapp} />
     </View>
     <View style={{ flex: 1 }}>
       <Text style={[styles.waLabel, disabled && { color: colors.textTertiary }]}>{label}</Text>
       {subtitle ? <Text style={[styles.waSubLabel, disabled && { color: colors.borderLight }]}>{subtitle}</Text> : null}
     </View>
-    <Ionicons name="chevron-forward" size={16} color={disabled ? colors.borderLight : highlight ? colors.whatsapp : colors.textTertiary} />
+    <SvgIcon name="chevron-forward" size={16} color={disabled ? colors.borderLight : highlight ? colors.whatsapp : colors.textTertiary} />
   </TouchableOpacity>
 );
 

@@ -4,6 +4,8 @@
 //   - env.AI          Workers AI binding
 //   - env.STUDIO_KV   KV namespace for daily usage counters
 //   - env.PILOT_TOKENS secret: "token1:reginald,token2:tailorId2"
+//   - device auto-connect passes (POST /v1/register, see deviceAuth.js);
+//     env.REVOKED_DEVICES optionally lists revoked deviceIds
 //
 // Model: @cf/black-forest-labs/flux-2-klein-4b
 // Verified against Cloudflare docs: multipart form input is required even
@@ -21,6 +23,13 @@ import {
   recordFeedback, applyReferencePriority, getImage,
 } from './gallery.js';
 import { ADMIN_HTML } from './adminPage.js';
+import {
+  DeviceAuthError, authenticateDevice, clientIpFromRequest, registerDevice,
+} from './deviceAuth.js';
+
+export {
+  parseRevokedDevices, isDeviceRevoked, revokeDevice, validateDeviceId,
+} from './deviceAuth.js';
 
 export const MODEL_ID = '@cf/black-forest-labs/flux-2-klein-4b';
 export const SERVICE_NAME = 'tailorbook-studio';
@@ -106,7 +115,7 @@ function jsonResponse(status, payload) {
 }
 
 function errorResponse(err) {
-  if (err instanceof HttpError) {
+  if (err instanceof HttpError || err instanceof DeviceAuthError) {
     return jsonResponse(err.status, {
       error: err.error,
       message: err.message,
@@ -174,16 +183,20 @@ export function authenticate(request, env) {
   return tailorId;
 }
 
-function requireAuth(request, env) {
-  const tailorId = authenticate(request, env);
-  if (!tailorId) {
-    throw new HttpError(
-      401,
-      'unauthorized',
-      'A valid pilot token is required. Send it as: Authorization: Bearer <token>.',
-    );
-  }
-  return tailorId;
+// Pilot tokens (existing installs) resolve synchronously; device passes
+// from POST /v1/register resolve via KV. Both return the tailorId that
+// caps/feedback are keyed by ("device:<deviceId>" for auto-connect).
+async function requireAuth(request, env) {
+  const pilotTailorId = authenticate(request, env);
+  if (pilotTailorId) return pilotTailorId;
+  const device = await authenticateDevice(request, env);
+  if (device) return device.tailorId;
+  throw new HttpError(
+    401,
+    'unauthorized',
+    'A valid Studio pass is required. Register the device (POST /v1/register) ' +
+      'or send a pilot token as: Authorization: Bearer <pass>.',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -735,7 +748,7 @@ export function handleHealth() {
 }
 
 export async function handleCredits(request, env, now = new Date()) {
-  const tailorId = requireAuth(request, env);
+  const tailorId = await requireAuth(request, env);
   const { usedToday, globalUsedToday } = await readUsage(env, tailorId, now);
   return jsonResponse(
     200,
@@ -743,8 +756,38 @@ export async function handleCredits(request, env, now = new Date()) {
   );
 }
 
+// POST /v1/register { deviceId, appVersion } -> 201 { pass, deviceId,
+// tailorId, credits }. The pass is shown once; only its SHA-256 hash is
+// stored. Re-registering the same deviceId rotates the pass.
+export async function handleRegister(request, env, now = new Date()) {
+  const body = await readJsonBody(request);
+  const registered = await registerDevice({
+    env,
+    body,
+    ip: clientIpFromRequest(request),
+    now,
+  });
+  const { usedToday, globalUsedToday } = await readUsage(
+    env,
+    registered.tailorId,
+    now,
+  );
+  return jsonResponse(201, {
+    pass: registered.pass,
+    deviceId: registered.deviceId,
+    tailorId: registered.tailorId,
+    credits: creditsObject({
+      tailorId: registered.tailorId,
+      usedToday,
+      globalUsedToday,
+      env,
+      now,
+    }),
+  });
+}
+
 export async function handleDesign(request, env, now = new Date()) {
-  const tailorId = requireAuth(request, env);
+  const tailorId = await requireAuth(request, env);
 
   const contentLength = Number.parseInt(
     request.headers.get('Content-Length') || '',
@@ -894,7 +937,7 @@ async function readJsonBody(request) {
 }
 
 export async function handleRefine(request, env, now = new Date()) {
-  requireAuth(request, env);
+  await requireAuth(request, env);
   const body = await readJsonBody(request);
   rejectPiiFields(body, 'the request body');
   const brief = validateBrief(body.brief, { required: false });
@@ -917,7 +960,7 @@ export async function handleRefine(request, env, now = new Date()) {
 }
 
 export async function handleFeedback(request, env, now = new Date()) {
-  const tailorId = requireAuth(request, env);
+  const tailorId = await requireAuth(request, env);
   const body = await readJsonBody(request);
   await ensureSchema(env).catch(() => {});
   const result = await recordFeedback(env, {
@@ -929,7 +972,7 @@ export async function handleFeedback(request, env, now = new Date()) {
 }
 
 export async function handleReferenceMatch(request, env) {
-  requireAuth(request, env);
+  await requireAuth(request, env);
   const body = await readJsonBody(request);
   rejectPiiFields(body, 'the request body');
   const brief = validateBrief(body.brief, { required: false });
@@ -1034,6 +1077,17 @@ export async function handleRequest(request, env, now = new Date()) {
         throw new HttpError(405, 'method_not_allowed', 'Use GET for /health.');
       }
       return handleHealth();
+    }
+
+    if (pathname === '/v1/register') {
+      if (request.method !== 'POST') {
+        throw new HttpError(
+          405,
+          'method_not_allowed',
+          'Use POST for /v1/register.',
+        );
+      }
+      return await handleRegister(request, env, now);
     }
 
     if (pathname === '/v1/credits') {

@@ -6,6 +6,7 @@
  * The existing SectionList view is preserved below and activated when no day filter is set.
  */
 import React, { useMemo, useState, useCallback } from 'react';
+import { SvgIcon } from '../../components/common/Icons';
 import {
   View, Text, SectionList, TouchableOpacity,
   StyleSheet, FlatList, ScrollView,
@@ -51,8 +52,8 @@ function buildScheduleSections(jobs: Job[], C: any): ScheduleSection[] {
 }
 
 function getDeliveryLabel(job: Job): string {
-  if (job.deliveryType === 'waybill') return `📦 Waybill${job.deliveryAddress ? ' → ' + job.deliveryAddress : ''}`;
-  return '🏪 Pickup';
+  if (job.deliveryType === 'waybill') return `Waybill${job.deliveryAddress ? ' to ' + job.deliveryAddress : ''}`;
+  return 'Pickup from shop';
 }
 
 // ─── Week Date Strip ──────────────────────────────────────────────────────────
@@ -79,7 +80,7 @@ const WeekStrip: React.FC<{
           activeOpacity={0.8}
         >
           <Text style={[styles.dayLabel, !selectedDay && styles.dayLabelSelected]}>ALL</Text>
-          <Text style={[styles.dayNum, !selectedDay && styles.dayNumSelected]}>📋</Text>
+          <SvgIcon name="document-text-outline" size={18} color={!selectedDay ? C.onPrimary : C.textSecondary} />
         </TouchableOpacity>
 
         {days.map((day, idx) => {
@@ -154,7 +155,7 @@ const ScheduleScreen: React.FC = () => {
         </View>
         <View style={styles.jobCardMeta}>
           <Text style={styles.jobCardDelivery}>{getDeliveryLabel(job)}</Text>
-          {job.balance > 0 && <Text style={styles.jobCardBalance}>💰 {formatNaira(job.balance)} due</Text>}
+          {job.balance > 0 && <Text style={styles.jobCardBalance}>{formatNaira(job.balance)} due</Text>}
         </View>
       </View>
     </TouchableOpacity>

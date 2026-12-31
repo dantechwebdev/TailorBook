@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
 import { AppearanceMode } from '../../constants/theme';
-import { MenuIcon } from '../../components/common/Icons';
+import { MenuIcon, SvgIcon } from '../../components/common/Icons';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -86,8 +85,8 @@ const SettingsScreen: React.FC = () => {
                   accessibilityState={{ selected: isSelected }}
                   style={[styles.appearanceOption, isSelected && styles.appearanceOptionSelected]}
                 >
-                  <Ionicons
-                    name={opt.icon as any}
+                  <SvgIcon
+                    name={opt.icon}
                     size={20}
                     color={isSelected ? colors.primary : colors.textTertiary}
                   />
@@ -95,7 +94,7 @@ const SettingsScreen: React.FC = () => {
                     {opt.label}
                   </Text>
                   {isSelected && (
-                    <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
+                    <SvgIcon name="checkmark-circle" size={14} color={colors.primary} />
                   )}
                 </TouchableOpacity>
               );
@@ -209,7 +208,7 @@ const SettingRow: React.FC<{
       {subtitle ? <Text style={style.settingSubtitle}>{subtitle}</Text> : null}
     </View>
     {right ?? (
-      onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} /> : null
+      onPress ? <SvgIcon name="chevron-forward" size={16} color={colors.textTertiary} /> : null
     )}
   </TouchableOpacity>
 );

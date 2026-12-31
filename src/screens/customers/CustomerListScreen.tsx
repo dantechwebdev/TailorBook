@@ -64,7 +64,7 @@ const CustomerListScreen: React.FC = () => {
               </Text>
             </View>
           ) : jobs.length > 0 ? (
-            <Text style={styles.allDoneText}>All jobs delivered ✓</Text>
+            <Text style={styles.allDoneText}>All jobs delivered</Text>
           ) : null}
         </View>
         <View style={styles.right}>

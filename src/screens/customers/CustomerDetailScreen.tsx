@@ -8,12 +8,11 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
-import { BackIcon, EditIcon, PhoneIcon, BriefcasePlusIcon, TrashIcon, MeasurementsIcon, HomeIcon } from '../../components/common/Icons';
+import { BackIcon, EditIcon, PhoneIcon, BriefcasePlusIcon, TrashIcon, MeasurementsIcon, HomeIcon, SvgIcon } from '../../components/common/Icons';
 import { Avatar, StatusBadge, Card, Button, EmptyState } from '../../components/common/UI';
 import { formatPhone, formatDeliveryDate } from '../../utils/helpers';
 import { Job } from '../../types';
@@ -277,7 +276,7 @@ const CustomerDetailScreen: React.FC = () => {
                 <Text style={styles.phoneText}>{formatPhone(customer.phone)}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleWhatsApp} style={styles.waBtn}>
-                <Ionicons name="logo-whatsapp" size={13} color={Colors.whatsapp} />
+                <SvgIcon name="logo-whatsapp" size={13} color={Colors.whatsapp} />
                 <Text style={styles.waBtnText}>WhatsApp</Text>
               </TouchableOpacity>
             </View>

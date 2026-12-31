@@ -156,18 +156,3 @@ export function isValidName(name: string): boolean {
 
 // ─── Storage Helpers ──────────────────────────────────────────────────────────
 
-export function getOutfitEmoji(outfitType: string): string {
-  const map: Record<string, string> = {
-    Agbada: '👘',
-    Senator: '🥻',
-    Suit: '🤵',
-    Shirt: '👔',
-    Trouser: '👖',
-    Gown: '👗',
-    Kaftan: '🧥',
-    Skirt: '👗',
-    Blouse: '👚',
-    Other: '🪡',
-  };
-  return map[outfitType] || '🪡';
-}
