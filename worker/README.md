@@ -316,7 +316,7 @@ blocks. Identical briefs are KV-cached 7 days. Metrics counters in KV:
 
 ## Reference gallery (Phase B)
 
-Private admin-curated Nigerian design references feeding generation.
+Private admin-curated design references — Nigerian native AND modern/Western designer wear — feeding generation. Taxonomy groups: native (agbada/senator/kaftan/isiagu/iro-buba/gele...), modern (suit/tuxedo/blazer/shirt/trousers/chino/cargo/palazzo/evening-gown/jumpsuit/co-ord/corporate/streetwear...), shared (peplum/mermaid/corset/gown...). Retrieval is mode-aware: modern briefs pull modern references, native briefs pull native, hybrids match on fabric within family.
 Metadata in D1 (`tailorbook-studio-gallery`, schema `migrations/0001_gallery.sql`),
 images in R2 when bound (`GALLERY_R2`) else KV fallback
 (`gallery-img:gallery/<id>/reference`). R2 must first be enabled in the
@@ -338,5 +338,5 @@ uncomment the `[[r2_buckets]]` block in `wrangler.toml`.
   style/fabric/occasion/quality/feedback score → passed as style-reference
   image. Input priority (max 4): parent > fabric > gallery style > outfit.
   Response carries `referenceUsed` id only, never a URL.
-- Seeding: `node scripts/seed-gallery.mjs` (own samples + licensed Pexels,
+- Seeding: `node scripts/seed-gallery.mjs (native) / node scripts/seed-gallery-modern.mjs (modern + own ankara-suit hybrids)` (own samples + licensed Pexels,
   derivative <512px; see gallery-seed manifest for rights per image).

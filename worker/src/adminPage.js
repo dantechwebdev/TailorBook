@@ -133,7 +133,14 @@ function chips(el,items,set){
 }
 async function loadTaxonomy(){
   taxonomy=await api('/admin/api/taxonomy');
-  chips($('styleChips'),taxonomy.style,selected.style);
+  var sc=$('styleChips');sc.innerHTML='';
+  [['Nigerian native',taxonomy.native],['Modern / Western designer',taxonomy.modern],['Shared',taxonomy.shared]].forEach(function(g){
+    if(!g[1]||!g[1].length)return;
+    var h=document.createElement('div');h.className='sub';h.style.cssText='width:100%;font-weight:700;margin-top:6px';h.textContent=g[0];sc.appendChild(h);
+    var wrap=document.createElement('div');wrap.className='chips';sc.appendChild(wrap);
+    chips(wrap,g[1],selected.style);
+  });
+  if(!taxonomy.native)chips(sc,taxonomy.style,selected.style);
   chips($('fabricChips'),taxonomy.fabric,selected.fabric);
   var sel=$('styleFilter');var current=sel.value;
   sel.innerHTML='<option value="">All styles</option>';

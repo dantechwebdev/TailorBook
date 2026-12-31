@@ -49,7 +49,7 @@ test('western exception: Suit/Shirt/Trouser keep Western language', () => {
   for (const outfitType of ['Suit', 'Shirt', 'Trouser']) {
     const h = nigerianPromptHardening({ outfitType, colour: 'navy' });
     assert.equal(h.western, true, outfitType);
-    assert.match(h.fragments.join(' '), /Western tailored/);
+    assert.match(h.fragments.join(' '), /modern tailored/);
     assert.doesNotMatch(h.fragments.join(' '), /Nigerian senator|agbada/);
   }
   const prompt = buildPrompt({ outfitType: 'Suit', colour: 'navy' });
@@ -136,7 +136,7 @@ test('no false positives inside other words', () => {
   assert.ok(!found.includes('senator'));
   assert.ok(!found.includes('gele'));
   assert.deepEqual(detectNigerianTerms(''), []);
-  assert.deepEqual(detectNigerianTerms('plain navy cotton'), []);
+  assert.deepEqual(detectNigerianTerms('plain navy cotton').map((e) => e.key), ['cotton']);
 });
 
 test('tailor language in notes is translated', () => {
@@ -178,4 +178,26 @@ test('prompt length stays sane with a maximal brief', () => {
     notes: 'gele stone work beading embroidery lining zip at back slit flare complete',
   });
   assert.ok(prompt.length < 2600, `prompt ${prompt.length} chars`);
+});
+
+test('modern designer wear is first-class; hybrids keep fabric + modern cut', () => {
+  const suit = nigerianPromptHardening({
+    outfitType: 'Suit', fabric: 'ankara',
+    notes: 'double-breasted slim fit peak lapel wedding',
+  });
+  assert.equal(suit.western, true);
+  assert.match(suit.fragments.join(' '), /modern tailored suit/);
+  assert.match(suit.fragments.join(' '), /double-breasted/);
+  assert.match(suit.fragments.join(' '), /Ankara African wax-print/);
+  assert.doesNotMatch(suit.fragments.join(' '), /senator native/);
+  const jumpsuit = nigerianPromptHardening({
+    outfitType: 'Other', notes: 'women jumpsuit co-ord corporate palazzo',
+  });
+  assert.equal(jumpsuit.modern, true);
+  assert.match(jumpsuit.fragments.join(' '), /modern jumpsuit/);
+  const senatorSuit = nigerianPromptHardening({
+    outfitType: 'Senator', notes: 'senator suit complete up and down',
+  });
+  assert.equal(senatorSuit.western, false);
+  assert.doesNotMatch(senatorSuit.fragments.join(' '), /modern tailored suit/);
 });

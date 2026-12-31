@@ -18,7 +18,9 @@
 import { nigerianPromptHardening } from './nigerianStyles.js';
 import { refineBrief, bumpMetric } from './refiner.js';
 import {
-  STYLE_TAXONOMY, FABRIC_TAXONOMY, ensureSchema, createDesign, getDesign,
+  STYLE_TAXONOMY, FABRIC_TAXONOMY, NATIVE_STYLE_TAXONOMY,
+  MODERN_STYLE_TAXONOMY, SHARED_STYLE_TAXONOMY,
+  ensureSchema, createDesign, getDesign,
   listDesigns, setDesignStatus, updateDesign, matchReference,
   recordFeedback, applyReferencePriority, getImage,
 } from './gallery.js';
@@ -1014,7 +1016,11 @@ export async function handleAdmin(request, env, pathname, now = new Date()) {
   const url = new URL(request.url);
 
   if (pathname === '/admin/api/taxonomy' && request.method === 'GET') {
-    return jsonResponse(200, { style: STYLE_TAXONOMY, fabric: FABRIC_TAXONOMY });
+    return jsonResponse(200, {
+      style: STYLE_TAXONOMY, fabric: FABRIC_TAXONOMY,
+      native: NATIVE_STYLE_TAXONOMY, modern: MODERN_STYLE_TAXONOMY,
+      shared: SHARED_STYLE_TAXONOMY,
+    });
   }
   if (pathname === '/admin/api/designs' && request.method === 'GET') {
     const designs = await listDesigns(env, { status: url.searchParams.get('status') || undefined });

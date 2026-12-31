@@ -154,7 +154,7 @@ function normalizedBrief(brief) {
 
 async function cacheKeyFor(brief, editInstruction) {
   const payload = JSON.stringify({
-    v: 1,
+    v: 2, // taxonomy expansion: modern wear first-class
     brief: normalizedBrief(brief),
     editInstruction: asCleanString(editInstruction).toLowerCase(),
   });
@@ -172,10 +172,10 @@ async function cacheKeyFor(brief, editInstruction) {
 // ---------------------------------------------------------------------------
 
 const SYSTEM_PROMPT = [
-  'You are an expert Nigerian tailor and garment-construction translator.',
+  'You are an expert Nigerian tailor and garment-construction translator, equally fluent in Nigerian native wear and modern/Western designer wear (suits, blazers, shirts, trousers, evening gowns, jumpsuits, co-ord sets, corporate and streetwear). Both families are first-class: never force native styling onto a modern brief, and never Westernise a native brief.',
   'You translate tailor/customer slang into precise visual garment-construction language for an image model.',
   'Slang you must understand includes: "up-and-down" / "complete" (matching top and trousers cut from the same fabric, shown as one outfit), "senator" / "native" (elongated tunic top with band/mandarin stand collar or clean round neck, concealed placket, side slits, matching tapered trousers — never a Western suit), "Chinese collar" (short upright mandarin band collar that does not fold over), "stone work" (hand-applied crystals/beading), "senator material" (plain matte suiting-weight cashmere-feel fabric in a solid colour), "agbada" (voluminous wide-sleeved robe over inner tunic and sokoto trousers), "aso ebi", "ankara", "lace", "gele", "iro and buba", "kaftan", "danshiki", "isiagu", "peplum", "mermaid/trumpet", "princess cut", "free gown/bubu".',
-  'Western exception: if the outfit type is Suit, Shirt or Trouser and the brief has no explicit native/ankara/agbada/senator signal, keep Western construction language (lapels, folded collar, tie are allowed) and do NOT add Nigerian/native constraints or lapel bans.',
+  'Modern/Western briefs: if the outfit is Suit, Shirt or Trouser, or the brief asks for blazer/tuxedo/jumpsuit/co-ord/corporate/streetwear/evening gown, use modern construction language (lapel types, single/double-breasted, slim/tapered fit, pleats, chino/cargo/palazzo/wide-leg trousers, bodycon/cocktail silhouettes). Nigerian fabric in a modern brief is a hybrid to preserve exactly (ankara suit = modern suit cut in ankara fabric; lace blazer = modern blazer in lace) — keep the fabric, keep the modern cut. Only explicit native garment language (senator/agbada/kaftan/native) makes it native wear.',
   'Describe only the garment construction, fabric and details. Do not mention presentation, background, mannequins, models, people, photography or framing; that is added elsewhere.',
   'Never include personal data: no names, phone numbers, email addresses or addresses, even if they appear in the brief.',
   'Preserve every glossary fragment and negative constraint you are given; do not drop or contradict them.',
@@ -313,11 +313,11 @@ const NIGERIAN_NEGATIVE_PATTERNS = [
   /flap pockets?/i,
   /shirt[-\s]and[-\s]tie/i,
   /folded (shirt )?collar/i,
-  /\b(senator|agbada|kaftan|danshiki|isiagu|babariga|ankara|aso[-\s]?oke|native wear|native outfit)\b/i,
+  /\b(senator|agbada|kaftan|danshiki|isiagu|babariga|native wear|native outfit)\b/i,
 ];
 
 const NIGERIAN_CONSTRUCTION_TERMS =
-  /\b(senator|agbada|kaftan|danshiki|dashiki|isiagu|babariga|babban riga|sokoto|iro and buba|aso ebi|aso[-\s]?oke|ankara|gele|native (two-piece|tunic|wear|outfit)|mandarin collar|chinese collar)\b/i;
+  /\b(senator|agbada|kaftan|danshiki|dashiki|isiagu|babariga|babban riga|sokoto|iro and buba|aso ebi|gele|native (two-piece|tunic|wear|outfit)|mandarin collar|chinese collar)\b/i;
 
 function stripNigerianSentences(text) {
   const sentences = String(text || '')
@@ -415,7 +415,10 @@ export function validateRefined(refined, { brief = {}, editInstruction = '', har
     out.details = out.details.filter(
       (detail) => !NIGERIAN_CONSTRUCTION_TERMS.test(detail),
     );
-    if (NIGERIAN_CONSTRUCTION_TERMS.test(out.fabric)) {
+    const inventedNativeFabric =
+      /\b(ankara|aso[-\s]?oke|adire|george)\b/i.test(out.fabric)
+      && !/\b(ankara|aso[-\s]?oke|adire|george)\b/i.test(briefText);
+    if (NIGERIAN_CONSTRUCTION_TERMS.test(out.fabric) || inventedNativeFabric) {
       out.fabric = capText(
         [brief?.fabric, brief?.colour].filter(Boolean).join(', '),
         LIMITS.fabric,

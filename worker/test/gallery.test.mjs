@@ -115,12 +115,19 @@ test('approval refused when rights missing', async () => {
   assert.match(res.reason, /rightsStatus/);
 });
 
-test('briefTags detects Nigerian terms; western brief has no style tags', () => {
+test('briefTags detects Nigerian and modern terms with mode', () => {
   const tags = briefTags({ outfitType: 'Agbada', fabric: 'aso-oke', occasion: 'wedding' });
   assert.ok(tags.styleTags.includes('agbada'));
   assert.ok(tags.fabricTags.includes('aso-oke'));
+  assert.equal(tags.mode, 'native');
   const west = briefTags({ outfitType: 'Shirt', fabric: 'cotton' });
-  assert.deepEqual(west.styleTags, []);
+  assert.deepEqual(west.styleTags, ['shirt']);
+  assert.equal(west.mode, 'modern');
+  const hybrid = briefTags({ outfitType: 'Suit', fabric: 'ankara', notes: 'double-breasted slim fit' });
+  assert.equal(hybrid.mode, 'modern');
+  assert.equal(hybrid.primaryStyleTag, 'suit');
+  assert.ok(hybrid.fabricTags.includes('ankara'));
+  assert.ok(!hybrid.styleTags.includes('senator'));
 });
 
 test('scoreDesign ranks style+fabric match above quality alone', () => {
@@ -141,4 +148,23 @@ test('reference priority: parent > fabric > gallery > outfit, cap 4', () => {
   assert.deepEqual(r.images.map((i) => i.role), ['parent', 'fabric', 'style-reference', 'outfit']);
   r = applyReferencePriority([mk('outfit')], null);
   assert.equal(r.galleryUsed, false);
+});
+
+test('modern brief retrieves modern reference, not senator; native unchanged', async () => {
+  const env = fakeEnv();
+  const senator = await createDesign(env, baseInput, { referenceBytes: img, id: 'd_sen' });
+  assert.equal(senator.ok, true);
+  await setDesignStatus(env, 'd_sen', 'approved');
+  const suit = await createDesign(env, {
+    ...baseInput, title: 'Ankara suit', styleTags: ['suit', 'double-breasted'],
+    fabricTags: ['ankara'],
+  }, { referenceBytes: img, id: 'd_suit' });
+  assert.equal(suit.ok, true);
+  await setDesignStatus(env, 'd_suit', 'approved');
+  const modern = await matchReference(env, {
+    outfitType: 'Suit', fabric: 'ankara', notes: 'double-breasted slim fit',
+  });
+  assert.equal(modern.design.id, 'd_suit');
+  const native = await matchReference(env, { outfitType: 'Senator', fabric: 'ankara' });
+  assert.equal(native.design.id, 'd_sen');
 });

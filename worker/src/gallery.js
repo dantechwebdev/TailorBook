@@ -7,16 +7,31 @@
 
 import { detectNigerianTerms } from './nigerianStyles.js';
 
-export const STYLE_TAXONOMY = [
+// Native + modern designer taxonomy (Reginald, 2026-12-31): the gallery
+// feeds native tailors and modern designers equally.
+export const NATIVE_STYLE_TAXONOMY = [
   'agbada', 'senator', 'kaftan', 'danshiki', 'isiagu', 'babariga',
-  'iro-buba', 'gele', 'boubou', 'aso-ebi', 'peplum', 'mermaid',
-  'a-line', 'princess', 'corset', 'off-shoulder', 'puff-sleeve',
-  'gown', 'skirt', 'blouse', 'fila', 'jalabiya', 'buba-sokoto',
+  'iro-buba', 'gele', 'boubou', 'aso-ebi', 'fila', 'jalabiya', 'buba-sokoto',
+];
+export const MODERN_STYLE_TAXONOMY = [
+  'suit', 'tuxedo', 'blazer', 'shirt', 'trousers', 'chino', 'cargo',
+  'palazzo', 'wide-leg', 'evening-gown', 'cocktail-dress', 'bodycon',
+  'jumpsuit', 'co-ord', 'corporate', 'streetwear', 'jacket', 'coat',
+  'modern-skirt', 'modern-blouse', 'double-breasted', 'single-breasted',
+  'slim-fit',
+];
+export const SHARED_STYLE_TAXONOMY = [
+  'peplum', 'mermaid', 'a-line', 'princess', 'corset', 'off-shoulder',
+  'puff-sleeve', 'gown', 'skirt', 'blouse',
+];
+export const STYLE_TAXONOMY = [
+  ...NATIVE_STYLE_TAXONOMY, ...MODERN_STYLE_TAXONOMY, ...SHARED_STYLE_TAXONOMY,
 ];
 export const FABRIC_TAXONOMY = [
   'ankara', 'aso-oke', 'lace', 'adire', 'george', 'guinea', 'brocade',
   'senator-material', 'cashmere', 'crepe', 'chiffon', 'organza',
-  'tulle', 'satin', 'velvet', 'sequin', 'cotton',
+  'tulle', 'satin', 'velvet', 'sequin', 'cotton', 'wool-blend', 'linen',
+  'denim', 'polyester',
 ];
 export const SOURCE_TYPES = ['own-generated', 'licensed-stock', 'tailor-submitted'];
 
@@ -250,19 +265,60 @@ export async function updateDesign(env, id, input, now = new Date()) {
 export function briefTags(brief = {}, editInstruction = '') {
   const text = [brief.outfitType, brief.style, brief.fabric, brief.colour,
     brief.occasion, brief.notes, editInstruction].filter(Boolean).join(' ');
+  const briefText = [brief.style, brief.fabric, brief.colour,
+    brief.occasion, brief.notes, editInstruction].filter(Boolean).join(' ');
   const keys = detectNigerianTerms(text).map((e) => e.key);
-  const styleTags = keys.filter((k) => STYLE_TAXONOMY.includes(k));
-  const fabricTags = keys.filter((k) => FABRIC_TAXONOMY.includes(k));
+  const briefKeys = detectNigerianTerms(briefText).map((e) => e.key);
   const outfit = String(brief.outfitType || '').toLowerCase();
-  if (STYLE_TAXONOMY.includes(outfit) && !styleTags.includes(outfit)) styleTags.unshift(outfit);
-  return { styleTags, fabricTags, occasion: String(brief.occasion || '').toLowerCase() };
+  const outfitTag = { trouser: 'trousers' }[outfit] || outfit;
+  const nativeInBrief = briefKeys.some((k) => NATIVE_STYLE_TAXONOMY.includes(k));
+  const modernInBrief = briefKeys.some((k) => MODERN_STYLE_TAXONOMY.includes(k));
+  // Mode decides retrieval family: modern briefs must not pull senator
+  // references (and vice versa) on a shared fabric tag alone.
+  let mode = 'shared';
+  if (['suit', 'shirt', 'trousers'].includes(outfitTag)) {
+    mode = nativeInBrief && !modernInBrief ? 'native' : 'modern';
+  } else if (NATIVE_STYLE_TAXONOMY.includes(outfitTag) || nativeInBrief) {
+    mode = 'native';
+  } else if (modernInBrief) {
+    mode = 'modern';
+  }
+  let styleTags = keys.filter((k) => STYLE_TAXONOMY.includes(k));
+  if (mode === 'modern') {
+    styleTags = styleTags.filter((k) => !NATIVE_STYLE_TAXONOMY.includes(k));
+  } else if (mode === 'native') {
+    styleTags = styleTags.filter((k) => !MODERN_STYLE_TAXONOMY.includes(k));
+  }
+  if (STYLE_TAXONOMY.includes(outfitTag) && !styleTags.includes(outfitTag)
+      && !(mode === 'native' && MODERN_STYLE_TAXONOMY.includes(outfitTag))) {
+    styleTags.unshift(outfitTag);
+  }
+  const fabricTags = keys.filter((k) => FABRIC_TAXONOMY.includes(k));
+  const family = mode === 'modern' ? MODERN_STYLE_TAXONOMY
+    : mode === 'native' ? NATIVE_STYLE_TAXONOMY : [];
+  const primaryStyleTag =
+    styleTags.find((t) => family.includes(t)) || styleTags[0] || '';
+  styleTags.sort((a, b) =>
+    (b === primaryStyleTag) - (a === primaryStyleTag));
+  return {
+    styleTags, fabricTags, mode, primaryStyleTag,
+    occasion: String(brief.occasion || '').toLowerCase(),
+  };
 }
 
 export function scoreDesign(design, tags) {
   let score = 0;
-  for (const t of tags.styleTags) if (design.styleTags.includes(t)) score += 10;
+  for (const t of tags.styleTags) {
+    if (design.styleTags.includes(t)) score += t === tags.primaryStyleTag ? 16 : 10;
+  }
   for (const t of tags.fabricTags) if (design.fabricTags.includes(t)) score += 4;
   if (tags.occasion && design.occasion && tags.occasion.includes(design.occasion.toLowerCase())) score += 2;
+  // Cross-family guard: a modern brief should not be anchored by a native
+  // reference (or vice versa) unless it also carries the primary style.
+  const designNative = design.styleTags.some((t) => NATIVE_STYLE_TAXONOMY.includes(t));
+  const designModern = design.styleTags.some((t) => MODERN_STYLE_TAXONOMY.includes(t));
+  if (tags.mode === 'modern' && designNative && !designModern) score -= 12;
+  if (tags.mode === 'native' && designModern && !designNative) score -= 12;
   score += (design.quality_rating || 3);
   const total = (design.approved_count || 0) + (design.rejected_count || 0);
   if (total > 0) score += ((design.approved_count || 0) / total) * 4 - 2;

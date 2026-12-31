@@ -7,9 +7,13 @@
 // language that appears in style/fabric/notes fields into precise visual
 // prompt fragments + negative constraints.
 //
-// Western exception (Reginald, 2026-12-31): Shirt, Trouser and Suit keep
-// Western prompt language — Nigerian hardening is NOT forced on them. If the
-// brief text explicitly says native/ankara/agbada/etc., that is honoured.
+// Western/modern wear is first-class alongside native (Reginald,
+// 2026-12-31): Suit/Shirt/Trouser and modern designer styles (blazer,
+// tuxedo, jumpsuit, co-ord, corporate, streetwear...) get modern
+// construction language + modern gallery references. Nigerian fabric in a
+// modern brief is honoured as a hybrid (ankara suit = modern suit cut in
+// ankara fabric); explicit native garment language (senator/agbada/...)
+// still leads when the brief asks for native wear.
 //
 // Construction facts sourced 2026-12-31; see
 // worker/docs/nigerian-styles-research.md for citations.
@@ -321,6 +325,191 @@ const GLOSSARY = [
     fragment: 'fully lined structured garment with clean finished interior edges',
     negative: '',
   },
+  // --- Modern / Western designer wear -------------------------------------
+  // First-class alongside native wear (Reginald, 2026-12-31): the gallery
+  // and prompts feed modern designers as well as native tailors.
+  {
+    key: 'tuxedo',
+    patterns: [/\btuxedo\b/i, /\btux\b/i, /\bblack\s*tie\b/i],
+    fragment: 'modern tuxedo: structured dinner jacket with satin shawl or peak lapels, satin stripe down the trouser leg, bow tie styling, formal evening tailoring',
+    negative: '',
+  },
+  {
+    key: 'suit',
+    patterns: [/\bsuits?\b/i, /\btwo[-\s]piece\s*suit\b/i, /\bthree[-\s]piece\b/i],
+    fragment: 'modern tailored suit: structured jacket with defined shoulders and notch lapels worn over a dress shirt, matching tailored trousers with a clean crease, sharp designer fit',
+    negative: '',
+  },
+  {
+    key: 'double-breasted',
+    patterns: [/\bdouble[-\s]breasted\b/i],
+    fragment: 'double-breasted jacket front with two columns of buttons and wide peak lapels, overlapping closed front',
+    negative: '',
+  },
+  {
+    key: 'single-breasted',
+    patterns: [/\bsingle[-\s]breasted\b/i],
+    fragment: 'single-breasted jacket front with notch lapels and a clean button stance',
+    negative: '',
+  },
+  {
+    key: 'blazer',
+    patterns: [/\bblazers?\b/i, /\bsports?\s*coat\b/i],
+    fragment: 'modern blazer: tailored single jacket with lapels and patch or flap pockets, worn as a separate over shirt and trousers',
+    negative: '',
+  },
+  {
+    key: 'shirt',
+    patterns: [/\bshirts?\b/i, /\bdress\s*shirt\b/i, /\boxford\s*shirt\b/i],
+    fragment: 'modern tailored shirt with folded point collar, button front, buttoned cuffs and a clean tucked silhouette',
+    negative: '',
+  },
+  {
+    key: 'trousers',
+    patterns: [/\btrousers?\b/i, /\bpants\b/i, /\bslacks\b/i],
+    fragment: 'modern tailored trousers with waistband, front crease and tapered leg',
+    negative: '',
+  },
+  {
+    key: 'chino',
+    patterns: [/\bchinos?\b/i, /\bkhakis?\b/i],
+    fragment: 'chino trousers in cotton twill, flat front, tapered leg, smart-casual designer finish',
+    negative: '',
+  },
+  {
+    key: 'cargo',
+    patterns: [/\bcargo\s*(pants|trousers)?\b/i],
+    fragment: 'cargo trousers with large side patch pockets, relaxed tapered leg, streetwear utility styling',
+    negative: '',
+  },
+  {
+    key: 'palazzo',
+    patterns: [/\bpalazzo\b/i],
+    fragment: 'palazzo trousers: very wide flowing legs from a fitted high waist, elegant drape to the floor',
+    negative: '',
+  },
+  {
+    key: 'wide-leg',
+    patterns: [/\bwide[-\s]leg\b/i, /\bflare[-\s]leg\b/i, /\bbell[-\s]bottom\b/i],
+    fragment: 'wide-leg trousers with volume through the leg and a clean high waist',
+    negative: '',
+  },
+  {
+    key: 'evening-gown',
+    patterns: [/\bevening\s*(gown|dress)\b/i, /\bred[-\s]carpet\b/i, /\bball\s*gown\b/i],
+    fragment: 'modern evening gown: sculpted bodice, floor-length flowing or fitted skirt, red-carpet designer elegance',
+    negative: '',
+  },
+  {
+    key: 'cocktail-dress',
+    patterns: [/\bcocktail\s*dress\b/i, /\bmini\s*dress\b/i, /\bmidi\s*dress\b/i],
+    fragment: 'modern cocktail dress: fitted bodice, defined waist, knee to midi length skirt, party designer styling',
+    negative: '',
+  },
+  {
+    key: 'bodycon',
+    patterns: [/\bbodycon\b/i, /\bbody[-\s]hugging\b/i],
+    fragment: 'bodycon silhouette hugging the figure with stretch structured fabric and clean seams',
+    negative: '',
+  },
+  {
+    key: 'jumpsuit',
+    patterns: [/\bjumpsuits?\b/i, /\bplaysuits?\b/i, /\brompers?\b/i],
+    fragment: 'modern jumpsuit: one-piece with fitted bodice, defined waist and full-length tailored or wide legs',
+    negative: '',
+  },
+  {
+    key: 'co-ord',
+    patterns: [/\bco[-\s]?ord\b/i, /\btwo[-\s]piece\s*set\b/i, /\bmatching\s*set\b/i],
+    fragment: 'modern co-ord two-piece set: matching top and bottom in the same fabric styled as one designer outfit',
+    negative: '',
+  },
+  {
+    key: 'corporate',
+    patterns: [/\bcorporate\b/i, /\boffice\s*wear\b/i, /\bwork\s*wear\b/i, /\bbusiness\s*(casual|formal)\b/i],
+    fragment: 'corporate office wear: sharp tailored separates, structured blazer or shirt with tailored trousers or pencil skirt, professional designer finish',
+    negative: '',
+  },
+  {
+    key: 'streetwear',
+    patterns: [/\bstreetwear\b/i, /\bstreet\s*style\b/i, /\bhoodie\b/i, /\boversized\b/i],
+    fragment: 'modern streetwear styling: relaxed oversized proportions, layered casual designer pieces, clean sneakers-ready silhouette',
+    negative: '',
+  },
+  {
+    key: 'jacket',
+    patterns: [/\bjackets?\b/i, /\bbomber\b/i, /\bdenim\s*jacket\b/i],
+    fragment: 'modern jacket with structured shoulders, front closure and tailored designer finish',
+    negative: '',
+  },
+  {
+    key: 'coat',
+    patterns: [/\bcoats?\b/i, /\bovercoat\b/i, /\btrench\b/i],
+    fragment: 'modern long coat with lapels, belted or buttoned front, floor-skimming tailored drape',
+    negative: '',
+  },
+  {
+    key: 'modern-skirt',
+    patterns: [/\bmini\s*skirt\b/i, /\bmidi\s*skirt\b/i, /\bpleated\s*skirt\b/i, /\bdenim\s*skirt\b/i],
+    fragment: 'modern skirt with defined waistband, clean designer hemline and styled drape',
+    negative: '',
+  },
+  {
+    key: 'modern-blouse',
+    patterns: [/\bsilk\s*blouse\b/i, /\bchiffon\s*blouse\b/i, /\bbow\s*blouse\b/i],
+    fragment: 'modern blouse in soft flowing fabric with elegant neckline and finished sleeves',
+    negative: '',
+  },
+  {
+    key: 'slim-fit',
+    patterns: [/\bslim[-\s]fit\b/i, /\btapered\b/i, /\bskinny\b/i],
+    fragment: 'slim tapered fit following the body line with clean narrow legs/sleeves',
+    negative: '',
+  },
+  {
+    key: 'pleats',
+    patterns: [/\bpleats?\b/i, /\bpleated\b/i],
+    fragment: 'sharp pressed pleats adding structured volume and movement',
+    negative: '',
+  },
+  {
+    key: 'lapel-detail',
+    patterns: [/\bpeak\s*lapels?\b/i, /\bnotch\s*lapels?\b/i, /\bshawl\s*lapels?\b/i, /\blapels?\b/i],
+    fragment: 'defined lapels with crisp tailored roll and clean gorge line',
+    negative: '',
+  },
+  // Modern fabrics
+  {
+    key: 'wool-blend',
+    patterns: [/\bwool\s*blend\b/i, /\bsuiting\s*fabric\b/i, /\bworsted\b/i],
+    fragment: 'wool-blend suiting fabric with matte finish holding a sharp tailored crease',
+    negative: '',
+  },
+  {
+    key: 'linen',
+    patterns: [/\blinen\b/i],
+    fragment: 'breathable linen fabric with natural texture and relaxed tailored drape',
+    negative: '',
+  },
+  {
+    key: 'denim',
+    patterns: [/\bdenim\b/i, /\bjeans\b/i],
+    fragment: 'denim fabric with visible twill weave and contrast stitching where styled',
+    negative: '',
+  },
+  {
+    key: 'polyester',
+    patterns: [/\bpolyester\b/i, /\bscuba\b/i, /\bneoprene\b/i],
+    fragment: 'smooth polyester/scuba fabric with structured body and clean modern finish',
+    negative: '',
+  },
+  {
+    key: 'cotton',
+    patterns: [/\bcotton\b/i, /\bpoplin\b/i, /\btwill\b/i],
+    fragment: 'crisp cotton fabric with clean matte surface',
+    negative: '',
+  },
+
 ];
 
 // Outfit-type primaries (app OUTFIT_TYPES). Western types get Western
@@ -332,11 +521,33 @@ const OUTFIT_PRIMARIES = {
 };
 
 const WESTERN_OUTFITS = {
-  suit: 'Western tailored two-piece suit: structured jacket with notch lapels worn over a dress shirt, matching tailored trousers',
-  shirt: 'Western tailored shirt with folded collar, button front and cuffs',
-  trouser: 'Western tailored trousers with waistband, crease and tapered leg',
-  trousers: 'Western tailored trousers with waistband, crease and tapered leg',
+  suit: 'suit',
+  shirt: 'shirt',
+  trouser: 'trousers',
+  trousers: 'trousers',
 };
+
+export const NATIVE_PRIMARY_KEYS = [
+  'agbada', 'babariga', 'senator', 'kaftan', 'danshiki', 'isiagu',
+  'iro-buba', 'boubou', 'jalabiya', 'buba-sokoto',
+];
+export const MODERN_PRIMARY_KEYS = [
+  'tuxedo', 'suit', 'blazer', 'shirt', 'trousers', 'chino', 'cargo',
+  'palazzo', 'wide-leg', 'evening-gown', 'cocktail-dress', 'jumpsuit',
+  'co-ord', 'corporate', 'streetwear', 'jacket', 'coat', 'modern-skirt',
+  'modern-blouse',
+];
+// Fabric/detail terms honoured in both native and modern briefs (hybrids).
+const SHARED_KEYS = [
+  'ankara', 'lace', 'aso-oke', 'adire', 'george', 'guinea-brocade',
+  'crepe-chiffon', 'satin-velvet-sequin', 'wool-blend', 'linen', 'denim',
+  'polyester', 'cotton', 'embroidery', 'stone-beading', 'long-sleeve',
+  'short-sleeve', 'slit-flare', 'straight-pencil', 'zip-back', 'lining',
+  'v-neck', 'round-neck', 'slim-fit', 'pleats', 'complete-set',
+  'peplum', 'mermaid', 'a-line', 'princess-cut', 'corset', 'off-shoulder',
+  'puff-sleeve', 'bodycon', 'double-breasted', 'single-breasted',
+  'lapel-detail',
+];
 
 // Gown/Skirt/Blouse: Nigerian occasion styling only when the brief text
 // signals it (ankara/lace/aso-ebi/gele/iro/peplum/...); otherwise neutral.
@@ -402,29 +613,51 @@ export function nigerianPromptHardening(brief = {}, extraText = '') {
   const byKey = (key) => GLOSSARY.find((e) => e.key === key);
 
   const isWesternOutfit = Object.hasOwn(WESTERN_OUTFITS, outfit);
-  // Explicit Nigerian signal in the brief text overrides the Western
-  // exception (e.g. Suit + "ankara native" is honoured as native).
-  const explicitNigerian = detected.some((e) =>
-    ['agbada', 'senator', 'kaftan', 'danshiki', 'isiagu', 'babariga',
-     'iro-buba', 'gele', 'aso-ebi', 'ankara', 'aso-oke', 'boubou'].includes(e.key),
-  );
-
-  if (isWesternOutfit && !explicitNigerian) {
-    fragments.push(WESTERN_OUTFITS[outfit]);
-    // Still honour neutral construction language (sleeves, slit, zip...).
+  // Brief-text detection (excluding outfitType) decides native vs modern
+  // when they conflict: "senator suit" is native, "ankara suit" is modern.
+  const briefDetected = detectNigerianTerms(briefText);
+  const briefKeys = new Set(briefDetected.map((e) => e.key));
+  const nativeInBrief = NATIVE_PRIMARY_KEYS.some((k) => briefKeys.has(k));
+  const modernInBrief = MODERN_PRIMARY_KEYS.some((k) => briefKeys.has(k));
+  const MAX_TERM_FRAGMENTS = 7;
+  const addTerms = (allow) => {
+    let count = 0;
     for (const entry of detected) {
-      if (['long-sleeve', 'short-sleeve', 'slit-flare', 'straight-pencil',
-           'zip-back', 'lining', 'v-neck', 'round-neck'].includes(entry.key)) {
-        pushEntry(entry);
-      }
+      if (usedKeys.includes(entry.key) || !allow(entry.key)) continue;
+      if (count >= MAX_TERM_FRAGMENTS) break;
+      pushEntry(entry);
+      count += 1;
     }
-    return { fragments, negatives, keys: usedKeys, western: true };
+  };
+
+  // Modern/Western outfit: modern construction leads. Native garment
+  // language in the brief (senator/agbada/...) with no modern garment term
+  // still leads native; Nigerian fabric alone is a hybrid, not native.
+  if (isWesternOutfit && !(nativeInBrief && !modernInBrief)) {
+    pushEntry(byKey(WESTERN_OUTFITS[outfit]));
+    addTerms((k) =>
+      MODERN_PRIMARY_KEYS.includes(k) || SHARED_KEYS.includes(k));
+    return { fragments, negatives, keys: usedKeys, western: true, modern: true };
   }
 
-  // Primary garment fragment.
-  if (OUTFIT_PRIMARIES[outfit]) {
-    pushEntry(byKey(OUTFIT_PRIMARIES[outfit]));
-  } else if (NEUTRAL_PRIMARIES[outfit]) {
+  // Native outfit, or native language leading: modern garment fragments
+  // (the "suit" in "senator suit") must not dilute the native cut.
+  if (OUTFIT_PRIMARIES[outfit] || nativeInBrief) {
+    if (OUTFIT_PRIMARIES[outfit]) pushEntry(byKey(OUTFIT_PRIMARIES[outfit]));
+    addTerms((k) => !MODERN_PRIMARY_KEYS.includes(k));
+    return { fragments, negatives, keys: usedKeys, western: false, modern: false };
+  }
+
+  // Gown/Skirt/Blouse/Other: modern designer terms lead when present;
+  // Nigerian occasion signals lead native; otherwise neutral primary.
+  const modernLead = MODERN_PRIMARY_KEYS.find((k) => briefKeys.has(k));
+  if (modernLead) {
+    pushEntry(byKey(modernLead));
+    addTerms((k) =>
+      MODERN_PRIMARY_KEYS.includes(k) || SHARED_KEYS.includes(k));
+    return { fragments, negatives, keys: usedKeys, western: true, modern: true };
+  }
+  if (NEUTRAL_PRIMARIES[outfit]) {
     const occasionStyled = [...detectedKeys].some((k) =>
       OCCASION_SIGNAL_KEYS.has(k),
     );
@@ -434,21 +667,9 @@ export function nigerianPromptHardening(brief = {}, extraText = '') {
         : NEUTRAL_PRIMARIES[outfit],
     );
     usedKeys.push(`outfit:${outfit}`);
-  } else if (isWesternOutfit && explicitNigerian) {
-    // Western outfit type but Nigerian brief: let detected terms lead.
   }
-
-  // Detected terms, capped so the prompt stays sane for the model.
-  const MAX_TERM_FRAGMENTS = 7;
-  let termCount = 0;
-  for (const entry of detected) {
-    if (usedKeys.includes(entry.key)) continue;
-    if (termCount >= MAX_TERM_FRAGMENTS) break;
-    pushEntry(entry);
-    termCount += 1;
-  }
-
-  return { fragments, negatives, keys: usedKeys, western: false };
+  addTerms(() => true);
+  return { fragments, negatives, keys: usedKeys, western: false, modern: false };
 }
 
 export const __glossaryKeys = GLOSSARY.map((e) => e.key);

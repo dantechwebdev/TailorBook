@@ -86,7 +86,7 @@ test('valid JSON path: primary model, cache store, metrics, fragment', async () 
   );
   // Glossary fragments/negatives are handed to the LLM to preserve.
   assert.match(calls[0].payload.messages[1].content, /NOT a Western suit/);
-  assert.match(calls[0].payload.messages[0].content, /Western exception/);
+  assert.match(calls[0].payload.messages[0].content, /Modern\/Western briefs/);
 
   const cacheEntries = [...kv.store.entries()].filter(([key]) =>
     /^[0-9a-f]{64}$/.test(key),
@@ -376,4 +376,22 @@ test('bumpMetric increments daily counters and ignores bad input', async () => {
   await bumpMetric({}, 'refinements', NOW);
   await bumpMetric(null, 'refinements', NOW);
   assert.equal(kv.store.has(`metrics:${DAY}:not_a_metric`), false);
+});
+
+test('hybrid ankara suit keeps ankara fabric through validator', async () => {
+  const { env } = makeEnv(async () => ({
+    response: JSON.stringify({
+      construction: 'Modern double-breasted suit with peak lapels in ankara fabric.',
+      fabric: 'ankara cotton',
+      details: ['slim tapered trousers'],
+      negatives: ['no wrinkles'],
+      plainSummary: 'Double-breasted ankara suit.',
+    }),
+  }));
+  const result = await refineBrief(env, {
+    brief: { outfitType: 'Suit', fabric: 'ankara', notes: 'double-breasted' },
+  }, { now: NOW });
+  assert.equal(result.ok, true);
+  assert.match(result.refined.fabric, /ankara/i);
+  assert.match(result.refined.construction, /peak lapels/);
 });
