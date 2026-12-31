@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow, JOB_STATUSES } from '../../constants/theme';
+import { Typography, Spacing, Radius, Shadow, JOB_STATUSES, CardLayout } from '../../constants/theme';
 import { SearchIcon, PlusIcon, JobsIcon, ChevronRightIcon, MenuIcon, CheckIcon } from '../../components/common/Icons';
 import { Avatar, StatusBadge, Chip, EmptyState } from '../../components/common/UI';
 import { formatDeliveryDate, getDeliveryUrgency } from '../../utils/helpers';
@@ -98,9 +98,10 @@ const JobListScreen: React.FC = () => {
     filtersRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      minHeight: 52,
       marginBottom: Spacing.sm,
     },
-    filterScroll: { flexGrow: 0, flex: 1 },
+    filterScroll: { flex: 1 },
     filterList: {
       paddingHorizontal: Spacing.base,
       gap: Spacing.sm,
@@ -108,8 +109,8 @@ const JobListScreen: React.FC = () => {
     sortBtn: {
       marginRight: Spacing.base,
       marginLeft: Spacing.sm,
-      width: 34,
-      height: 34,
+      width: 44,
+      height: 44,
       borderRadius: Radius.lg,
       backgroundColor: Colors.surface,
       alignItems: 'center',
@@ -149,20 +150,22 @@ const JobListScreen: React.FC = () => {
     jobCard: {
       flexDirection: 'row',
       alignItems: 'center',
+      minHeight: 76,
       backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
+      borderRadius: CardLayout.radius,
+      padding: CardLayout.padding,
       gap: Spacing.md,
       ...shadow.sm,
     },
-    jobInfo: { flex: 1, gap: 3 },
+    jobInfo: { flex: 1, gap: 3, justifyContent: 'center' },
+    jobRight: { minWidth: 84, alignItems: 'flex-end', justifyContent: 'center', gap: Spacing.xs },
     jobName: {
-      fontSize: Typography.base,
+      fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight,
       fontWeight: Typography.semibold,
       color: Colors.textPrimary,
     },
     jobDate: {
-      fontSize: Typography.xs,
+      fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight,
       color: Colors.textSecondary,
       fontWeight: Typography.medium,
     },
@@ -252,10 +255,11 @@ const JobListScreen: React.FC = () => {
       >
         <Avatar name={item.customerName} size={42} />
         <View style={styles.jobInfo}>
-          <Text style={styles.jobName}>
+          <Text style={styles.jobName} numberOfLines={1}>
             {item.customerName}'s {item.outfitType}
           </Text>
           <Text
+            numberOfLines={1}
             style={[
               styles.jobDate,
               urgency === 'overdue' && { color: Colors.overdue },
@@ -263,13 +267,10 @@ const JobListScreen: React.FC = () => {
               urgency === 'soon' && { color: Colors.dueSoon },
             ]}
           >
-            Due: {formatDeliveryDate(item.deliveryDate)}
+            Due: {formatDeliveryDate(item.deliveryDate)}{urgency === 'overdue' ? ' · Overdue' : ''}
           </Text>
-          {urgency === 'overdue' && (
-            <Text style={styles.overdueTag}>Overdue</Text>
-          )}
         </View>
-        <View style={{ alignItems: 'flex-end', gap: 6 }}>
+        <View style={styles.jobRight}>
           <StatusBadge status={item.status} size="sm" />
           <ChevronRightIcon size={14} color={Colors.textTertiary} />
         </View>

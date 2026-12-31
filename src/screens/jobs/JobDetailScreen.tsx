@@ -29,6 +29,8 @@ import {
   JOB_STATUSES,
   ColorPalette,
   ShadowTokens,
+  CardLayout,
+  TouchTarget,
 } from '../../constants/theme';
 import {
   BackIcon,
@@ -529,8 +531,8 @@ const JobDetailScreen: React.FC = () => {
               <SparkleIcon size={20} color={Colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.studioTitle}>Design Studio</Text>
-              <Text style={styles.studioSubtitle}>
+              <Text style={styles.studioTitle} numberOfLines={1}>Design Studio</Text>
+              <Text style={styles.studioSubtitle} numberOfLines={2}>
                 Generate AI design samples for this {job.outfitType.toLowerCase()}
               </Text>
             </View>
@@ -553,7 +555,7 @@ const JobDetailScreen: React.FC = () => {
                   accessibilityLabel={`${JOB_IMAGE_LABELS[image.category] ?? 'Design image'} — open Design Studio`}
                 >
                   <Image source={{ uri: image.uri }} style={styles.galleryThumb} resizeMode="cover" />
-                  <Text style={styles.galleryLabel} numberOfLines={1}>
+                  <Text style={styles.galleryLabel} numberOfLines={2}>
                     {JOB_IMAGE_LABELS[image.category] ?? 'Design'}
                   </Text>
                 </TouchableOpacity>
@@ -1368,7 +1370,7 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   modeTabTextActive: { color: Colors.textPrimary, fontWeight: Typography.bold },
   reminderSubTitle: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary, marginBottom: Spacing.sm, marginTop: Spacing.md },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface },
+  chip: { minHeight: TouchTarget.minimum, justifyContent: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.full, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface },
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   chipText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
   chipTextActive: { color: Colors.onPrimary, fontWeight: Typography.bold },
@@ -1384,9 +1386,10 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
 
   // Studio
   studioCard: {
+    minHeight: 76,
     backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    padding: Spacing.base,
+    borderRadius: CardLayout.radius,
+    padding: CardLayout.padding,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1399,11 +1402,11 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
     width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primaryFaint,
     alignItems: 'center', justifyContent: 'center',
   },
-  studioTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary },
-  studioSubtitle: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
-  galleryItem: { marginRight: Spacing.md, width: 84 },
-  galleryThumb: { width: 84, height: 104, borderRadius: Radius.md, backgroundColor: Colors.borderLight },
-  galleryLabel: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
+  studioTitle: { fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.bold, color: Colors.textPrimary },
+  studioSubtitle: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight * 2, color: Colors.textSecondary, marginTop: 2 },
+  galleryItem: { marginRight: CardLayout.rowGap, width: 84, alignSelf: 'stretch' },
+  galleryThumb: { width: 84, aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md, backgroundColor: Colors.borderLight },
+  galleryLabel: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight * 2, color: Colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
 
   summarySheet: { maxHeight: '75%' },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.borderLight },

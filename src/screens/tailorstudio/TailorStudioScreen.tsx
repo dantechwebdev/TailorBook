@@ -31,7 +31,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute, useFocusEffect, DrawerActions } from '@react-navigation/native';
 import {
-  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens,
+  Typography, Spacing, Radius, Opacity, ColorPalette, ShadowTokens, CardLayout, TouchTarget,
 } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useStore } from '../../context/store';
@@ -712,7 +712,7 @@ const TailorStudioScreen: React.FC = () => {
   const knownZeroCredits = !!credits && credits.remainingToday <= 0;
   const generateDisabled = isGenerating || previewBusy || knownZeroCredits;
 
-  const tileWidth = (windowWidth - Spacing.base * 2 - Spacing.md * 2 - Spacing.sm) / 2;
+  const tileWidth = Math.floor((windowWidth - Spacing.base * 2 - CardLayout.gap) / 2);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -850,7 +850,7 @@ const TailorStudioScreen: React.FC = () => {
                   accessibilityLabel={`Style mode ${mode.label}`}
                   accessibilityState={{ selected: isActive }}
                 >
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+                  <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
                     {mode.label}
                   </Text>
                 </TouchableOpacity>
@@ -995,7 +995,7 @@ const TailorStudioScreen: React.FC = () => {
                   >
                     <Image
                       source={{ uri: image.uri }}
-                      style={[styles.sampleImage, { width: tileWidth, height: (tileWidth * 4) / 3 }]}
+                      style={styles.sampleImage}
                       resizeMode="cover"
                     />
                     <View style={styles.sampleTag}>
@@ -1097,7 +1097,7 @@ const TailorStudioScreen: React.FC = () => {
                     accessibilityLabel={`Mark ${STATUS_LABELS[status]}`}
                     accessibilityState={{ selected: isActive, disabled: chipDisabled }}
                   >
-                    <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+                    <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
                       {STATUS_LABELS[status]}
                     </Text>
                   </TouchableOpacity>
@@ -1125,7 +1125,7 @@ const TailorStudioScreen: React.FC = () => {
                       accessibilityLabel={`Fine-tune ${chip.label}`}
                       accessibilityState={{ selected: isActive }}
                     >
-                      <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+                      <Text style={[styles.chipText, isActive && styles.chipTextActive]} numberOfLines={1}>
                         {chip.label}
                       </Text>
                     </TouchableOpacity>
@@ -1346,10 +1346,10 @@ const TailorStudioScreen: React.FC = () => {
                         <SvgIcon name="image-outline" size={22} color={colors.textTertiary} />
                       </View>
                     )}
-                    <Text style={styles.compareLabel}>
+                    <Text style={styles.compareLabel} numberOfLines={2}>
                       Version {version} · {STATUS_LABELS[conceptStatus(concept)]}
                     </Text>
-                    <Text style={styles.compareSubLabel} numberOfLines={2}>
+                    <Text style={styles.compareSubLabel} numberOfLines={1}>
                       {concept.parentConceptId ? 'New version' : 'Original'} ·{' '}
                       {new Date(concept.createdAt).toLocaleDateString([], {
                         day: 'numeric', month: 'short',
@@ -1365,7 +1365,7 @@ const TailorStudioScreen: React.FC = () => {
                       accessibilityRole="button"
                       accessibilityLabel={`Open version ${version}`}
                     >
-                      <Text style={styles.compareOpenBtnText}>Open this version</Text>
+                      <Text style={styles.compareOpenBtnText} numberOfLines={1}>Open this version</Text>
                     </TouchableOpacity>
                   </View>
                 );
@@ -1429,7 +1429,7 @@ const ActionButton: React.FC<{
     ) : (
       <SvgIcon name={icon} size={18} color={colors.primary} />
     )}
-    <Text style={styles.actionBtnText}>{label}</Text>
+    <Text style={styles.actionBtnText} numberOfLines={1}>{label}</Text>
   </TouchableOpacity>
 );
 
@@ -1487,6 +1487,7 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
 
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.xs },
     chip: {
+      minHeight: TouchTarget.minimum, justifyContent: 'center',
       paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
       borderRadius: Radius.full, borderWidth: 1.5,
       borderColor: colors.border, backgroundColor: colors.surface,
@@ -1504,11 +1505,11 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
 
     referenceRow: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.md },
     referenceSlot: { flex: 1 },
-    referenceThumb: { width: '100%', height: 110, borderRadius: Radius.md, backgroundColor: colors.borderLight },
+    referenceThumb: { width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md, backgroundColor: colors.borderLight },
     referenceRemove: { position: 'absolute', top: 4, right: 4 },
-    referenceLabel: { fontSize: Typography.xs, color: colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
+    referenceLabel: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
     referenceAdd: {
-      height: 110, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border,
+      width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border,
       borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', gap: Spacing.xs,
       paddingHorizontal: Spacing.sm,
     },
@@ -1548,10 +1549,14 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     statusPillText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.primary },
     emptyText: { fontSize: Typography.sm, color: colors.textTertiary, lineHeight: 19, marginTop: Spacing.xs },
 
-    sampleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-    sampleTile: { borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 2, borderColor: colors.border },
+    sampleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, alignItems: 'stretch' },
+    sampleTile: {
+      aspectRatio: CardLayout.mediaAspectRatio, borderRadius: CardLayout.radius,
+      overflow: 'hidden', borderWidth: 2, borderColor: colors.border,
+      backgroundColor: colors.borderLight,
+    },
     sampleTileSelected: { borderColor: colors.primary },
-    sampleImage: { backgroundColor: colors.borderLight },
+    sampleImage: { width: '100%', height: '100%', backgroundColor: colors.borderLight },
     sampleTag: {
       position: 'absolute', left: Spacing.sm, bottom: Spacing.sm,
       backgroundColor: colors.overlay, borderRadius: Radius.full,
@@ -1568,19 +1573,19 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       lineHeight: 17, marginTop: Spacing.sm, marginBottom: Spacing.md,
     },
 
-    actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
+    actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, marginBottom: Spacing.sm, alignItems: 'stretch' },
     actionBtn: {
-      flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center',
+      flexGrow: 1, flexBasis: '45%', minHeight: 52, flexDirection: 'row', alignItems: 'center',
       justifyContent: 'center', gap: Spacing.sm, backgroundColor: colors.surface,
       borderWidth: 1, borderColor: colors.border, borderRadius: Radius.md,
-      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.md, paddingVertical: Spacing.md,
     },
     actionBtnText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textPrimary },
 
     historyRow: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-      backgroundColor: colors.surface, borderRadius: Radius.md,
-      padding: Spacing.sm, marginBottom: Spacing.sm,
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 76,
+      backgroundColor: colors.surface, borderRadius: CardLayout.radius,
+      padding: CardLayout.compactPadding, marginBottom: CardLayout.gap,
       borderWidth: 1, borderColor: colors.border,
     },
     historyRowActive: { borderColor: colors.primary, borderWidth: 1.5 },
@@ -1588,11 +1593,12 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     historyThumb: { width: 48, height: 60, borderRadius: Radius.sm, backgroundColor: colors.borderLight },
     historyThumbEmpty: { alignItems: 'center', justifyContent: 'center' },
     historyText: { flex: 1 },
-    historyTitle: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textPrimary },
-    historySubtitle: { fontSize: Typography.xs, color: colors.textSecondary, marginTop: 2 },
+    historyTitle: { fontSize: Typography.sm, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.semibold, color: colors.textPrimary },
+    historySubtitle: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: 2 },
     compareToggle: {
+      minWidth: 76, minHeight: 36, alignItems: 'center', justifyContent: 'center',
       borderWidth: 1, borderColor: colors.border, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.sm + 2, paddingVertical: Spacing.xs,
+      paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs,
     },
     compareToggleActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaint },
     compareToggleText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.textSecondary },
@@ -1614,20 +1620,33 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       marginBottom: Spacing.md,
     },
     modalTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.textPrimary },
-    compareRow: { flexDirection: 'row', gap: Spacing.md },
-    compareColumn: { flex: 1 },
+    // Harmonized compare cards: equal width (flex 1), equal height (row
+    // stretch + fixed-aspect media + reserved text slots), identical
+    // padding/radius, action button pinned to a shared baseline.
+    compareRow: { flexDirection: 'row', gap: CardLayout.gap, alignItems: 'stretch' },
+    compareColumn: {
+      flex: 1, alignSelf: 'stretch', flexDirection: 'column',
+      backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight,
+      borderRadius: CardLayout.radius, padding: CardLayout.compactPadding,
+    },
     compareImage: {
-      width: '100%', aspectRatio: 3 / 4, borderRadius: Radius.lg,
+      width: '100%', aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md,
       backgroundColor: colors.borderLight,
     },
     compareLabel: {
-      fontSize: Typography.sm, fontWeight: Typography.semibold,
+      fontSize: Typography.sm, lineHeight: CardLayout.titleLineHeight,
+      minHeight: CardLayout.titleLineHeight * 2, fontWeight: Typography.semibold,
       color: colors.textPrimary, marginTop: Spacing.sm,
     },
-    compareSubLabel: { fontSize: Typography.xs, color: colors.textSecondary, marginTop: 2 },
+    compareSubLabel: {
+      fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight,
+      minHeight: CardLayout.subtitleLineHeight, color: colors.textSecondary, marginTop: 2, marginBottom: Spacing.sm,
+    },
     compareOpenBtn: {
+      minHeight: CardLayout.actionMinHeight, justifyContent: 'center',
       borderWidth: 1.5, borderColor: colors.primary, borderRadius: Radius.md,
-      paddingVertical: Spacing.sm, alignItems: 'center', marginTop: Spacing.sm,
+      paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, alignItems: 'center',
+      marginTop: 'auto',
     },
     compareOpenBtnText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.primary },
   });

@@ -137,10 +137,10 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
     },
 
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap' },
-    fieldsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-    fieldItem: { width: '47%' },
+    fieldsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, alignItems: 'stretch' },
+    fieldItem: { flexGrow: 1, flexBasis: '45%' },
     fieldLabel: {
-      fontSize: Typography.xs,
+      fontSize: Typography.xs, lineHeight: 16, minHeight: 32,
       color: Colors.textSecondary,
       fontWeight: Typography.medium,
       marginBottom: 6,

@@ -11,7 +11,7 @@ import {
   TextStyle,
   Image,
 } from 'react-native';
-import { Typography, Spacing, Radius, Opacity, BorderWidth, IconSize, TouchTarget } from '../../constants/theme';
+import { Typography, Spacing, Radius, Opacity, BorderWidth, IconSize, TouchTarget, CardLayout } from '../../constants/theme';
 import { getInitials, getAvatarColor } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -207,15 +207,16 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
         paddingHorizontal: size === 'sm' ? 8 : 10,
         paddingVertical: size === 'sm' ? 3 : 5,
         borderRadius: Radius.full,
-        // Improvement #13: left border gives strong color signal at a glance
-        borderLeftWidth: 3,
-        borderLeftColor: config.color,
-        borderTopWidth: 0,
-        borderRightWidth: 0,
-        borderBottomWidth: 0,
+        minHeight: 24,
+        justifyContent: 'center',
+        // Full hairline border: a thick left edge clipped against the pill
+        // radius on web/native, reading as a broken card edge.
+        borderWidth: 1,
+        borderColor: config.color,
       }}
     >
       <Text
+        numberOfLines={1}
         style={{
           color: config.color,
           // Improvement #13: 12px not 11px — readable in compact lists
@@ -276,7 +277,7 @@ export const Card: React.FC<CardProps> = ({ children, style, onPress, padding = 
           // shadow alone against a near-black background (surfaceElevated
           // was defined but never used anywhere — this is its first consumer).
           backgroundColor: isDark ? Colors.surfaceElevated : Colors.surface,
-          borderRadius: Radius.xl,
+          borderRadius: CardLayout.featureRadius,
           borderWidth: 1,
           borderColor: Colors.borderLight,
           padding,
@@ -482,6 +483,8 @@ export const Chip: React.FC<ChipProps> = ({
       accessibilityState={{ selected }}
       style={[
         {
+          minHeight: TouchTarget.minimum,
+          justifyContent: 'center',
           paddingHorizontal: Spacing.md,
           paddingVertical: Spacing.sm,
           borderRadius: Radius.full,
@@ -495,6 +498,7 @@ export const Chip: React.FC<ChipProps> = ({
       ]}
     >
       <Text
+        numberOfLines={1}
         style={{
           fontSize: Typography.sm,
           fontWeight: selected ? Typography.semibold : Typography.regular,

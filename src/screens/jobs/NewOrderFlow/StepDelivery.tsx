@@ -96,14 +96,14 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       marginBottom: Spacing.lg,
     },
     presetChip: {
+      flexGrow: 1, flexBasis: '30%', minHeight: 72, justifyContent: 'center',
       backgroundColor: Colors.surface,
       borderRadius: Radius.lg,
       paddingVertical: Spacing.md,
-      paddingHorizontal: Spacing.base,
+      paddingHorizontal: Spacing.md,
       alignItems: 'center',
       borderWidth: 2,
       borderColor: 'transparent',
-      minWidth: 100,
       ...shadow.sm,
     },
     presetChipSelected: {
@@ -289,10 +289,10 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
               activeOpacity={0.8}
               style={[styles.presetChip, isSelected && styles.presetChipSelected]}
             >
-              <Text style={[styles.presetLabel, isSelected && styles.presetLabelSelected]}>
+              <Text style={[styles.presetLabel, isSelected && styles.presetLabelSelected]} numberOfLines={1}>
                 {preset.label}
               </Text>
-              <Text style={[styles.presetDate, isSelected && styles.presetDateSelected]}>
+              <Text style={[styles.presetDate, isSelected && styles.presetDateSelected]} numberOfLines={1}>
                 {format(preset.date, 'd MMM')}
               </Text>
             </TouchableOpacity>

@@ -278,6 +278,24 @@ export const TouchTarget = {
   minimum: 44,
 } as const;
 
+// ─── Card Layout ──────────────────────────────────────────────────────────────
+// One harmonized card system: sibling cards in a row/grid/list must share
+// padding, gap, radius and text rhythm so longer text never makes one card
+// taller than its neighbour. Pair with numberOfLines clamps + reserved
+// min-height text slots and marginTop:'auto' action rows.
+export const CardLayout = {
+  padding: Spacing.base,          // standard card padding
+  compactPadding: Spacing.md,     // dense list rows / compare cards
+  gap: Spacing.sm,                // gap between sibling cards in a grid
+  rowGap: Spacing.md,             // gap between stacked list cards
+  radius: Radius.lg,
+  featureRadius: Radius.xl,
+  mediaAspectRatio: 3 / 4,        // sample / compare / gallery imagery
+  titleLineHeight: 20,
+  subtitleLineHeight: 16,
+  actionMinHeight: 48,
+} as const;
+
 // ─── Job Status Config ─────────────────────────────────────────────────────────
 // Theme-reactive factory — always call with the active palette from useTheme().
 // This guarantees status colors follow Light/Dark/System instantly, with no

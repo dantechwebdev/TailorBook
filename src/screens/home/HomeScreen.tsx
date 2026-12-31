@@ -20,7 +20,7 @@ import {
   IconProps,
 } from '../../../assets/icons/custom';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow, Opacity, getJobStatusConfig } from '../../constants/theme';
+import { Typography, Spacing, Radius, Shadow, Opacity, getJobStatusConfig, CardLayout } from '../../constants/theme';
 import { MenuIcon, NotificationsIcon, ChevronRightIcon, SvgIcon } from '../../components/common/Icons';
 import { getFirstName, formatNaira } from '../../utils/helpers';
 import { Job } from '../../types';
@@ -214,9 +214,9 @@ const HomeScreen: React.FC = () => {
     // Business Snapshot — revenue/overdue/due-today at a glance
     snapshotRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'stretch',
       backgroundColor: isDark ? Colors.surfaceElevated : Colors.surface,
-      borderRadius: Radius.lg,
+      borderRadius: CardLayout.radius,
       marginHorizontal: Spacing.base,
       marginTop: Spacing.md,
       marginBottom: Spacing.lg,
@@ -226,15 +226,18 @@ const HomeScreen: React.FC = () => {
     snapshotStat: {
       flex: 1,
       alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      paddingHorizontal: Spacing.xs,
       gap: 2,
     },
     snapshotValue: {
-      fontSize: Typography.lg,
+      fontSize: Typography.lg, lineHeight: 24, minHeight: 24,
       fontWeight: Typography.bold,
       color: Colors.textPrimary,
     },
     snapshotLabel: {
-      fontSize: 11,
+      fontSize: 11, lineHeight: 14, minHeight: 14,
       color: Colors.textTertiary,
       fontWeight: Typography.medium,
     },
@@ -312,8 +315,9 @@ const HomeScreen: React.FC = () => {
     taskCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: Spacing.md,
-      paddingLeft: Spacing.base,
+      minHeight: 72,
+      padding: CardLayout.padding,
+      paddingLeft: CardLayout.padding,
       borderLeftWidth: 3,
       gap: Spacing.md,
       backgroundColor: Colors.surface,
@@ -328,10 +332,10 @@ const HomeScreen: React.FC = () => {
       fontSize: Typography.base,
       fontWeight: Typography.semibold,
       color: Colors.textPrimary,
-      lineHeight: 20,
+      lineHeight: CardLayout.titleLineHeight,
     },
     taskSubLabel: {
-      fontSize: Typography.sm,
+      fontSize: Typography.sm, lineHeight: 18, minHeight: 18,
       color: Colors.textSecondary,
       marginTop: 2,
     },
@@ -359,11 +363,13 @@ const HomeScreen: React.FC = () => {
     recentJobsScroll: {
       paddingLeft: Spacing.base,
       paddingRight: Spacing.sm,
-      gap: Spacing.md,
+      gap: CardLayout.rowGap,
+      alignItems: 'stretch',
     },
     recentCard: {
+      flex: 1,
       backgroundColor: Colors.surface,
-      borderRadius: Radius.xl,
+      borderRadius: CardLayout.featureRadius,
       overflow: 'hidden',
       ...shadow.md,
     },
@@ -389,13 +395,16 @@ const HomeScreen: React.FC = () => {
       paddingHorizontal: 7, paddingVertical: 3,
     },
     photoCountText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
-    recentCardInfo: { padding: Spacing.md },
+    recentCardInfo: { padding: CardLayout.padding, minHeight: 88 },
     recentCardName: {
-      fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary,
+      fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight,
+      fontWeight: Typography.bold, color: Colors.textPrimary,
     },
-    recentCardType: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
+    recentCardType: { fontSize: Typography.sm, lineHeight: 18, color: Colors.textSecondary, marginTop: 2 },
     recentCardBalance: {
-      fontSize: Typography.xs, color: Colors.overdue, fontWeight: Typography.semibold, marginTop: 4,
+      fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight,
+      minHeight: CardLayout.subtitleLineHeight, color: Colors.overdue,
+      fontWeight: Typography.semibold, marginTop: Spacing.xs,
     },
 
     compactRow: {
@@ -403,14 +412,14 @@ const HomeScreen: React.FC = () => {
       paddingRight: Spacing.md,
     },
     compactRowMain: {
-      flex: 1, flexDirection: 'row', alignItems: 'center',
-      padding: Spacing.md, gap: Spacing.md,
+      flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 64,
+      padding: CardLayout.padding, gap: Spacing.md,
     },
     compactRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
     compactDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
     compactInfo: { flex: 1 },
-    compactLabel: { fontSize: Typography.base, fontWeight: Typography.medium, color: Colors.textPrimary },
-    compactSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+    compactLabel: { fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.medium, color: Colors.textPrimary },
+    compactSub: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: Colors.textSecondary, marginTop: 2 },
     balanceTotalText: {
       fontSize: Typography.sm, color: Colors.overdue, fontWeight: Typography.bold,
     },
@@ -472,15 +481,18 @@ const HomeScreen: React.FC = () => {
 
     quickRow: {
       flexDirection: 'row',
-      gap: Spacing.sm,
+      alignItems: 'stretch',
+      gap: CardLayout.gap,
       paddingHorizontal: Spacing.base,
       marginBottom: Spacing.xl,
     },
     quickBtn: {
       flex: 1,
+      minHeight: 88,
+      justifyContent: 'center',
       backgroundColor: Colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
+      borderRadius: CardLayout.radius,
+      padding: CardLayout.padding,
       alignItems: 'center',
       ...shadow.sm,
     },
@@ -491,7 +503,7 @@ const HomeScreen: React.FC = () => {
       color: Colors.textPrimary,
       marginBottom: 2,
     },
-    quickBtnSub: { fontSize: Typography.xs, color: Colors.textTertiary },
+    quickBtnSub: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: Colors.textTertiary, textAlign: 'center' },
 
     // Improvement #5 — persistent floating action button
     fab: {
@@ -720,21 +732,21 @@ const HomeScreen: React.FC = () => {
               <Text style={styles.snapshotValue} numberOfLines={1} adjustsFontSizeToFit>
                 {formatNaira(weekSnapshot.totalRevenue)}
               </Text>
-              <Text style={styles.snapshotLabel}>This week</Text>
+              <Text style={styles.snapshotLabel} numberOfLines={1}>This week</Text>
             </View>
             <View style={styles.snapshotDivider} />
             <View style={styles.snapshotStat}>
-              <Text style={[styles.snapshotValue, overdueJobs.length > 0 && { color: Colors.overdue }]}>
+              <Text style={[styles.snapshotValue, overdueJobs.length > 0 && { color: Colors.overdue }]} numberOfLines={1}>
                 {overdueJobs.length}
               </Text>
-              <Text style={styles.snapshotLabel}>Overdue</Text>
+              <Text style={styles.snapshotLabel} numberOfLines={1}>Overdue</Text>
             </View>
             <View style={styles.snapshotDivider} />
             <View style={styles.snapshotStat}>
-              <Text style={[styles.snapshotValue, dueToday.length > 0 && { color: Colors.primary }]}>
+              <Text style={[styles.snapshotValue, dueToday.length > 0 && { color: Colors.primary }]} numberOfLines={1}>
                 {dueToday.length}
               </Text>
-              <Text style={styles.snapshotLabel}>Due today</Text>
+              <Text style={styles.snapshotLabel} numberOfLines={1}>Due today</Text>
             </View>
           </TouchableOpacity>
         </Animated.View>
@@ -832,10 +844,10 @@ const HomeScreen: React.FC = () => {
                 >
                   <View style={[styles.compactDot, { backgroundColor: Colors.ready }]} />
                   <View style={styles.compactInfo}>
-                    <Text style={styles.compactLabel}>
+                    <Text style={styles.compactLabel} numberOfLines={1}>
                       {getFirstName(job.customerName)}'s {job.outfitType}
                     </Text>
-                    <Text style={styles.compactSub}>
+                    <Text style={styles.compactSub} numberOfLines={1}>
                       → {job.deliveryAddress || 'destination'}
                     </Text>
                   </View>
@@ -888,10 +900,10 @@ const HomeScreen: React.FC = () => {
                     >
                       <View style={[styles.compactDot, { backgroundColor: Colors.overdue }]} />
                       <View style={styles.compactInfo}>
-                        <Text style={styles.compactLabel}>
+                        <Text style={styles.compactLabel} numberOfLines={1}>
                           {getFirstName(job.customerName)}'s {job.outfitType}
                         </Text>
-                        <Text style={styles.compactSub}>Delivered · balance owed</Text>
+                        <Text style={styles.compactSub} numberOfLines={1}>Delivered · balance owed</Text>
                       </View>
                       <Text style={styles.balanceAmount}>{formatNaira(job.balance)}</Text>
                     </TouchableOpacity>
@@ -944,8 +956,8 @@ const HomeScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             <SvgIcon name="people-outline" size={26} color={Colors.primary} />
-            <Text style={styles.quickBtnLabel}>Customers</Text>
-            <Text style={styles.quickBtnSub}>Browse all</Text>
+            <Text style={styles.quickBtnLabel} numberOfLines={1}>Customers</Text>
+            <Text style={styles.quickBtnSub} numberOfLines={1}>Browse all</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.quickBtn}
@@ -953,8 +965,8 @@ const HomeScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             <SvgIcon name="cube-outline" size={26} color={Colors.primary} />
-            <Text style={styles.quickBtnLabel}>All Jobs</Text>
-            <Text style={styles.quickBtnSub}>Full list</Text>
+            <Text style={styles.quickBtnLabel} numberOfLines={1}>All Jobs</Text>
+            <Text style={styles.quickBtnSub} numberOfLines={1}>Full list</Text>
           </TouchableOpacity>
           {/* Improvement #14 — ScratchPad promoted from drawer to home */}
           <TouchableOpacity
@@ -963,8 +975,8 @@ const HomeScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             <SvgIcon name="document-text-outline" size={26} color={Colors.primary} />
-            <Text style={styles.quickBtnLabel}>Notes</Text>
-            <Text style={styles.quickBtnSub}>Scratch pad</Text>
+            <Text style={styles.quickBtnLabel} numberOfLines={1}>Notes</Text>
+            <Text style={styles.quickBtnSub} numberOfLines={1}>Scratch pad</Text>
           </TouchableOpacity>
         </View>
 
@@ -1037,7 +1049,7 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
   const OutfitIconCmp = OUTFIT_ICON_MAP[job.outfitType] ?? OtherIcon;
 
   return (
-    <Animated.View style={[{ width: CARD_WIDTH }, pressStyle]}>
+    <Animated.View style={[{ width: CARD_WIDTH, alignSelf: 'stretch' }, pressStyle]}>
       <TouchableOpacity
         onPress={onPress}
         activeOpacity={1}
@@ -1073,12 +1085,10 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
           <Text style={styles.recentCardName} numberOfLines={1}>
             {getFirstName(job.customerName)}
           </Text>
-          <Text style={styles.recentCardType}>{job.outfitType}</Text>
-          {job.balance > 0 && (
-            <Text style={styles.recentCardBalance}>
-              {formatNaira(job.balance)} balance
-            </Text>
-          )}
+          <Text style={styles.recentCardType} numberOfLines={1}>{job.outfitType}</Text>
+          <Text style={styles.recentCardBalance} numberOfLines={1}>
+            {job.balance > 0 ? `${formatNaira(job.balance)} balance` : '\u00A0'}
+          </Text>
         </View>
       </TouchableOpacity>
     </Animated.View>
@@ -1110,8 +1120,8 @@ const TaskCard: React.FC<{ task: Task; isLast: boolean; onPress: () => void; sty
       >
         <View style={[styles.taskDot, { backgroundColor: cfg.dot }]} />
         <View style={styles.taskContent}>
-          <Text style={styles.taskLabel}>{task.label}</Text>
-          {task.subLabel && <Text style={styles.taskSubLabel}>{task.subLabel}</Text>}
+          <Text style={styles.taskLabel} numberOfLines={1}>{task.label}</Text>
+          <Text style={styles.taskSubLabel} numberOfLines={1}>{task.subLabel || '\u00A0'}</Text>
         </View>
         <ChevronRightIcon size={16} color={Colors.textTertiary} />
       </TouchableOpacity>

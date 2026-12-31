@@ -8,7 +8,7 @@ import { useNavigation, DrawerActions } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, NOTE_INK_COLORS } from '../../constants/theme';
+import { Typography, Spacing, Radius, NOTE_INK_COLORS, CardLayout, TouchTarget } from '../../constants/theme';
 import {
   MenuIcon, NotepadIcon, CheckIcon, SvgIcon, BackIcon,
 } from '../../components/common/Icons';
@@ -301,18 +301,18 @@ const ScratchPadScreen: React.FC = () => {
     },
     card: {
       backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
-      borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.md, ...shadow.sm,
+      borderRadius: CardLayout.radius, padding: CardLayout.padding, marginBottom: CardLayout.rowGap, ...shadow.sm,
     },
     cardDone: { opacity: 0.62 },
     cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
     cardTitle: {
       flex: 1, fontSize: Typography.base, fontWeight: Typography.bold,
-      color: Colors.textPrimary, lineHeight: 22,
+      color: Colors.textPrimary, lineHeight: 22, minHeight: 44,
     },
     cardTitleDone: { textDecorationLine: 'line-through', color: Colors.textSecondary },
-    cardPreview: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginTop: 4 },
+    cardPreview: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, minHeight: 40, marginTop: Spacing.xs },
     cardMeta: {
-      flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap',
+      flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', minHeight: 28,
       gap: Spacing.sm, marginTop: Spacing.sm,
     },
     cardTime: { fontSize: Typography.xs, color: Colors.textTertiary },
@@ -466,9 +466,9 @@ const ScratchPadScreen: React.FC = () => {
             </View>
           </TouchableOpacity>
         </View>
-        {!!preview && preview !== heading && (
-          <Text style={styles.cardPreview} numberOfLines={3}>{preview}</Text>
-        )}
+        <Text style={styles.cardPreview} numberOfLines={2}>
+          {preview && preview !== heading ? preview : '\u00A0'}
+        </Text>
         <View style={styles.cardMeta}>
           <Text style={styles.cardTime}>{formatWhen(note.updatedAt)}</Text>
           {note.reminderAt && !note.isDone ? (

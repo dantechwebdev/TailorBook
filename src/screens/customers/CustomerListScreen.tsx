@@ -6,7 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
-import { Typography, Spacing, Radius, Shadow, getJobStatusConfig } from '../../constants/theme';
+import { Typography, Spacing, Radius, Shadow, getJobStatusConfig, CardLayout } from '../../constants/theme';
 import { SearchIcon, PlusIcon, CustomersIcon, ChevronRightIcon, MenuIcon } from '../../components/common/Icons';
 import { Avatar, EmptyState } from '../../components/common/UI';
 import { formatPhone, formatNaira } from '../../utils/helpers';
@@ -53,8 +53,8 @@ const CustomerListScreen: React.FC = () => {
       >
         <Avatar name={item.name} size={46} />
         <View style={styles.info}>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.phone}>{formatPhone(item.phone)}</Text>
+          <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.phone} numberOfLines={1}>{formatPhone(item.phone)}</Text>
           {/* Improvement #4 — most urgent active job shown inline */}
           {mostUrgent ? (
             <View style={styles.jobPreview}>
@@ -64,18 +64,18 @@ const CustomerListScreen: React.FC = () => {
               </Text>
             </View>
           ) : jobs.length > 0 ? (
-            <Text style={styles.allDoneText}>All jobs delivered</Text>
-          ) : null}
+            <Text style={styles.allDoneText} numberOfLines={1}>All jobs delivered</Text>
+          ) : (
+            <Text style={styles.allDoneText} numberOfLines={1}>{'\u00A0'}</Text>
+          )}
         </View>
         <View style={styles.right}>
-          {jobs.length > 0 && (
-            <View style={styles.countBadge}>
-              <Text style={styles.countText}>{jobs.length} job{jobs.length !== 1 ? 's' : ''}</Text>
-            </View>
-          )}
-          {totalBalance > 0 && (
-            <Text style={styles.balance}>{formatNaira(totalBalance)}</Text>
-          )}
+          <View style={[styles.countBadge, jobs.length === 0 && styles.slotHidden]}>
+            <Text style={styles.countText} numberOfLines={1}>{jobs.length} job{jobs.length !== 1 ? 's' : ''}</Text>
+          </View>
+          <Text style={[styles.balance, totalBalance <= 0 && styles.slotHidden]} numberOfLines={1}>
+            {totalBalance > 0 ? formatNaira(totalBalance) : '\u00A0'}
+          </Text>
           <ChevronRightIcon size={16} color={C.textTertiary} />
         </View>
       </TouchableOpacity>
@@ -113,7 +113,7 @@ const CustomerListScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
-        ItemSeparatorComponent={() => <View style={{ height: Spacing.sm }} />}
+        ItemSeparatorComponent={() => <View style={{ height: CardLayout.gap }} />}
         ListEmptyComponent={
           <EmptyState
             icon={<CustomersIcon size={36} color={C.primary} />}
@@ -140,18 +140,19 @@ function makeStyles(C: any, shadow: any) {
     searchWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: Radius.lg, marginHorizontal: Spacing.base, marginBottom: Spacing.md, paddingHorizontal: Spacing.md, paddingVertical: 12, gap: Spacing.sm, ...shadow.sm },
     searchInput: { flex: 1, fontSize: Typography.base, color: C.textPrimary, padding: 0 },
     list: { paddingHorizontal: Spacing.base, paddingBottom: 120, flexGrow: 1 },
-    card: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: Radius.lg, padding: Spacing.md, gap: Spacing.md, ...shadow.sm },
-    info: { flex: 1, gap: 2 },
-    name: { fontSize: Typography.base, fontWeight: Typography.semibold, color: C.textPrimary },
-    phone: { fontSize: Typography.sm, color: C.textSecondary },
-    jobPreview: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+    card: { flexDirection: 'row', alignItems: 'center', minHeight: 88, backgroundColor: C.surface, borderRadius: CardLayout.radius, padding: CardLayout.padding, gap: Spacing.md, ...shadow.sm },
+    info: { flex: 1, gap: 2, justifyContent: 'center' },
+    name: { fontSize: Typography.base, lineHeight: CardLayout.titleLineHeight, fontWeight: Typography.semibold, color: C.textPrimary },
+    phone: { fontSize: Typography.sm, lineHeight: 18, color: C.textSecondary },
+    jobPreview: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3, minHeight: CardLayout.subtitleLineHeight },
     jobDot: { width: 6, height: 6, borderRadius: 3 },
-    jobPreviewText: { fontSize: Typography.xs, color: C.textSecondary, fontWeight: Typography.medium, flex: 1 },
-    allDoneText: { fontSize: Typography.xs, color: C.ready, fontWeight: Typography.medium, marginTop: 3 },
-    right: { alignItems: 'flex-end', gap: 4 },
-    countBadge: { backgroundColor: C.primaryFaint, paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.full },
+    jobPreviewText: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, color: C.textSecondary, fontWeight: Typography.medium, flex: 1 },
+    allDoneText: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: C.ready, fontWeight: Typography.medium, marginTop: 3 },
+    right: { minWidth: 72, alignItems: 'flex-end', justifyContent: 'center', gap: Spacing.xs },
+    slotHidden: { opacity: 0 },
+    countBadge: { minHeight: 24, justifyContent: 'center', backgroundColor: C.primaryFaint, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radius.full },
     countText: { fontSize: Typography.xs, color: C.primary, fontWeight: Typography.semibold },
-    balance: { fontSize: Typography.xs, color: C.overdue, fontWeight: Typography.semibold },
+    balance: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight, color: C.overdue, fontWeight: Typography.semibold },
   });
 }
 
