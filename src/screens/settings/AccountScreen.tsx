@@ -12,7 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
+import { useNavigation, DrawerActions, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
 import { SvgIcon } from '../../components/common/Icons';
@@ -47,6 +47,7 @@ const CURRENCIES = [
 
 const AccountScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { jobs, customers, settings, loadSettings, saveSettings } = useStore();
   const { colors: Colors, shadow, isDark } = useTheme();
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
@@ -304,7 +305,7 @@ const AccountScreen: React.FC = () => {
         </View>
 
         {/* ─── Account: testing card, honest locks, free list ─── */}
-        <AccountSection />
+        <AccountSection initialAuthMode={route.params?.authMode} />
 
         {/* ─── Grouped settings: one quiet row each, detail on tap ─── */}
         <CollapsibleSection

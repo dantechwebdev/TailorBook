@@ -36,8 +36,11 @@ tailors' customer records.
 ## 3. Jobs & alerts model (core promise)
 
 - No stage timeline. Job = registered date + delivery **datetime** +
-  delivery type. Legacy stages map to Started; Delivered preserved.
-  Work done → Ready → Delivered; alerts stop at Ready.
+  delivery type. THE display state is Pending/Finished/Delivered via
+  jobDisplayState (legacy stages fold to Pending, internal Ready shows
+  Finished), controlled only in JobDetail's segmented control; Jobs list,
+  dashboard, customers, schedule, money, search and filters display only.
+  Alerts (daily/boost/custom) fire for Pending only.
 - **One daily morning alert**: pending jobs in delivery order, popup top 3 +
   "+N more", body tap → Jobs. Top-3 **action buttons** (customer names) →
   Jobs with that job expanded, via expo-notifications categories refreshed on

@@ -63,17 +63,17 @@ function jobAlertContent(job: Job, kind: 'start' | 'complete' | 'overdue') {
       weekday: 'short',
     });
     return {
-      title: `${name}'s ${garment} — due ${dueDay}, not started yet`,
+      title: `${name}'s ${garment} — due ${dueDay}, still pending`,
       body:
         job.status === 'Pending'
           ? `Start today? ${name} will come for it ${due.replace('is ', '')}. Don't let it surprise you.`
-          : `It is started — keep it moving. ${name}'s ${garment} ${due}.`,
+          : `Keep it moving. ${name}'s ${garment} ${due}.`,
       data: { jobId: job.id, type: 'job_alert' },
     };
   }
   return {
     title: `Complete ${name}'s ${garment}`,
-    body: `${name}'s ${garment} ${due} — keep it moving to ready.`,
+    body: `${name}'s ${garment} ${due} — keep it moving to finished.`,
     data: { jobId: job.id, type: 'job_alert' },
   };
 }
@@ -85,7 +85,7 @@ function overdueContent(job: Job) {
     body:
       job.status === 'Ready'
         ? `${name} hasn't collected their ${job.outfitType.toLowerCase()} yet. Worth a follow-up message.`
-        : `Still in progress and past its delivery date. Update the status once it's ready.`,
+        : `Still pending and past its delivery date. Choose Finished once the work is done.`,
     data: { jobId: job.id, type: 'overdue' },
   };
 }

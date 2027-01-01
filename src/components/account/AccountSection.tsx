@@ -67,7 +67,7 @@ const LOCKED_ROWS: LockedRow[] = [
   },
 ];
 
-export const AccountSection: React.FC = () => {
+export const AccountSection: React.FC<{ initialAuthMode?: AuthMode }> = ({ initialAuthMode }) => {
   const { colors: Colors, shadow } = useTheme();
   const [session, setSession] = useState<AccountSession | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -111,6 +111,7 @@ export const AccountSection: React.FC = () => {
       if (cancelled) return;
       setSession(stored);
       setLoaded(true);
+      if (!stored && initialAuthMode) { setSheetMode(initialAuthMode); setSheetVisible(true); }
       await refreshSaveState();
       if (stored) void drain();
       fetchFlags().then((next) => {

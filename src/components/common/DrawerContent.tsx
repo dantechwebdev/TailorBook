@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Image,
 } from 'react-native';
@@ -13,12 +13,28 @@ import { useTheme } from '../../context/ThemeContext';
 import { AppearanceSelector } from './AppearanceSelector';
 import { getInitials, getAvatarColor } from '../../utils/helpers';
 import Constants from 'expo-constants';
+import { AccountSession } from '../../services/account/accountLogic';
+import { loadSession, signOut } from '../../services/account/accountService';
+import { fetchFlags } from '../../services/flags/flagsService';
 
 const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
   const { navigation, state } = props;
   const { unreadNotificationCount, overdueJobs, dueToday, settings } = useStore();
   const { colors: C } = useTheme();
   const styles = useMemo(() => makeStyles(C), [C]);
+
+  // Real session from SecureStore — never a fake signed-in state.
+  const [session, setSession] = useState<AccountSession | null>(null);
+  const [pilot, setPilot] = useState(false);
+  const refreshSession = useCallback(async () => {
+    setSession(await loadSession().catch(() => null));
+    fetchFlags().then((f) => setPilot(!!f.pilotCohort)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    void refreshSession();
+    const unsub = (navigation as any).addListener?.('focus', refreshSession);
+    return unsub;
+  }, [navigation, refreshSession]);
 
   const shopName   = settings?.shopName   || 'My Shop';
   const tailorName = settings?.tailorName || 'Tailor';
@@ -41,8 +57,14 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
 
   return (
     <View style={styles.container}>
-      {/* ─── Header ─── */}
-      <View style={styles.header}>
+      {/* ─── Header: profile = account context ─── */}
+      <TouchableOpacity
+        style={styles.header}
+        onPress={() => navigation.navigate('AccountScreen')}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={session ? `Account, signed in as ${session.user.email}` : 'Account, on this phone only. Log in or create account'}
+      >
         <View style={styles.avatarWrap}>
           {photoUri ? (
             <Image source={{ uri: photoUri }} style={styles.avatarPhoto} resizeMode="cover" />
@@ -52,14 +74,43 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
         </View>
         <View style={styles.headerText}>
           <Text style={styles.shopName} numberOfLines={1}>{shopName}</Text>
-          {attentionCount > 0 ? (
+          <Text style={styles.shopRole} numberOfLines={1}>
+            {session
+              ? `${session.user.displayName || tailorName} · ${session.user.email}`
+              : `${tailorName} · On this phone`}
+          </Text>
+          <Text style={styles.accountState} numberOfLines={1}>
+            {session ? (pilot ? 'Signed in · Free early access' : 'Signed in · Free while testing') : 'Not signed in'}
+          </Text>
+          {attentionCount > 0 && (
             <Text style={styles.attentionText}>
               {attentionCount} job{attentionCount !== 1 ? 's' : ''} need attention
             </Text>
-          ) : (
-            <Text style={styles.shopRole}>{tailorName}</Text>
           )}
         </View>
+        <SvgIcon name="chevron-forward" size={18} color={C.drawerTextMuted} />
+      </TouchableOpacity>
+      <View style={styles.accountActions}>
+        {session ? (
+          <TouchableOpacity
+            style={styles.accountAction}
+            accessibilityRole="button" accessibilityLabel="Log out"
+            onPress={async () => { await signOut(); setSession(null); }}
+          >
+            <Text style={styles.accountActionText}>Log out</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            <TouchableOpacity style={styles.accountAction} accessibilityRole="button" accessibilityLabel="Log in"
+              onPress={() => navigation.navigate('AccountScreen', { authMode: 'signIn' })}>
+              <Text style={styles.accountActionText}>Log in</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.accountAction} accessibilityRole="button" accessibilityLabel="Create account"
+              onPress={() => navigation.navigate('AccountScreen', { authMode: 'create' })}>
+              <Text style={styles.accountActionText}>Create account</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       {/* ─── Nav Items ─── */}
@@ -114,7 +165,7 @@ function makeStyles(C: any) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: C.drawerBg },
     header: {
-      paddingTop: 64, paddingBottom: Spacing.xl, paddingHorizontal: ScreenLayout.gutter,
+      paddingTop: 64, paddingBottom: Spacing.md, minHeight: 44, paddingHorizontal: ScreenLayout.gutter,
       flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
     },
     brandRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -123,6 +174,10 @@ function makeStyles(C: any) {
     headerText: { flex: 1 },
     shopName: { color: C.drawerText, fontSize: Typography.md, fontWeight: Typography.bold },
     shopRole: { color: C.drawerTextMuted, fontSize: Typography.sm, marginTop: 2 },
+    accountState: { color: C.drawerTextMuted, fontSize: Typography.xs, marginTop: 2 },
+    accountActions: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.md },
+    accountAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: Radius.full, backgroundColor: C.drawerActive },
+    accountActionText: { color: C.drawerText, fontSize: Typography.sm, fontWeight: Typography.semibold },
     attentionText: { color: C.drawerAttention, fontSize: Typography.xs, fontWeight: Typography.semibold, marginTop: 2 },
     navList: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
     navItem: {

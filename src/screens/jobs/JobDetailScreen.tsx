@@ -82,22 +82,15 @@ const JOB_IMAGE_LABELS: Record<string, string> = {
 // ─── Auto-reminder schedule (derived from delivery date) ──────────────────────
 
 
-// ─── Next Step Config ─────────────────────────────────────────────────────────
-
-const STATUS_ORDER: JobStatus[] = [
-  'Pending', 'Cutting', 'Sewing', 'Finishing', 'Ready', 'Delivered',
+// Job state is one of three plain choices, controlled only here:
+// Pending (alerts on) · Finished (Ready, alerts stop) · Delivered.
+const JOB_STATE_OPTIONS: { label: string; status: JobStatus; icon: string }[] = [
+  { label: 'Pending', status: 'Pending', icon: 'time-outline' },
+  { label: 'Finished', status: 'Ready', icon: 'checkmark-circle-outline' },
+  { label: 'Delivered', status: 'Delivered', icon: 'checkmark-done-outline' },
 ];
-
-function getNextStep(status: JobStatus, deliveryType: 'pickup' | 'waybill'): { label: string; icon: string } | null {
-  if (status === 'Ready') return { label: deliveryType === 'waybill' ? 'Mark dispatched' : 'Mark delivered', icon: 'checkmark-done-outline' };
-  if (status === 'Delivered') return null;
-  return { label: 'Work done', icon: 'checkmark-circle-outline' };
-}
-function getNextStatus(status: JobStatus): JobStatus | null {
-  if (status === 'Ready') return 'Delivered';
-  if (status === 'Delivered') return null;
-  return 'Ready';
-}
+const currentJobState = (status: JobStatus): JobStatus =>
+  status === 'Ready' || status === 'Delivered' ? status : 'Pending';
 
 // ─── WhatsApp Preview State ───────────────────────────────────────────────────
 
@@ -156,7 +149,6 @@ const JobDetailScreen: React.FC = () => {
   const { style: badgeScaleStyle, pulse: pulseBadge } = useSpringScale(1, 1, 0);
 
   // ─── Core state
-  const [showStatusPicker, setShowStatusPicker] = useState(false);
   const [showAlertFrequency, setShowAlertFrequency] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -330,8 +322,6 @@ const JobDetailScreen: React.FC = () => {
   }
 
   const urgency = getDeliveryUrgency(job.deliveryDate);
-  const nextStep = getNextStep(job.status, job.deliveryType || 'pickup');
-  const nextStatus = getNextStatus(job.status);
   const measurements = job.measurementId
     ? getMeasurementsByCustomer(job.customerId).find((m) => m.id === job.measurementId)
     : null;
@@ -340,7 +330,6 @@ const JobDetailScreen: React.FC = () => {
 
   const handleStatusChange = async (newStatus: JobStatus) => {
     setStatusLoading(true);
-    setShowStatusPicker(false);
     hapticLight(); // #15 — immediate tactile response on status tap
     await updateJobStatus(job.id, newStatus);
     if (newStatus === 'Ready' || newStatus === 'Delivered') {
@@ -390,16 +379,28 @@ const JobDetailScreen: React.FC = () => {
     }
   };
 
-  const handleNextStep = () => {
-    if (!nextStatus || !nextStep) return;
-    Alert.alert(
-      nextStep.label,
-      `Move this job to "${nextStatus}"?`,
-      [
+  const handleStateChoice = (next: JobStatus) => {
+    if (statusLoading || currentJobState(job.status) === next) return;
+    if (next === 'Pending') {
+      Alert.alert('Back to Pending?', 'Daily alerts about this job will start again.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Confirm', onPress: () => handleStatusChange(nextStatus) },
-      ]
-    );
+        { text: 'Pending', onPress: () => handleStatusChange('Pending') },
+      ]);
+      return;
+    }
+    if (next === 'Delivered' && job.balance > 0) {
+      Alert.alert(
+        'Delivered with balance left?',
+        `${formatNaira(job.balance, currency)} is still to collect from ${getFirstName(job.customerName)}.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          ...(job.customerPhone ? [{ text: 'WhatsApp reminder', onPress: () => handleWhatsApp('payment_reminder') }] : []),
+          { text: 'Mark delivered', onPress: () => handleStatusChange('Delivered') },
+        ]
+      );
+      return;
+    }
+    handleStatusChange(next);
   };
 
   const handleDelete = () => {
@@ -729,12 +730,6 @@ const JobDetailScreen: React.FC = () => {
           <InfoRow label="Registered" value={formatDate(job.createdAt)} colors={Colors} styles={styles} />
           <InfoRow label="Delivery" value={`${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}`} colors={Colors} styles={styles} />
           <InfoRow label="Type" value={job.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'} last colors={Colors} styles={styles} />
-          {job.status === 'Pending' && (
-            <TouchableOpacity onPress={() => handleStatusChange('Cutting')} accessibilityRole="button" accessibilityLabel="Mark started"
-              style={{ minHeight: 48, justifyContent: 'center' }}>
-              <Text style={{ color: Colors.primary, fontWeight: Typography.semibold, fontSize: Typography.base }}>Started</Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* ─── Payment ─── */}
@@ -870,31 +865,37 @@ const JobDetailScreen: React.FC = () => {
         </Animated.View>
       </ScrollView>
 
-      {/* ─── Bottom bar: the one next step ─── */}
+      {/* ─── Bottom bar: the job's state, controlled only here ─── */}
       <View style={styles.bottomBar}>
-        {nextStep ? (
-          <TouchableOpacity
-            onPress={handleNextStep}
-            disabled={statusLoading}
-            activeOpacity={0.88}
-            accessibilityRole="button"
-            accessibilityLabel={nextStep.label}
-            accessibilityState={{ disabled: statusLoading, busy: statusLoading }}
-            style={[styles.nextStepBtn, statusLoading && { opacity: 0.7 }]}
-          >
-            <SvgIcon name={nextStep.icon} size={20} color={Colors.onPrimary} />
-            <Text style={styles.nextStepText}>{nextStep.label}</Text>
-          </TouchableOpacity>
-        ) : (
+        <View style={styles.stateSegment} accessibilityRole="tablist" accessibilityLabel="Job state">
+          {JOB_STATE_OPTIONS.map((option) => {
+            const selected = currentJobState(job.status) === option.status;
+            return (
+              <TouchableOpacity
+                key={option.label}
+                onPress={() => handleStateChoice(option.status)}
+                disabled={statusLoading}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityLabel={option.label}
+                accessibilityState={{ selected, disabled: statusLoading, busy: statusLoading }}
+                style={[styles.stateOption, selected && styles.stateOptionSelected]}
+              >
+                <SvgIcon name={option.icon} size={18} color={selected ? Colors.onPrimary : Colors.textSecondary} />
+                <Text style={[styles.stateOptionText, selected && styles.stateOptionTextSelected]}>{option.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {job.status === 'Delivered' && (
           <TouchableOpacity
             onPress={() => navigation.navigate('NewOrderFlow', { customerId: job.customerId })}
-            activeOpacity={0.88}
+            activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel={`Delivered. Start another order for ${getFirstName(job.customerName)}`}
-            style={styles.nextStepBtn}
+            accessibilityLabel={`Start another order for ${getFirstName(job.customerName)}`}
+            style={styles.newJobLink}
           >
-            <SvgIcon name="add-outline" size={20} color={Colors.onPrimary} />
-            <Text style={styles.nextStepText}>New job for {getFirstName(job.customerName)}</Text>
+            <Text style={styles.newJobLinkText}>New job for {getFirstName(job.customerName)}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -1193,113 +1194,6 @@ const JobDetailScreen: React.FC = () => {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-const STATUS_PIPELINE: JobStatus[] = ['Pending', 'Cutting', 'Sewing', 'Finishing', 'Ready', 'Delivered'];
-
-// ─── Improvement #3 — Tappable Inline Status Rail with animated fill ─────────
-
-const StatusRail: React.FC<{
-  currentStatus: JobStatus;
-  onChangeStatus: (s: JobStatus) => void;
-  loading: boolean;
-  colors: ColorPalette;
-  styles: ReturnType<typeof createStyles>;
-}> = ({ currentStatus, onChangeStatus, loading, colors, styles }) => {
-  const currentIdx = STATUS_PIPELINE.indexOf(currentStatus);
-  const statusConfig = useMemo(() => getJobStatusConfig(colors), [colors]);
-
-  // Animated fill progress (0 → 1 across the full rail width)
-  const fillProgress = useRef(new Animated.Value(0)).current;
-
-  // Dot scale for the active stage — pulses when status changes
-  const dotScale = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    // Animate fill to current position
-    Animated.timing(fillProgress, {
-      toValue: currentIdx / Math.max(STATUS_PIPELINE.length - 1, 1),
-      duration: 340,
-      useNativeDriver: false, // drives width %
-    }).start();
-
-    // Pulse the active dot
-    Animated.sequence([
-      Animated.spring(dotScale, { toValue: 1.35, useNativeDriver: true, tension: 120, friction: 5 }),
-      Animated.spring(dotScale, { toValue: 1,    useNativeDriver: true, tension: 80,  friction: 8 }),
-    ]).start();
-  }, [currentIdx]);
-
-  return (
-    <View>
-      {/* Rail track */}
-      <View style={styles.railTrack}>
-        {/* Animated filled segment */}
-        <Animated.View
-          style={[
-            styles.railFilled,
-            {
-              backgroundColor: colors.ready,
-              width: fillProgress.interpolate({
-                inputRange: [0, 1],
-                outputRange: ['0%', '100%'],
-              }),
-            },
-          ]}
-        />
-      </View>
-
-      {/* Dots row — rendered over the track */}
-      <View style={styles.rail}>
-        {STATUS_PIPELINE.map((s, idx) => {
-          const config    = statusConfig[s];
-          const isPast    = idx < currentIdx;
-          const isCurrent = idx === currentIdx;
-          const isFuture  = idx > currentIdx;
-
-          return (
-            <TouchableOpacity
-              key={s}
-              onPress={() => !loading && onChangeStatus(s as JobStatus)}
-              disabled={loading || isCurrent}
-              activeOpacity={0.7}
-              style={styles.railStep}
-              accessibilityLabel={`Set status to ${s}`}
-            >
-              {/* Dot */}
-              <Animated.View
-                style={[
-                  styles.railDot,
-                  isPast    && { backgroundColor: colors.ready, borderColor: colors.ready },
-                  isCurrent && {
-                    backgroundColor: config.color,
-                    borderColor: config.color,
-                    width: 18, height: 18, borderRadius: 9,
-                    transform: [{ scale: dotScale }],
-                  },
-                  isFuture  && { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                {isPast && <CheckIcon size={8} color={colors.onPrimary} strokeWidth={3} />}
-                {isCurrent && (
-                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.onPrimary }} />
-                )}
-              </Animated.View>
-
-              {/* Label */}
-              <Text style={[
-                styles.railLabel,
-                isCurrent && { color: config.color, fontWeight: Typography.bold },
-                isFuture  && { color: colors.textTertiary },
-              ]}>
-                {s}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      <Text style={styles.railHint}>Tap any stage to update</Text>
-    </View>
-  );
-};
 
 const PaymentRow: React.FC<{
   label: string; value: string; valueColor?: string; bold?: boolean;
@@ -1357,60 +1251,6 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   sampleThumb: { width: 90, height: 110, borderRadius: Radius.md, resizeMode: 'cover' },
   samplePlaceholder: { width: 90, height: 110, borderRadius: Radius.md, backgroundColor: Colors.borderLight, alignItems: 'center', justifyContent: 'center' },
 
-  // ─── Status Rail track + animated fill ───────────────────────────────────
-  railTrack: {
-    position: 'absolute',
-    top: 22, // vertically centered on dots
-    left: '8%',
-    right: '8%',
-    height: 2,
-    backgroundColor: Colors.border,
-    borderRadius: 1,
-    overflow: 'hidden',
-  },
-  railFilled: {
-    height: '100%',
-    borderRadius: 1,
-  },
-
-  // ─── Improvement #3 — Status Rail ─────────────────────────────────────────
-  rail: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  railStep: {
-    alignItems: 'center',
-    gap: 5,
-    minWidth: 44,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  railDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  railLabel: {
-    fontSize: 9,
-    fontWeight: Typography.medium,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-  },
-  railHint: {
-    fontSize: Typography.xs,
-    color: Colors.textTertiary,
-    textAlign: 'center',
-    marginTop: Spacing.xs,
-    marginBottom: Spacing.sm,
-    fontStyle: 'italic',
-  },
   heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.sm, flexWrap: 'wrap' },
   deliveryTypeChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
   deliveryTypeText: { fontSize: Typography.xs, fontWeight: Typography.semibold },
@@ -1460,8 +1300,13 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
 
 
   bottomBar: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.base, paddingTop: Spacing.md, backgroundColor: Colors.background },
-  nextStepBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primary, minHeight: ScreenLayout.primaryMinHeight, borderRadius: Radius.lg, gap: Spacing.sm },
-  nextStepText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.onPrimary },
+  stateSegment: { flexDirection: 'row', backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.borderLight, borderRadius: Radius.full, padding: 4, gap: 4 },
+  stateOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.xs, minHeight: 48, borderRadius: Radius.full },
+  stateOptionSelected: { backgroundColor: Colors.primary },
+  stateOptionText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.textSecondary },
+  stateOptionTextSelected: { color: Colors.onPrimary, fontWeight: Typography.bold },
+  newJobLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  newJobLinkText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.primary },
 
   modalOverlay: { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: Colors.background, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.base, paddingBottom: 32 },

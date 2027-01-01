@@ -33,12 +33,13 @@ delivered (date and time), and how** (Pickup or Waybill).
 - **Collapsed card** shows customer, garment, registered date, delivery date
   and time, delivery type, and its alert state.
 - **Tap to expand** for balance, fabric, notes, alert choices, delivery
-  adjustment, **Work done**, and WhatsApp.
+  adjustment, and WhatsApp. State is display-only here.
 - **Adjust delivery** if the customer agrees a new date: the job re-sorts
   itself and reminders follow the new date automatically.
-- **Started** (optional) tells the app you have begun. **Work done** stops all
-  reminders for that job and moves it to Ready, then Delivered.
-- Filters at the top: Pending / Ready / Delivered / All.
+- **Job status is Pending, Finished or Delivered — everywhere.** Open the job
+  and choose at the bottom. **Finished** stops all reminders; only Pending
+  jobs are alerted. Delivered with a balance left asks first.
+- Filters at the top: Pending / Finished / Delivered / All.
 
 ### Creating a job
 
@@ -71,7 +72,7 @@ only on top wears like senator, shirt and suit.
   settings, tap **Remind me exactly on time** in the app, and check battery
   settings are not putting TailorBook to sleep.
 
-Reminders stop by themselves when a job is Ready or Delivered.
+Reminders stop by themselves when a job is Finished or Delivered.
 
 ## 4. Customers and measurements
 

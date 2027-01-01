@@ -111,12 +111,20 @@ test('Studio is called AI Studio everywhere user-visible', () => {
   assert.match(studio, /title="AI Studio"/);
 });
 
-test('no timeline stage labels user-visibly (Pending/Started/Ready/Delivered only)', () => {
+test('THE job status everywhere is Pending/Finished/Delivered only', () => {
   const theme = readFileSync('src/constants/theme.ts', 'utf8');
   for (const stage of ['Cutting', 'Sewing', 'Finishing']) {
     assert.ok(!theme.includes(`label: '${stage}'`), `theme must not label a pill ${stage}`);
   }
-  assert.ok(theme.includes("label: 'Started'"));
+  assert.ok(!theme.includes("label: 'Started'"), 'Started must never show');
+  assert.ok(!theme.includes("label: 'Ready'"), 'Ready must never show as a status');
+  assert.ok(theme.includes("label: 'Finished'"));
+  const model = readFileSync('src/utils/jobModel.ts', 'utf8');
+  assert.match(model, /JobDisplayState = 'Pending' \| 'Finished' \| 'Delivered'/);
+  const detail = readFileSync('src/screens/jobs/JobDetailScreen.tsx', 'utf8');
+  for (const label of ['Pending', 'Finished', 'Delivered']) assert.ok(detail.includes(`label: '${label}'`), `JobDetail state option ${label}`);
+  const list = readFileSync('src/screens/jobs/JobListScreen.tsx', 'utf8');
+  assert.ok(!list.includes('updateJobStatus'), 'Jobs list displays state only; JobDetail controls it');
   for (const file of uiFiles) {
     const src = readFileSync(file, 'utf8');
     assert.ok(!src.includes('>{job.status}<'), `${file} prints raw job.status`);

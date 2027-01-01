@@ -17,8 +17,8 @@ import {
 } from '../../utils/jobModel';
 import { buildDirectChatUrl } from '../../utils/whatsapp';
 
-type Filter = 'Pending' | 'Ready' | 'Delivered' | 'All';
-const FILTERS: Filter[] = ['Pending', 'Ready', 'Delivered', 'All'];
+type Filter = 'Pending' | 'Finished' | 'Delivered' | 'All';
+const FILTERS: Filter[] = ['Pending', 'Finished', 'Delivered', 'All'];
 const DATE_SHIFTS = [
   { label: 'Today', days: null as number | null },
   { label: 'Tomorrow', days: 1 },
@@ -29,7 +29,7 @@ const DATE_SHIFTS = [
 const JobListScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { jobs, settings, saveSettings, updateJob, updateJobStatus } = useStore();
+  const { jobs, settings, saveSettings, updateJob } = useStore();
   const currency = settings?.currency || '₦';
   const { colors: Colors, isDark } = useTheme();
   const [search, setSearch] = useState('');
@@ -64,8 +64,6 @@ const JobListScreen: React.FC = () => {
     value: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.textPrimary },
     sectionLabel: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-    primaryBtn: { minHeight: 52, borderRadius: Radius.full, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-    primaryBtnText: { color: Colors.onPrimary, fontSize: Typography.base, fontWeight: Typography.bold },
     quietBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     quietBtnText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.primary },
   }), [Colors]);
@@ -75,7 +73,7 @@ const JobListScreen: React.FC = () => {
     const list = jobs.filter((j) => {
       const state = jobDisplayState(j.status);
       const matchesFilter = filter === 'All' || (filter === 'Pending' ? isPendingJob(j.status) : state === filter);
-      const matchesSearch = !q || [j.customerName, j.outfitType, j.fabric || '', j.notes || '']
+      const matchesSearch = !q || [j.customerName, j.outfitType, j.fabric || '', j.notes || '', state]
         .some((v) => v.toLowerCase().includes(q));
       return matchesFilter && matchesSearch;
     });
@@ -175,23 +173,7 @@ const JobListScreen: React.FC = () => {
                   <Chip label="Pickup" selected={item.deliveryType === 'pickup'} onPress={() => adjustDelivery(item, { type: 'pickup' })} />
                   <Chip label="Waybill" selected={item.deliveryType === 'waybill'} onPress={() => adjustDelivery(item, { type: 'waybill' })} />
                 </View>
-                <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button"
-                  onPress={() => updateJobStatus(item.id, 'Ready')}>
-                  <Text style={styles.primaryBtnText}>Work done</Text>
-                </TouchableOpacity>
-                {state === 'Pending' && (
-                  <TouchableOpacity style={styles.quietBtn} accessibilityRole="button"
-                    onPress={() => updateJobStatus(item.id, 'Cutting')}>
-                    <Text style={styles.quietBtnText}>Started</Text>
-                  </TouchableOpacity>
-                )}
               </>
-            )}
-            {state === 'Ready' && (
-              <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button"
-                onPress={() => updateJobStatus(item.id, 'Delivered')}>
-                <Text style={styles.primaryBtnText}>Delivered</Text>
-              </TouchableOpacity>
             )}
             {!!item.customerPhone && (
               <TouchableOpacity style={styles.quietBtn} accessibilityRole="button"
@@ -201,7 +183,7 @@ const JobListScreen: React.FC = () => {
             )}
             <TouchableOpacity style={styles.quietBtn} accessibilityRole="button"
               onPress={() => navigation.navigate('JobDetail', { jobId: item.id })}>
-              <Text style={styles.quietBtnText}>Full details</Text>
+              <Text style={styles.quietBtnText}>Open job</Text>
             </TouchableOpacity>
           </View>
         )}

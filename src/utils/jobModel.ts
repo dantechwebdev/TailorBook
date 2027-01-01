@@ -1,8 +1,9 @@
 // Consolidated job model — pure, unit-tested.
 // A job is registered date + delivery date AND time + delivery type.
 // No cutting/sewing timeline: urgency comes from the delivery clock,
-// "Work done" relaxes it. Legacy stage statuses map safely:
-// Cutting/Sewing/Finishing -> Started (still pending), Ready/Delivered stay.
+// Choosing Finished relaxes it. Legacy stage statuses map safely:
+// THE display state everywhere: Pending / Finished / Delivered.
+// Legacy Cutting/Sewing/Finishing fold into Pending; internal Ready shows as Finished.
 
 export type DeliveryTimeChoice = 'morning' | 'afternoon' | 'evening' | 'exact';
 export const DELIVERY_TIME_HOURS: Record<Exclude<DeliveryTimeChoice, 'exact'>, number> = {
@@ -60,14 +61,13 @@ export function deliveryDayLabel(value: string, now = new Date()): string {
   return date;
 }
 
-export type JobDisplayState = 'Pending' | 'Started' | 'Ready' | 'Delivered';
+export type JobDisplayState = 'Pending' | 'Finished' | 'Delivered';
 export function jobDisplayState(status: string): JobDisplayState {
-  if (status === 'Ready') return 'Ready';
+  if (status === 'Ready') return 'Finished';
   if (status === 'Delivered') return 'Delivered';
-  if (status === 'Cutting' || status === 'Sewing' || status === 'Finishing') return 'Started';
   return 'Pending';
 }
-export const isPendingJob = (status: string) => jobDisplayState(status) === 'Pending' || jobDisplayState(status) === 'Started';
+export const isPendingJob = (status: string) => jobDisplayState(status) === 'Pending';
 export const isDoneJob = (status: string) => !isPendingJob(status);
 
 export interface JobLike { id: string; deliveryDate: string; status: string; createdAt?: string }

@@ -17,8 +17,9 @@ test('legacy date-only delivery is 9am morning; exact time preserved', () => {
   assert.equal(m.parseDeliveryDateTime(m.composeDelivery('2027-01-05', 'exact', 11)).getHours(), 11);
 });
 
-test('stage statuses map to Started; delivered stays delivered', () => {
-  for (const s of ['Cutting', 'Sewing', 'Finishing']) assert.equal(m.jobDisplayState(s), 'Started');
+test('THE status everywhere: Pending/Finished/Delivered only', () => {
+  for (const s of ['Pending', 'Cutting', 'Sewing', 'Finishing']) assert.equal(m.jobDisplayState(s), 'Pending');
+  assert.equal(m.jobDisplayState('Ready'), 'Finished');
   assert.equal(m.jobDisplayState('Delivered'), 'Delivered');
   assert.equal(m.isPendingJob('Sewing'), true);
   assert.equal(m.isPendingJob('Ready'), false);

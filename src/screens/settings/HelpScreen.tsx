@@ -21,7 +21,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do jobs work?',
-    a: 'Jobs sit in delivery order. Expand one to see details, adjust delivery, or boost alerts for today. Tap "Work done" when the cloth is ready — alerts stop. "Started" is optional.',
+    a: 'Jobs sit in delivery order. Expand one to see details, adjust delivery, or boost alerts for today. Open the job and choose Pending, Finished or Delivered at the bottom — Finished stops the alerts. Only Pending jobs are alerted.',
   },
   {
     q: 'Will I get reminders about delivery dates?',
