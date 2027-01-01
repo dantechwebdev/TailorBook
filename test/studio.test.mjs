@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const read = (f) => require('node:fs').readFileSync(f, 'utf8');
 const { deriveFitLanguage } = require('../test-dist/src/services/studio/fitLanguage.js');
 const {
   buildBriefFromJob, scrubBriefNotes, serializeBrief, parseBriefJson,
@@ -369,4 +370,26 @@ test('chat session rules: job persists, unsaved tinkering warns', () => {
     { role: 'ai', kind: 'understanding', text: 'Deep green senator, gold chest embroidery.' },
   ]), 'Deep green senator, gold chest embroidery');
   assert.equal(savedChatTitle([{ role: 'tailor', kind: 'text', text: 'Agbada for wedding' }]), 'Agbada for wedding');
+});
+
+test('studio chips ride above keyboard and join draft while typing', () => {
+  const src = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
+  assert.match(src, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
+  assert.match(src, /keyboardShouldPersistTaps="handled"/);
+  assert.match(src, /optionPill: \{[^}]*minHeight: 36/);
+  assert.match(src, /hitSlop=\{\{ top: 6, bottom: 6/);
+  assert.match(src, /if \(input\.trim\(\)\) \{[\s\S]*setInput/);
+});
+
+test('success secondary actions are compact fixed height', () => {
+  const src = read('src/components/success/SuccessMoment.tsx');
+  assert.match(src, /secondaryBtn: \{\s*height: 64/);
+  assert.doesNotMatch(src, /secondaryBtn: \{[^}]*flexGrow/);
+});
+
+test('scratch pad opens blank, rest in options', () => {
+  const src = read('src/screens/scratchpad/ScratchPadScreen.tsx');
+  assert.match(src, /useState<ScratchNote \| null \| 'new'>\('new'\)/);
+  assert.match(src, /label: 'All notes'/);
+  assert.match(src, /label: 'Invoice'[\s\S]*openTemplate\('invoice'\)/);
 });

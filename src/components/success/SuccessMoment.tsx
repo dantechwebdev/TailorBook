@@ -208,14 +208,14 @@ export const SuccessMomentHost: React.FC = () => {
           fontSize: Typography.xl,
           fontWeight: Typography.bold,
           color: Colors.textPrimary,
-          textAlign: 'center',
+          textAlign: 'center', lineHeight: 16,
           lineHeight: 28,
           marginTop: Spacing.base,
         },
         body: {
           fontSize: Typography.base,
           color: Colors.textSecondary,
-          textAlign: 'center',
+          textAlign: 'center', lineHeight: 16,
           lineHeight: 22,
           marginTop: Spacing.sm,
         },
@@ -252,25 +252,25 @@ export const SuccessMomentHost: React.FC = () => {
         },
         secondaryRow: {
           flexDirection: 'row',
-          flexWrap: 'wrap',
+          alignItems: 'flex-start',
           gap: Spacing.sm,
         },
         secondaryBtn: {
-          flexGrow: 1,
-          flexBasis: '30%',
-          minHeight: 52,
+          height: 64,
           borderRadius: Radius.lg,
           borderWidth: 1,
           borderColor: Colors.border,
           backgroundColor: Colors.surface,
-          flexDirection: 'row',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 6,
-          paddingHorizontal: Spacing.sm,
+          gap: 4,
+          paddingHorizontal: Spacing.xs,
+          paddingVertical: Spacing.sm,
         },
         secondaryText: {
           fontSize: Typography.sm,
+          textAlign: 'center', lineHeight: 16,
           fontWeight: Typography.semibold,
           color: Colors.textPrimary,
         },
@@ -350,7 +350,7 @@ export const SuccessMomentHost: React.FC = () => {
               <FadeSlideIn index={1} distance={8}>
                 <Text style={{
                   color: Colors.accent, fontSize: Typography.sm, fontWeight: Typography.bold,
-                  letterSpacing: 2.5, textTransform: 'uppercase', textAlign: 'center',
+                  letterSpacing: 2.5, textTransform: 'uppercase', textAlign: 'center', lineHeight: 16,
                   marginTop: Spacing.base, marginBottom: Spacing.sm,
                 }}>
                   {flagship.eyebrow}
@@ -359,14 +359,14 @@ export const SuccessMomentHost: React.FC = () => {
                   accessibilityRole="header"
                   style={{
                     fontFamily: SERIF, color: Colors.onBrand, fontSize: 30, lineHeight: 37,
-                    fontWeight: Typography.bold, textAlign: 'center', marginBottom: Spacing.sm,
+                    fontWeight: Typography.bold, textAlign: 'center', lineHeight: 16, marginBottom: Spacing.sm,
                   }}
                 >
                   {copy.title}
                 </Text>
                 <Text style={{
                   color: Colors.onBrandMuted, fontSize: Typography.base, lineHeight: 22,
-                  textAlign: 'center', maxWidth: 340, alignSelf: 'center',
+                  textAlign: 'center', lineHeight: 16, maxWidth: 340, alignSelf: 'center',
                 }}>
                   {copy.body}
                 </Text>
@@ -395,7 +395,7 @@ export const SuccessMomentHost: React.FC = () => {
                 {secondary.length > 0 && (
                   <View style={styles.secondaryRow}>
                     {secondary.map((action) => (
-                      <View key={action.label} style={{ flexGrow: 1, flexBasis: '30%' }}>
+                      <View key={action.label} style={{ flex: 1 }}>
                         <PressableScale
                           style={[styles.secondaryBtn, { backgroundColor: Colors.overlay, borderColor: Colors.onBrandFaint }]}
                           onPress={() => { close(); action.onPress(); }}
@@ -479,7 +479,7 @@ export const SuccessMomentHost: React.FC = () => {
           {secondary.length > 0 && (
             <View style={styles.secondaryRow}>
               {secondary.map((action) => (
-                <View key={action.label} style={{ flexGrow: 1, flexBasis: '30%' }}>
+                <View key={action.label} style={{ flex: 1 }}>
                   <PressableScale
                     style={styles.secondaryBtn}
                     onPress={() => {

@@ -4,7 +4,7 @@ import {
   Modal, Pressable, Alert, Platform, KeyboardAvoidingView, Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
+import { useNavigation, DrawerActions, useFocusEffect } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useStore } from '../../context/store';
@@ -30,9 +30,8 @@ import {
 import { createLatestSaver } from '../../services/scratch/autosave';
 
 // Scratch Pad — quick notes for designs.
-// Dashboard of previous notes with one big "Quick scratch" button (no small
-// add button), tap a note to open the writing page. Reminders live inside
-// the editor (bell) and stay visible/manageable on the dashboard card.
+// Opens straight to a blank note, ready to write. Previous notes,
+// templates (invoice/price list/design note) live in the options menu.
 
 function formatWhen(iso: string): string {
   try {
@@ -77,7 +76,7 @@ const ScratchPadScreen: React.FC = () => {
   const [query, setQuery] = useState('');
   const [showDone, setShowDone] = useState(false);
   // Editor session
-  const [editing, setEditing] = useState<ScratchNote | null | 'new'>(null);
+  const [editing, setEditing] = useState<ScratchNote | null | 'new'>('new');
   const [title, setTitle] = useState('');
   const [html, setHtml] = useState('');
   const [plain, setPlain] = useState('');
@@ -208,6 +207,15 @@ const ScratchPadScreen: React.FC = () => {
     setEditing(note ?? 'new');
     setTimeout(() => editorRef.current?.focus(), 450);
   };
+
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const firstFocusRef = useRef(true);
+  useFocusEffect(useCallback(() => {
+    if (firstFocusRef.current) { firstFocusRef.current = false; return; }
+    if (editingRef.current === null) openEditor(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []));
 
   const closeEditor = async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -698,6 +706,10 @@ const ScratchPadScreen: React.FC = () => {
             title="This note"
             accessibilityLabel="Note options"
             actions={[
+              { label: 'All notes', hint: 'Previous notes and templates', icon: 'list-outline', onPress: closeEditor },
+              { label: 'Invoice', icon: 'receipt-outline', onPress: async () => { await persist(); openTemplate('invoice'); } },
+              { label: 'Price list', icon: 'pricetag-outline', onPress: async () => { await persist(); openTemplate('price_list'); } },
+              { label: 'Design note', icon: 'cut-outline', onPress: async () => { await persist(); openTemplate('design_note'); } },
               { label: 'Share as PDF', icon: 'share-outline', onPress: sharePdf },
               { label: currentNote?.reminderAt ? 'Change reminder' : 'Remind me', hint: currentNote?.reminderAt ? reminderLabel(currentNote.reminderAt) : undefined, icon: 'notifications-outline', onPress: () => { setReminderFor(null); setReminderOpen(true); } },
               { label: 'Save now', hint: autosave ? 'Also saves itself as you write' : undefined, icon: 'checkmark', onPress: saveNow },
@@ -941,7 +953,7 @@ const ScratchPadScreen: React.FC = () => {
       >
         <TouchableOpacity
           style={styles.quickBtn}
-          onPress={() => setTemplateOpen(true)}
+          onPress={() => openEditor(null)}
           activeOpacity={0.88}
           accessibilityLabel="Quick scratch, start a new note"
         >

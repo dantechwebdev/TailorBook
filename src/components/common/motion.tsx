@@ -66,6 +66,7 @@ interface PressableScaleProps {
   accessibilityRole?: 'button' | 'tab' | 'link';
   accessibilityLabel?: string;
   accessibilityState?: { selected?: boolean; disabled?: boolean };
+  hitSlop?: { top?: number; bottom?: number; left?: number; right?: number };
   children: React.ReactNode;
 }
 
@@ -78,6 +79,7 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
   accessibilityRole = 'button',
   accessibilityLabel,
   accessibilityState,
+  hitSlop,
   children,
 }) => {
   const press = usePressScale();
@@ -97,6 +99,7 @@ export const PressableScale: React.FC<PressableScaleProps> = ({
         accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
+        hitSlop={hitSlop}
         style={style}
       >
         {children}

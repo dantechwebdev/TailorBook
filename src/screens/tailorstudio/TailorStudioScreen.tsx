@@ -496,9 +496,17 @@ const TailorStudioScreen: React.FC = () => {
       handlePickPhoto(option.action === 'add-fabric-photo' ? 'fabric' : 'outfit');
       return;
     }
+    // While typing, an option joins the draft instead of replacing it —
+    // keyboard stays up, tailor keeps composing, sends when ready.
+    if (input.trim()) {
+      const addition = option.sendText ?? option.label;
+      setInput((current) => `${current.trimEnd()} ${addition}`.trimStart());
+      inputRef.current?.focus();
+      return;
+    }
     await sendTailorText(option.sendText ?? option.label);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, sendTailorText]);
+  }, [busy, sendTailorText, input]);
 
   const handlePickPhoto = useCallback(async (role: ReferenceRole) => {
     try {
@@ -1197,7 +1205,7 @@ const TailorStudioScreen: React.FC = () => {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
         <ScrollView
@@ -1206,6 +1214,7 @@ const TailorStudioScreen: React.FC = () => {
           contentContainerStyle={styles.threadContent}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToEnd}
+          keyboardShouldPersistTaps="handled"
         >
           {messages.map(renderMessage)}
           {busy ? (
@@ -1257,12 +1266,13 @@ const TailorStudioScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
 
-          {/* Horizontal collage of selectable options, below the text area. */}
+          {/* Compact options directly above the keyboard while typing. */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.collageContent}
             style={styles.collage}
+            keyboardShouldPersistTaps="handled"
           >
             {collageOptions.map((option) => {
               const isTapped = lastTapped === option.id;
@@ -1271,6 +1281,7 @@ const TailorStudioScreen: React.FC = () => {
                   key={option.id}
                   style={[styles.optionPill, isTapped && styles.optionPillSelected]}
                   onPress={() => handleOptionTap(option)}
+                  hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
                   disabled={!!busy}
                   accessibilityLabel={option.label}
                   accessibilityState={{ selected: isTapped, disabled: !!busy }}
@@ -1608,14 +1619,14 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
     },
     btnDisabled: { opacity: Opacity.disabled },
-    collage: { marginTop: Spacing.sm, marginHorizontal: -ScreenLayout.gutter },
+    collage: { marginTop: Spacing.xs, marginHorizontal: -ScreenLayout.gutter },
     collageContent: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-      paddingHorizontal: ScreenLayout.gutter, paddingVertical: 2,
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
+      paddingHorizontal: ScreenLayout.gutter, paddingVertical: 6,
     },
     optionPill: {
       flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
-      minHeight: 44, paddingHorizontal: Spacing.base, borderRadius: Radius.full,
+      minHeight: 36, paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.full,
       backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, ...shadow.sm,
     },
     optionPillSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
