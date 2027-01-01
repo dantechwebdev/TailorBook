@@ -34,7 +34,7 @@ test('sample actions live in options sheet, collage pills touch-sized', () => {
 
 test('list cards reserve optional rows so heights stay equal', () => {
   const jobs = read('src/screens/jobs/JobListScreen.tsx');
-  assert.match(jobs, /jobCard: \{[^}]*minHeight: 76/);
+  assert.match(jobs, /cardTop: \{[^}]*minHeight: 56/);
   assert.match(jobs, /styles\.jobName\} numberOfLines=\{1\}/);
   const customers = read('src/screens/customers/CustomerListScreen.tsx');
   assert.match(customers, /card: \{[^}]*minHeight: 88/);

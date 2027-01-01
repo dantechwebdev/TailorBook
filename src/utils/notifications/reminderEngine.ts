@@ -2,6 +2,7 @@ import { differenceInCalendarDays } from 'date-fns';
 import { Job, JobReminder, ScratchNote } from '../../types';
 import { scheduleAt, cancel, cancelByPrefix, getAllScheduled, ScheduleStatus } from './scheduler';
 import { getFirstName } from '../helpers';
+import { activeBoosts, digestLines, isPendingJob, parseDeliveryDateTime, pendingByDelivery, planBoostTimes, deliveryDayLabel, deliveryTimeLabel, dailyAlertAllowed, DailyAlertPrefs, parseWorkDays } from '../jobModel';
 import { ALL_PRESETS, DEFAULT_REMINDER_HOUR } from './presets';
 import {
   DEFAULT_REMINDER_MINUTES,
@@ -195,113 +196,86 @@ export async function reconcileReminders(
   reminders: JobReminder[],
   scratchNotes: ScratchNote[] = [],
   prefs: ReminderPrefs = DEFAULT_REMINDER_PREFS,
-  overrides: Record<string, ReminderFrequency> = {}
+  options: { boosts?: unknown; daily?: Partial<DailyAlertPrefs> } = {}
 ): Promise<ReconcileReport> {
   const now = new Date();
   const jobsById = new Map(jobs.map((j) => [j.id, j]));
   const desired: DesiredEntry[] = [];
+  const pending = pendingByDelivery(jobs);
 
-  // Frequency alerts: pending jobs only, tailor-set rhythm, escalating
-  // near delivery, stopping the moment a job is Ready/Delivered.
-  for (const job of jobs) {
-    for (const alert of planJobAlerts({
-      status: job.status,
-      deliveryDate: parseDeliveryDate(job.deliveryDate),
-      now,
-      prefs,
-      override: overrides[job.id],
-    })) {
+  // ONE default reminder: daily morning alert, all pending jobs in
+  // delivery order, popup shows top 3 + "+N more", tap lands on Jobs.
+  // Scheduled 14 days ahead; reconcile on launch/foreground refreshes it.
+  if (pending.length > 0) {
+    for (let offset = 0; offset < 14; offset++) {
+      const fireAt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, prefs.morningHour, 0, 0, 0);
+      if (fireAt.getTime() <= now.getTime()) continue;
+      // Off / paused / non-working day: no daily alert. Explicit boosts
+      // below still fire — the tailor asked for those by name.
+      const daily: DailyAlertPrefs = {
+        enabled: options.daily?.enabled !== false,
+        pauseUntil: options.daily?.pauseUntil ?? null,
+        workDays: options.daily?.workDays ?? parseWorkDays(undefined),
+      };
+      if (!dailyAlertAllowed(fireAt, daily)) continue;
+      const digest = digestLines(pending, fireAt);
       desired.push({
-        identifier: alertIdentifier(job.id, alert.fireAt),
-        fireAt: alert.fireAt,
-        content: jobAlertContent(job, alert.kind),
+        identifier: `digest:daily:${fireAt.toISOString().slice(0, 10)}`,
+        fireAt,
+        content: { title: digest.title, body: digest.body, data: { type: 'job_group', jobIds: pending.map((j) => j.id) } },
       });
     }
   }
 
-  // Grouped alerts, always: jobs alerting in the same window arrive as
-  // ONE notification the tailor expands to see each job. A lone job
-  // keeps its direct alert (tap opens that job); a group tap opens Alerts.
-  {
-    const frequencyAlerts = [...desired];
-    desired.length = 0;
-    for (const group of groupAlertSlots(frequencyAlerts)) {
-      if (group.entries.length === 1) {
-        desired.push(group.entries[0]);
-        continue;
-      }
-      const jobsInOrder = group.entries
-        .map((e) => jobsById.get(String(e.content.data?.jobId)))
-        .filter((j): j is Job => !!j)
-        .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
-      const lines = jobsInOrder.map((j) => {
-        const dueDay = parseDeliveryDate(j.deliveryDate).toLocaleDateString('en-NG', {
-          weekday: 'short',
-        });
-        return `${getFirstName(j.customerName)}'s ${j.outfitType} \u00b7 due ${dueDay} \u00b7 ${j.status}`;
-      });
+  // Boosts: particular jobs, frequency for THAT DAY alone; stale boosts
+  // (yesterday) are dropped, resetting to the daily default.
+  const boosts = activeBoosts(options.boosts, now);
+  for (const [jobId, boost] of Object.entries(boosts)) {
+    const job = jobsById.get(jobId);
+    if (!job || !isPendingJob(job.status)) continue;
+    const name = getFirstName(job.customerName);
+    for (const fireAt of planBoostTimes(boost.frequency, now, prefs.quietStart, prefs.quietEnd)) {
       desired.push({
-        identifier: `digest:${group.fireAt.toISOString()}`,
-        fireAt: group.fireAt,
+        identifier: `job:${job.id}:boost:${fireAt.toISOString()}`,
+        fireAt,
         content: {
-          title: `${jobsInOrder.length} jobs need you`,
-          body: lines.join('\n'),
-          data: { type: 'job_group', jobIds: jobsInOrder.map((j) => j.id) },
+          title: `${name}'s ${job.outfitType.toLowerCase()} — ${deliveryDayLabel(job.deliveryDate, now)}`,
+          body: `Delivery ${deliveryTimeLabel(job.deliveryDate)} · ${job.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'}. Boosted for today.`,
+          data: { jobId: job.id, type: 'job_alert' },
         },
       });
     }
   }
 
+  // Custom one-off reminders the tailor added themselves still fire;
+  // old fixed defaults / recurring-overdue rows are superseded.
   for (const reminder of reminders) {
     const job = jobsById.get(reminder.jobId);
-    if (!job || job.status === 'Delivered' || job.status === 'Ready') continue;
-    // Old fixed defaults + daily-overdue rows are superseded by frequency
-    // alerts; custom reminders the tailor added themselves still fire.
+    if (!job || !isPendingJob(job.status)) continue;
     if (reminder.isRecurringOverdue) continue;
-    if (
-      reminder.minutesBeforeDelivery !== undefined &&
-      DEFAULT_REMINDER_MINUTES.includes(reminder.minutesBeforeDelivery)
-    ) {
-      continue;
-    }
+    if (reminder.minutesBeforeDelivery !== undefined && DEFAULT_REMINDER_MINUTES.includes(reminder.minutesBeforeDelivery)) continue;
     const wanted = new Date(reminder.scheduledAt);
     if (Number.isNaN(wanted.getTime())) continue;
     const adjusted = adjustReminderTime(wanted, parseDeliveryDate(job.deliveryDate), now);
     if (!adjusted) continue;
-    desired.push({
-      identifier: reminderIdentifier(job.id, reminder.id),
-      fireAt: adjusted.fireAt,
-      content: jobReminderContent(job, reminder.label),
-    });
+    desired.push({ identifier: reminderIdentifier(job.id, reminder.id), fireAt: adjusted.fireAt, content: jobReminderContent(job, reminder.label) });
   }
 
   for (const note of scratchNotes) {
     if (note.isDone || !note.reminderAt) continue;
     const fireAt = new Date(note.reminderAt);
     if (Number.isNaN(fireAt.getTime()) || fireAt.getTime() <= now.getTime()) continue;
-    desired.push({
-      identifier: scratchIdentifier(note.id),
-      fireAt,
-      content: {
-        title: 'Notes reminder',
-        body: note.text.length > 80 ? note.text.slice(0, 77) + '…' : note.text,
-        data: { noteId: note.id, type: 'scratch' },
-      },
-    });
+    desired.push({ identifier: scratchIdentifier(note.id), fireAt, content: { title: 'Notes reminder', body: note.text.length > 80 ? note.text.slice(0, 77) + '…' : note.text, data: { noteId: note.id, type: 'scratch' } } });
   }
 
   const scheduled = await getAllScheduled();
   const plan = planReconcile(desired, scheduled);
   const desiredById = new Map(desired.map((d) => [d.identifier, d]));
-
   await Promise.all(plan.toCancel.map((id) => cancel(id)));
-  const outcomes = await Promise.all(
-    plan.toSchedule.map((entry) => {
-      const full = desiredById.get(entry.identifier)!;
-      return scheduleAt(entry.identifier, full.content, entry.fireAt);
-    })
-  );
-
+  const outcomes = await Promise.all(plan.toSchedule.map((entry) => {
+    const full = desiredById.get(entry.identifier)!;
+    return scheduleAt(entry.identifier, full.content, entry.fireAt);
+  }));
   return {
     scheduled: outcomes.filter((o) => o.status === 'scheduled').length,
     alreadyScheduled: plan.alreadyScheduled.length,

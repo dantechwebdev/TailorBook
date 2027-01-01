@@ -12,6 +12,7 @@
   "include": [
     "src/utils/money.ts",
     "src/utils/jobStatus.ts",
+    "src/utils/jobModel.ts",
     "src/services/backup/backupFormat.ts",
     "src/utils/notifications/reminderLogic.ts",
     "src/utils/themeLogic.ts",

@@ -23,11 +23,8 @@ import {
   requestNotificationPermissionState,
   sendTestNotification,
 } from '../../utils/notifications';
-import {
-  REMINDER_FREQUENCY_OPTIONS,
-  ReminderFrequency,
-  parseReminderPrefs,
-} from '../../utils/notifications/reminderLogic';
+import { parseReminderPrefs } from '../../utils/notifications/reminderLogic';
+import { dayKey, pauseUntilFromDays } from '../../utils/jobModel';
 
 /**
  * Reachable notification health check (Account screen): real permission
@@ -193,23 +190,48 @@ const NotificationSettingsCard: React.FC = () => {
 
       {enabled && (
         <>
-          <Text style={styles.sectionLabel}>Usual rhythm for new jobs</Text>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Daily morning alert</Text>
+            <Switch value={settings?.dailyReminderEnabled !== '0'}
+              onValueChange={(v) => saveSettings({ dailyReminderEnabled: v ? '1' : '0' })}
+              accessibilityLabel="Toggle daily morning alert"
+              trackColor={{ false: Colors.switchTrackOff, true: Colors.primary }} thumbColor={Colors.onPrimary} />
+          </View>
+          <Text style={styles.sectionLabel}>Pause daily alert</Text>
           <View style={styles.chipRow}>
-            {REMINDER_FREQUENCY_OPTIONS.map((option) => {
-              const selected = prefs.frequency === option.key;
+            {[
+              { label: 'Not paused', until: '' },
+              { label: '2 days', until: pauseUntilFromDays(2) },
+              { label: '3 days', until: pauseUntilFromDays(3) },
+              { label: '1 week', until: pauseUntilFromDays(7) },
+            ].map((option) => {
+              const current = settings?.dailyReminderPauseUntil || '';
+              const selected = option.until === '' ? !current || current < dayKey(new Date()) : current === option.until;
               return (
-                <TouchableOpacity
-                  key={option.key}
+                <TouchableOpacity key={option.label}
                   style={[styles.chip, selected && styles.chipSelected]}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${option.label}. ${option.hint}`}
-                  onPress={() => saveSettings({ reminderFrequency: option.key as ReminderFrequency })}
-                >
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                    {option.label}
-                  </Text>
+                  activeOpacity={0.85} accessibilityRole="button" accessibilityState={{ selected }}
+                  accessibilityLabel={option.label}
+                  onPress={() => saveSettings({ dailyReminderPauseUntil: option.until })}>
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {!!settings?.dailyReminderPauseUntil && settings.dailyReminderPauseUntil >= dayKey(new Date()) && (
+            <Text style={styles.warn}>Paused until {settings.dailyReminderPauseUntil}. Boosted jobs still alert.</Text>
+          )}
+          <Text style={styles.sectionLabel}>Morning alert time</Text>
+          <View style={styles.chipRow}>
+            {[7, 8, 9].map((hour) => {
+              const selected = prefs.morningHour === hour;
+              return (
+                <TouchableOpacity key={hour}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                  activeOpacity={0.85} accessibilityRole="button" accessibilityState={{ selected }}
+                  accessibilityLabel={`${hour} in the morning`}
+                  onPress={() => saveSettings({ reminderMorningHour: String(hour) })}>
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{hour}am</Text>
                 </TouchableOpacity>
               );
             })}

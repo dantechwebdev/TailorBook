@@ -32,6 +32,7 @@ import {
 } from '../../utils/animations';
 import { businessInsightService } from '../../services/ai/BusinessInsightService';
 import { CountUpText } from '../../components/common/motion';
+import { pendingByDelivery, deliveryDayLabel, deliveryTimeLabel } from '../../utils/jobModel';
 
 const CARD_WIDTH = Dimensions.get('window').width * 0.68;
 const CARD_HEIGHT = CARD_WIDTH * 1.2;
@@ -91,7 +92,7 @@ function buildTodayTasks(
       tasks.push({
         id: job.id,
         label: `Finish ${getFirstName(job.customerName)}'s ${job.outfitType}`,
-        subLabel: `Due today · ${job.status}`,
+        subLabel: `Due today · ${deliveryTimeLabel(job.deliveryDate)}`,
         urgency: 'warning',
         job,
       });
@@ -435,10 +436,20 @@ const HomeScreen: React.FC = () => {
     setRefreshing(false);
   }, []);
 
-  const tasks = useMemo(
-    () => buildTodayTasks(overdueJobs, dueToday, readyJobs),
-    [overdueJobs, dueToday, readyJobs]
-  );
+  const tasks = useMemo(() => {
+    const urgent = buildTodayTasks(overdueJobs, dueToday, readyJobs);
+    const seen = new Set(urgent.map((t) => t.job.id));
+    const next = pendingByDelivery(jobs)
+      .filter((j) => !seen.has(j.id))
+      .map((job) => ({
+        id: job.id,
+        label: `${getFirstName(job.customerName)}'s ${job.outfitType}`,
+        subLabel: `${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}`,
+        urgency: 'info' as const,
+        job,
+      }));
+    return [...urgent, ...next];
+  }, [overdueJobs, dueToday, readyJobs, jobs]);
 
   const tailorFirstName = (settings?.tailorName || 'Tailor').split(' ')[0];
   const photoUri = settings?.profilePhotoUri || '';
@@ -449,7 +460,7 @@ const HomeScreen: React.FC = () => {
   });
 
   const goToJob = (jobId: string) =>
-    navigation.navigate('JobsStack', { screen: 'JobDetail', params: { jobId } });
+    navigation.navigate('JobsStack', { screen: 'JobList', params: { expandJobId: jobId } });
 
   const handleSendDigest = useCallback(() => {
     const phone = settings?.phone || '';
@@ -672,7 +683,7 @@ const HomeScreen: React.FC = () => {
         <Animated.View style={tasksAnim.style}>
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Today's Tasks</Text>
+            <Text style={styles.sectionTitle}>Next jobs</Text>
             {tasks.length > 0 && (
               <View style={styles.taskCountBadge}>
                 <Text style={styles.taskCountText}>{tasks.length}</Text>
@@ -684,16 +695,23 @@ const HomeScreen: React.FC = () => {
             <EmptyTaskCard Colors={Colors} styles={styles} onNewOrder={startNewOrder} />
           ) : (
             <View style={styles.taskList}>
-              {tasks.map((task, idx) => (
+              {tasks.slice(0, 3).map((task, idx) => (
                 <TaskCard
                   key={task.id}
                   task={task}
-                  isLast={idx === tasks.length - 1}
+                  isLast={idx === Math.min(tasks.length, 3) - 1}
                   onPress={() => goToJob(task.job.id)}
                   styles={styles}
                   Colors={Colors}
                 />
               ))}
+              {tasks.length > 3 && (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="See all jobs"
+                  onPress={() => navigation.navigate('JobsStack', { screen: 'JobList' })}
+                  style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}>
+                  <Text style={{ color: Colors.primary, fontWeight: Typography.semibold }}>See all {tasks.length} jobs</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </View>

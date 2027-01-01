@@ -216,7 +216,7 @@ const JobEditScreen: React.FC = () => {
         deposit: depositNum,
         balance: computeBalance(priceNum, depositNum),
         measurementId: selectedMeasurementId,
-        photoUris: samplePhotoUri ? [samplePhotoUri] : (job.photoUris || []),
+        photoUris: samplePhotoUri ? [samplePhotoUri, ...(job.photoUris || []).slice(1)] : (job.photoUris || []).slice(1),
         notes: notes.trim() || undefined,
       });
 

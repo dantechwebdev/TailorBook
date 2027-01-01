@@ -3,6 +3,7 @@ import { Customer, Job, Measurements, AppNotification, JobStatus, TailorSettings
 import * as db from '../utils/database';
 import { generateId } from '../utils/helpers';
 import { isJobStatus } from '../utils/jobStatus';
+import { parseWorkDays } from '../utils/jobModel';
 import { mergeSettings } from '../utils/themeLogic';
 import { seedDemoDataIfEmpty } from '../utils/seedData';
 import {
@@ -19,7 +20,6 @@ import {
   ScheduleReminderResult,
 } from '../utils/notifications';
 import {
-  parseJobReminderOverrides,
   parseReminderPrefs,
   scratchIdentifier,
 } from '../utils/notifications/reminderLogic';
@@ -229,7 +229,14 @@ export const useStore = create<TailorBookState>((set, get) => ({
       allReminders,
       scratchNotes,
       parseReminderPrefs(settings as unknown as Record<string, unknown>),
-      parseJobReminderOverrides(settings.jobReminderOverrides)
+      {
+        boosts: settings.jobBoosts,
+        daily: {
+          enabled: settings.dailyReminderEnabled !== '0',
+          pauseUntil: settings.dailyReminderPauseUntil || null,
+          workDays: parseWorkDays(settings.workDays),
+        },
+      }
     );
   },
 

@@ -137,12 +137,12 @@ export async function reconcileReminders(
   reminders: JobReminder[],
   scratchNotes: ScratchNote[] = [],
   prefs?: ReminderPrefs,
-  overrides?: Record<string, ReminderFrequency>
+  options?: { boosts?: unknown; daily?: { enabled: boolean; pauseUntil: string | null; workDays: string[] } }
 ): Promise<ReconcileReport> {
   if (isWeb) {
     return { scheduled: 0, alreadyScheduled: 0, orphansCancelled: 0, failed: 0, permissionDenied: false };
   }
-  return engine().reconcileReminders(jobs, reminders, scratchNotes, prefs, overrides);
+  return engine().reconcileReminders(jobs, reminders, scratchNotes, prefs, options);
 }
 
 export async function scheduleScratchReminder(

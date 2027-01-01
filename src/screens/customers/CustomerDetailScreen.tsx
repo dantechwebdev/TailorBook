@@ -25,7 +25,7 @@ const CustomerDetailScreen: React.FC = () => {
   const route = useRoute<any>();
   const { customerId } = route.params;
 
-  const { getCustomer, getJobsByCustomer, getMeasurementsByCustomer, deleteCustomer } = useStore();
+  const { getCustomer, getJobsByCustomer, getMeasurementsByCustomer, deleteCustomer, jobs: allJobs, measurements: allMeasurements } = useStore();
   const { colors: Colors, shadow} = useTheme();
 
   const styles = useMemo(() => StyleSheet.create({
@@ -149,8 +149,8 @@ const CustomerDetailScreen: React.FC = () => {
   }), [Colors, shadow]);
 
   const customer = getCustomer(customerId);
-  const jobs = useMemo(() => getJobsByCustomer(customerId), [customerId]);
-  const measurements = useMemo(() => getMeasurementsByCustomer(customerId), [customerId]);
+  const jobs = useMemo(() => getJobsByCustomer(customerId), [customerId, allJobs]);
+  const measurements = useMemo(() => getMeasurementsByCustomer(customerId), [customerId, allMeasurements]);
 
   if (!customer) {
     return (

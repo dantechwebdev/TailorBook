@@ -132,6 +132,10 @@ export interface TailorSettings {
   reminderQuietEnd?: string;
   /** JSON map jobId -> frequency override for that job only. */
   jobReminderOverrides?: string;
+  /** JSON map jobId -> {date, frequency} boost for that day alone. */
+  jobBoosts?: string;
+  dailyReminderEnabled?: string; // '1' | '0', default on
+  dailyReminderPauseUntil?: string; // yyyy-mm-dd inclusive
   reminderIntervalMinutes?: string;
   reminderDigest?: string;
   // Cloud sync settings (stored as strings for SQLite key-value compatibility)

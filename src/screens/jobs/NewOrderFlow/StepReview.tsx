@@ -15,10 +15,7 @@ import { useStore } from '../../../context/store';
 import { OrderDraft } from './index';
 import { Job } from '../../../types';
 import { format } from 'date-fns';
-import {
-  parseJobReminderOverrides,
-  reminderFrequencyLabel,
-} from '../../../utils/notifications/reminderLogic';
+import { composeDelivery, deliveryTimeLabel } from '../../../utils/jobModel';
 
 interface Props {
   draft: OrderDraft;
@@ -176,7 +173,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
         outfitType: draft.outfitType as any,
         style: draft.style || undefined,
         fabric: draft.fabric || undefined,
-        deliveryDate: draft.deliveryDate,
+        deliveryDate: composeDelivery(draft.deliveryDate, draft.deliveryTimeChoice, draft.deliveryExactHour),
         deliveryType: draft.deliveryType,
         deliveryAddress: draft.deliveryAddress || undefined,
         price,
@@ -188,14 +185,6 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
         notes: draft.notes || undefined,
       });
 
-      // Per-job rhythm chosen at setup; saveSettings re-plans alerts.
-      const overrides = parseJobReminderOverrides(settings?.jobReminderOverrides);
-      await saveSettings({
-        jobReminderOverrides: JSON.stringify({
-          ...overrides,
-          [job.id]: draft.reminderFrequency,
-        }),
-      });
 
       onDone(job);
     } catch (err) {
@@ -304,8 +293,8 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
             <ReviewRow label="Destination" value={draft.deliveryAddress} />
           ) : null}
           <ReviewRow
-            label="Remind me"
-            value={reminderFrequencyLabel(draft.reminderFrequency)}
+            label="Delivery time"
+            value={deliveryTimeLabel(composeDelivery(draft.deliveryDate, draft.deliveryTimeChoice, draft.deliveryExactHour))}
           />
         </ReviewSection>
 

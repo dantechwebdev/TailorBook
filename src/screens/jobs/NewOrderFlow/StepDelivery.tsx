@@ -15,10 +15,7 @@ import { DeliveryType } from '../../../types';
 import { OrderDraft } from './index';
 import { defaultDeliveryDays } from '../../../utils/garmentLogic';
 import { addDays, format, parse, isValid } from 'date-fns';
-import {
-  REMINDER_FREQUENCY_OPTIONS,
-  ReminderFrequency,
-} from '../../../utils/notifications/reminderLogic';
+import { DELIVERY_TIME_OPTIONS } from '../../../utils/jobModel';
 
 interface Props {
   draft: OrderDraft;
@@ -300,23 +297,6 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     }
   };
 
-  // Per-job reminder rhythm: pre-filled with the tailor's usual choice,
-  // one tap to accept, changed only when this job is special.
-  const presetKeys = new Set(REMINDER_FREQUENCY_OPTIONS.map((o) => o.key));
-  const isCustom = !presetKeys.has(draft.reminderFrequency);
-  const customMinutes = (() => {
-    const match = /^every_(\d+)m$/.exec(draft.reminderFrequency);
-    return match ? Number(match[1]) : 120;
-  })();
-  const customUnit: 'minutes' | 'hours' | 'days' =
-    customMinutes % 1440 === 0 ? 'days' : customMinutes % 60 === 0 ? 'hours' : 'minutes';
-  const customValue =
-    customUnit === 'days' ? customMinutes / 1440 : customUnit === 'hours' ? customMinutes / 60 : customMinutes;
-  const setCustom = (value: number, unit: 'minutes' | 'hours' | 'days') => {
-    const minutes = Math.max(15, value * (unit === 'days' ? 1440 : unit === 'hours' ? 60 : 1));
-    onChange({ reminderFrequency: `every_${minutes}m` as ReminderFrequency });
-  };
-
   const handleNext = () => {
     onChange({ deliveryAddress: address.trim() });
     onNext();
@@ -446,75 +426,36 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
         </View>
       )}
 
-      {/* ─── Remind me about this job ─── */}
+      {/* ─── Delivery time ─── */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Remind me about this job</Text>
+        <Text style={styles.sectionTitle}>What time?</Text>
       </View>
       <View style={styles.chipRow}>
-        {REMINDER_FREQUENCY_OPTIONS.map((option) => {
-          const selected = draft.reminderFrequency === option.key;
+        {DELIVERY_TIME_OPTIONS.map((option) => {
+          const selected = draft.deliveryTimeChoice === option.key;
           return (
-            <TouchableOpacity
-              key={option.key}
-              onPress={() => onChange({ reminderFrequency: option.key })}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
+            <TouchableOpacity key={option.key}
+              onPress={() => onChange({ deliveryTimeChoice: option.key })}
+              activeOpacity={0.85} accessibilityRole="button" accessibilityState={{ selected }}
               accessibilityLabel={option.label}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                {option.label}
-              </Text>
+              style={[styles.chip, selected && styles.chipSelected]}>
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
             </TouchableOpacity>
           );
         })}
-        <TouchableOpacity
-          onPress={() => setCustom(customValue, customUnit)}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityState={{ selected: isCustom }}
-          accessibilityLabel="Custom reminder gap"
-          style={[styles.chip, isCustom && styles.chipSelected]}
-        >
-          <Text style={[styles.chipText, isCustom && styles.chipTextSelected]}>Custom</Text>
-        </TouchableOpacity>
       </View>
-      {isCustom && (
+      {draft.deliveryTimeChoice === 'exact' && (
         <View style={styles.customRow}>
-          <Text style={styles.inputLabel}>Every</Text>
-          <TouchableOpacity
-            style={styles.stepBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Less often"
-            onPress={() => setCustom(Math.max(1, customValue - 1), customUnit)}
-          >
+          <Text style={styles.inputLabel}>Hour</Text>
+          <TouchableOpacity style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Earlier hour"
+            onPress={() => onChange({ deliveryExactHour: Math.max(6, draft.deliveryExactHour - 1) })}>
             <Text style={styles.stepBtnText}>−</Text>
           </TouchableOpacity>
-          <Text style={styles.customValue}>{customValue}</Text>
-          <TouchableOpacity
-            style={styles.stepBtn}
-            accessibilityRole="button"
-            accessibilityLabel="More often"
-            onPress={() => setCustom(customValue + 1, customUnit)}
-          >
+          <Text style={styles.customValue}>{draft.deliveryExactHour}:00</Text>
+          <TouchableOpacity style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Later hour"
+            onPress={() => onChange({ deliveryExactHour: Math.min(21, draft.deliveryExactHour + 1) })}>
             <Text style={styles.stepBtnText}>+</Text>
           </TouchableOpacity>
-          {(['minutes', 'hours', 'days'] as const).map((unit) => (
-            <TouchableOpacity
-              key={unit}
-              onPress={() => setCustom(customValue, unit)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityState={{ selected: customUnit === unit }}
-              accessibilityLabel={unit}
-              style={[styles.chip, customUnit === unit && styles.chipSelected]}
-            >
-              <Text style={[styles.chipText, customUnit === unit && styles.chipTextSelected]}>
-                {unit}
-              </Text>
-            </TouchableOpacity>
-          ))}
         </View>
       )}
 

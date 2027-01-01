@@ -20,16 +20,16 @@ const FAQ_ITEMS = [
     a: 'Tap "Add customer" on the Customers screen. Fill in the name and phone number — that\'s all you need to start.',
   },
   {
-    q: 'How do I track job progress?',
-    a: 'Open a job and tap the big button at the bottom to move it on: Pending, Cutting, Sewing, Finishing, Ready, then Delivered. To jump to any stage, tap the dots at the top right and choose "Change status".',
+    q: 'How do jobs work?',
+    a: 'Jobs sit in delivery order. Expand one to see details, adjust delivery, or boost alerts for today. Tap "Work done" when the cloth is ready — alerts stop. "Started" is optional.',
   },
   {
     q: 'Will I get reminders about delivery dates?',
-    a: 'Yes. When you set up a job, pick how often TailorBook should remind you about that job. Alerts stop when the job is ready or delivered. Change one job later from its options menu.',
+    a: 'Yes. One morning alert lists your pending jobs in delivery order — top three in the popup, tap to open Jobs. Alerts stop when a job is ready or delivered.',
   },
   {
     q: 'How often will TailorBook alert me?',
-    a: 'Each job has its own rhythm, chosen when you set it up — every 30 minutes for an urgent job, every morning for a relaxed one, or your own custom gap. Your usual rhythm in Account, then Notifications, is pre-filled for new jobs. Near delivery day alerts step up on their own.',
+    a: 'Once each morning by default, on your working days. For a pressing job, expand it in Jobs and boost alerts for today only — tomorrow it returns to the daily alert. You can pause the daily alert for a few days, or turn it off, in Account, then Notifications, or from the Jobs options.',
   },
   {
     q: 'What are quiet hours?',
@@ -37,7 +37,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Why did one alert list several jobs?',
-    a: 'Jobs due an alert at the same time arrive together as one notification — "3 jobs need you". Expand it to see each job, in delivery order. Tap it to open your Alerts.',
+    a: 'The morning alert shows your top three pending jobs, then "+N more". Tap it to open Jobs, where every job sits in delivery order.',
   },
   {
     q: 'Reminders are late or not arriving. What do I check?',
@@ -53,7 +53,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do I add a fabric sample photo?',
-    a: 'When creating or editing a job, use the Sample photo section: "Take photo" or "From gallery". Tap the photo afterwards for more options.',
+    a: 'In a new job, the Photos step takes fabric and reference photos. Editing a job also lets you change its first photo.',
   },
   {
     q: 'How do I keep a copy of my records?',
@@ -65,11 +65,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What does a free account unlock?',
-    a: 'A safe copy of your records online, using TailorBook on another phone, sharing with your staff, and more AI Studio samples. The locked rows in Account show each one. Everything on this phone stays free while we test, account or not — no card needed.',
+    a: 'A safe copy of your records online and more AI Studio samples. Using another phone and sharing with staff are being prepared. Everything on this phone stays free while we test, account or not — no card needed.',
   },
   {
     q: 'What is the safe copy online?',
-    a: 'With an account, TailorBook keeps a copy of your records online and saves changes by itself when you have internet. If this phone is lost, sign in on a new phone and your shop comes back. Account shows whether you are saved online or waiting.',
+    a: 'With an account, TailorBook keeps a copy of your records online and saves changes by itself when you have internet. Account shows whether you are saved online or waiting. Keep your own saved copy file too — that is still the surest way to move phones today.',
   },
   {
     q: 'Safe copy online, or my own saved copy file?',
@@ -77,7 +77,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can multiple tailors use one phone?',
-    a: 'Yes — everyone using this phone sees the same record book. To share your shop with staff on their own phones, create a free account; sharing is one of the things an account unlocks.',
+    a: 'Yes — everyone using this phone sees the same record book. Sharing with staff on their own phones is being prepared.',
   },
 ];
 

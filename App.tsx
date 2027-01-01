@@ -93,8 +93,8 @@ function navigateToTarget(navRef: ReturnType<typeof useNavigationContainerRef>, 
   if (!navRef.isReady()) return;
   const navigate = navRef.navigate as unknown as (name: string, params?: object) => void;
   if (target.kind === 'jobs') {
-    // Grouped alert ("3 jobs need you") lands on Alerts.
-    navigate('MainTabs', { screen: 'NotificationsScreen' });
+    // Daily alert lands on Jobs — where every job lives.
+    navigate('MainTabs', { screen: 'JobsStack', params: { screen: 'JobList' } });
     return;
   }
   if (target.kind === 'note') {
@@ -106,7 +106,7 @@ function navigateToTarget(navRef: ReturnType<typeof useNavigationContainerRef>, 
   // Jobs is the more direct path for a reminder tap.
   navigate('MainTabs', {
     screen: 'JobsStack',
-    params: { screen: 'JobDetail', params: { jobId: target.jobId } },
+    params: { screen: 'JobList', params: { expandJobId: target.jobId } },
   });
 }
 

@@ -104,7 +104,8 @@ test('text sweep: explanations live in Help FAQ, not on workflow screens', () =>
   assert.doesNotMatch(card, /single alert listing today's jobs/);
   assert.doesNotMatch(card, /How often should TailorBook alert you/);
   // Short labels + status + a way into the FAQ instead.
-  assert.match(card, /Usual rhythm for new jobs/);
+  assert.match(card, /Daily morning alert/);
+  assert.match(card, /Pause daily alert/);
   assert.doesNotMatch(card, /One alert for all pending jobs/);
   assert.match(card, /Learn more/);
   assert.match(card, /navigate\('HelpScreen'\)/);

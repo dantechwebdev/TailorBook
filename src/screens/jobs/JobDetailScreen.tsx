@@ -46,12 +46,7 @@ import {
   WhatsAppMessageType,
 } from '../../utils/whatsapp';
 import { REMINDER_PRESETS, computeReminderDate } from '../../utils/notifications/presets';
-import {
-  REMINDER_FREQUENCY_OPTIONS,
-  ReminderFrequency,
-  parseJobReminderOverrides,
-  parseReminderPrefs,
-} from '../../utils/notifications/reminderLogic';
+import { BOOST_OPTIONS, BoostFrequency, activeBoosts, boostLabel, dayKey, deliveryDayLabel, deliveryTimeLabel, isPendingJob, jobDisplayState } from '../../utils/jobModel';
 import { useAIContext } from '../../services/ai/context/ContextEngine';
 import { showSuccessMoment } from '../../components/success/SuccessMoment';
 
@@ -86,27 +81,15 @@ const STATUS_ORDER: JobStatus[] = [
   'Pending', 'Cutting', 'Sewing', 'Finishing', 'Ready', 'Delivered',
 ];
 
-function getNextStep(
-  status: JobStatus,
-  deliveryType: 'pickup' | 'waybill'
-): { label: string; icon: string } | null {
-  switch (status) {
-    case 'Pending':   return { label: 'Start Cutting',     icon: 'cut-outline' };
-    case 'Cutting':   return { label: 'Move to Sewing',    icon: 'git-commit-outline' };
-    case 'Sewing':    return { label: 'Move to Finishing', icon: 'layers-outline' };
-    case 'Finishing': return { label: 'Mark as Ready',     icon: 'checkmark-circle-outline' };
-    case 'Ready':
-      return deliveryType === 'waybill'
-        ? { label: 'Mark Dispatched', icon: 'cube-outline' }
-        : { label: 'Mark Delivered',  icon: 'checkmark-done-outline' };
-    case 'Delivered': return null;
-    default:          return null;
-  }
+function getNextStep(status: JobStatus, deliveryType: 'pickup' | 'waybill'): { label: string; icon: string } | null {
+  if (status === 'Ready') return { label: deliveryType === 'waybill' ? 'Mark dispatched' : 'Mark delivered', icon: 'checkmark-done-outline' };
+  if (status === 'Delivered') return null;
+  return { label: 'Work done', icon: 'checkmark-circle-outline' };
 }
-
 function getNextStatus(status: JobStatus): JobStatus | null {
-  const idx = STATUS_ORDER.indexOf(status);
-  return idx < STATUS_ORDER.length - 1 ? STATUS_ORDER[idx + 1] : null;
+  if (status === 'Ready') return 'Delivered';
+  if (status === 'Delivered') return null;
+  return 'Ready';
 }
 
 // ─── WhatsApp Preview State ───────────────────────────────────────────────────
@@ -283,9 +266,6 @@ const JobDetailScreen: React.FC = () => {
     }
     setStatusLoading(false);
     const stageKind = {
-      Cutting: 'cutting_started',
-      Sewing: 'sewing_started',
-      Finishing: 'finishing_started',
       Ready: 'ready_pickup',
       Delivered: 'job_delivered',
     } as const;
@@ -450,17 +430,15 @@ const JobDetailScreen: React.FC = () => {
       {/* ─── Header: back, big title, everything else behind ⋯ ─── */}
       <ScreenHeader
         title={`${getFirstName(job.customerName)}'s ${job.outfitType}`}
-        subtitle={`${job.status} · Due ${formatDeliveryDate(job.deliveryDate)}${job.balance > 0 ? ` · ${formatNaira(job.balance)} to collect` : ''}`}
+        subtitle={`${jobDisplayState(job.status)} · ${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}${job.balance > 0 ? ` · ${formatNaira(job.balance)} to collect` : ''}`}
         onBack={() => navigation.goBack()}
         backLabel="Back to jobs"
         menuTitle={`${job.customerName} · ${job.outfitType}`}
         menuActions={[
           { label: 'Edit job', icon: 'create-outline', onPress: () => navigation.navigate('JobEdit', { jobId }) },
-          { label: 'Change status', hint: `Now: ${job.status}`, icon: 'swap-vertical-outline', onPress: () => setShowStatusPicker(true) },
           { label: 'AI Studio', hint: `Make design samples for this ${job.outfitType.toLowerCase()}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }) },
           { label: 'Job summary', icon: 'document-text-outline', onPress: () => setShowSummary(true) },
-          { label: 'Add a reminder', icon: 'notifications-outline', onPress: () => setShowAddReminder(true) },
-          { label: 'Alert frequency for this job', hint: 'How often TailorBook nudges you about this job', icon: 'time-outline', onPress: () => setShowAlertFrequency(true) },
+          { label: 'Boost alerts today', hint: 'More alerts about this job, today only', icon: 'time-outline', onPress: () => setShowAlertFrequency(true) },
           { label: 'WhatsApp: order confirmation', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('job_created') },
           { label: job.deliveryType === 'waybill' ? 'WhatsApp: ready to dispatch' : 'WhatsApp: ready for pickup', icon: 'logo-whatsapp', onPress: () => handleWhatsApp(primaryWaType) },
           ...(job.balance > 0 ? [{ label: 'WhatsApp: payment reminder', hint: `Balance ${formatNaira(job.balance)}`, icon: 'logo-whatsapp', onPress: () => handleWhatsApp('payment_reminder') }] : []),
@@ -583,18 +561,17 @@ const JobDetailScreen: React.FC = () => {
         {/* ─── All content sections — enter 120ms after hero ─── */}
         <Animated.View style={contentAnim.style}>
 
-        {/* ─── Progress — Improvement #3: tappable inline status rail ─── */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Progress</Text>
-          <View>
-            <StatusRail
-              currentStatus={job.status}
-              onChangeStatus={handleStatusChange}
-              loading={statusLoading}
-              colors={Colors}
-              styles={styles}
-            />
-          </View>
+          <Text style={styles.sectionTitle}>Delivery</Text>
+          <InfoRow label="Registered" value={formatDate(job.createdAt)} colors={Colors} styles={styles} />
+          <InfoRow label="Delivery" value={`${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}`} colors={Colors} styles={styles} />
+          <InfoRow label="Type" value={job.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'} last colors={Colors} styles={styles} />
+          {job.status === 'Pending' && (
+            <TouchableOpacity onPress={() => handleStatusChange('Cutting')} accessibilityRole="button" accessibilityLabel="Mark started"
+              style={{ minHeight: 48, justifyContent: 'center' }}>
+              <Text style={{ color: Colors.primary, fontWeight: Typography.semibold, fontSize: Typography.base }}>Started</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* ─── Payment ─── */}
@@ -668,11 +645,11 @@ const JobDetailScreen: React.FC = () => {
         <CollapsibleSection
           title="Reminders"
           subtitle={
-            job.status === 'Ready' || job.status === 'Delivered'
+            !isPendingJob(job.status)
               ? 'Alerts stopped — job complete'
-              : customReminders.length > 0
-                ? `${customReminders.length} set for this job`
-                : 'Regular alerts until complete'
+              : activeBoosts(settings?.jobBoosts)[jobId]
+                ? `${boostLabel(activeBoosts(settings?.jobBoosts)[jobId].frequency)} today`
+                : 'In the daily morning alert'
           }
           icon="notifications-outline"
           style={styles.section}
@@ -716,29 +693,14 @@ const JobDetailScreen: React.FC = () => {
               );
             })}
 
-            {/* Add reminder button */}
-            {customReminders.length > 0 && <View style={styles.waDivider} />}
-            <TouchableOpacity onPress={() => setShowAddReminder(true)} style={styles.addReminderBtn} accessibilityRole="button" accessibilityLabel="Add a reminder">
-              <SvgIcon name="add-circle-outline" size={18} color={Colors.primary} />
-              <Text style={styles.addReminderText}>Add a reminder</Text>
-            </TouchableOpacity>
+            {isPendingJob(job.status) && (
+              <TouchableOpacity onPress={() => setShowAlertFrequency(true)} style={styles.addReminderBtn} accessibilityRole="button" accessibilityLabel="Boost alerts today">
+                <SvgIcon name="notifications-outline" size={18} color={Colors.primary} />
+                <Text style={styles.addReminderText}>Boost alerts today</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          {job.status !== 'Ready' && job.status !== 'Delivered' && (
-            <View style={styles.overdueToggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.overdueToggleLabel}>Remind me daily while overdue</Text>
-                <Text style={styles.overdueToggleSub}>Gets a daily nudge until job is marked Ready</Text>
-              </View>
-              <Switch
-                value={overdueReminderOn}
-                onValueChange={handleToggleOverdueReminder}
-                disabled={overdueToggleLoading}
-                trackColor={{ false: Colors.border, true: Colors.primary }}
-                thumbColor={Colors.onPrimary}
-              />
-            </View>
-          )}
         </CollapsibleSection>
 
         <View style={{ height: 120 }} />
@@ -811,7 +773,7 @@ const JobDetailScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, styles.reminderSheet]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Never forget this job</Text>
+            <Text style={styles.modalTitle}>Boost alerts today</Text>
 
             {/* Mode selector: regular alerts until complete, or one reminder */}
             <View style={styles.modeTabRow}>
@@ -839,48 +801,24 @@ const JobDetailScreen: React.FC = () => {
 
             {reminderMode === 'regular' ? (
               <>
-                <Text style={styles.reminderSubTitle}>
-                  Keep alerting me about this job until it is complete — so it never
-                  surprises me on delivery day.
-                </Text>
+                <Text style={styles.reminderSubTitle}>This job is in your daily morning alert.</Text>
                 <View style={styles.chipRow}>
-                  {[
-                    { label: 'Every 30 minutes', freq: 'every_30m' as ReminderFrequency },
-                    { label: 'Every hour', freq: 'every_hour' as ReminderFrequency },
-                    { label: 'Every 2 hours', freq: 'every_120m' as ReminderFrequency },
-                    { label: 'Every 3 hours', freq: 'every_3_hours' as ReminderFrequency },
-                    { label: 'Twice a day', freq: 'twice_daily' as ReminderFrequency },
-                    { label: 'Every morning', freq: 'daily_morning' as ReminderFrequency },
-                    { label: 'Every 2 days', freq: 'every_2_days' as ReminderFrequency },
-                    { label: 'Off for this job', freq: 'off' as ReminderFrequency },
-                  ].map((option) => {
-                    const overrides = parseJobReminderOverrides(settings?.jobReminderOverrides);
-                    const selected = overrides[jobId] === option.freq;
+                  {BOOST_OPTIONS.map((option) => {
+                    const boosts = activeBoosts(settings?.jobBoosts);
+                    const selected = boosts[jobId]?.frequency === option.key;
                     return (
-                      <TouchableOpacity
-                        key={option.label}
+                      <TouchableOpacity key={option.key}
                         style={[styles.chip, selected && styles.chipActive]}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        accessibilityLabel={option.label}
+                        accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={option.label}
                         onPress={async () => {
-                          await saveSettings({
-                            jobReminderOverrides: JSON.stringify({ ...overrides, [jobId]: option.freq }),
-                          });
+                          await saveSettings({ jobBoosts: JSON.stringify({ ...boosts, [jobId]: { date: dayKey(new Date()), frequency: option.key } }) });
                           setShowAddReminder(false);
-                        }}
-                      >
-                        <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                          {option.label}
-                        </Text>
+                        }}>
+                        <Text style={[styles.chipText, selected && styles.chipTextActive]}>{option.label} today</Text>
                       </TouchableOpacity>
                     );
                   })}
                 </View>
-                <Text style={styles.reminderSubTitle}>
-                  Alerts come through the working day, respect quiet hours, step up
-                  near delivery, and stop when the job is ready or delivered.
-                </Text>
               </>
             ) : (
               <>
@@ -987,91 +925,38 @@ const JobDetailScreen: React.FC = () => {
       </Modal>
 
 
-      {/* ─── Alert frequency for this job ─── */}
+      {/* ─── Boost alerts today ─── */}
       <Modal visible={showAlertFrequency} transparent animationType="slide" presentationStyle="overFullScreen" onRequestClose={() => setShowAlertFrequency(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Alerts for this job</Text>
-            <Text style={{ color: Colors.textSecondary, marginBottom: Spacing.md, lineHeight: 20 }}>
-              How often should TailorBook alert you to start and complete this job?
-              Alerts stop when it is ready or delivered.
-            </Text>
+            <Text style={styles.modalTitle}>Boost alerts today</Text>
             {(() => {
-              const overrides = parseJobReminderOverrides(settings?.jobReminderOverrides);
-              const current = overrides[jobId];
-              const usual = parseReminderPrefs(settings as unknown as Record<string, unknown>).frequency;
-              const choose = async (freq: ReminderFrequency | null) => {
-                const next = { ...overrides };
-                if (freq) next[jobId] = freq; else delete next[jobId];
-                await saveSettings({ jobReminderOverrides: JSON.stringify(next) });
+              const boosts = activeBoosts(settings?.jobBoosts);
+              const current = boosts[jobId]?.frequency;
+              const choose = async (freq: BoostFrequency | null) => {
+                const next = { ...boosts };
+                if (freq) next[jobId] = { date: dayKey(new Date()), frequency: freq }; else delete next[jobId];
+                await saveSettings({ jobBoosts: JSON.stringify(next) });
                 setShowAlertFrequency(false);
               };
-              const row = (label: string, hint: string, selected: boolean, onPress: () => void) => (
-                <TouchableOpacity
-                  key={label}
-                  onPress={onPress}
+              const row = (label: string, selected: boolean, onPress: () => void) => (
+                <TouchableOpacity key={label} onPress={onPress}
                   style={[styles.statusOption, selected && { backgroundColor: Colors.primaryFaint }]}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${label}. ${hint}`}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.statusOptionText, selected && { color: Colors.primary, fontWeight: Typography.bold }]}>{label}</Text>
-                    <Text style={{ color: Colors.textSecondary, fontSize: Typography.sm }}>{hint}</Text>
-                  </View>
+                  activeOpacity={0.8} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={label}>
+                  <Text style={[styles.statusOptionText, { flex: 1 }, selected && { color: Colors.primary, fontWeight: Typography.bold }]}>{label}</Text>
                   {selected && <CheckIcon size={16} color={Colors.primary} />}
                 </TouchableOpacity>
               );
-              return (
-                <>
-                  {row(
-                    'Use my usual rhythm',
-                    REMINDER_FREQUENCY_OPTIONS.find((o) => o.key === usual)?.label ?? 'Every morning',
-                    !current,
-                    () => choose(null)
-                  )}
-                  {REMINDER_FREQUENCY_OPTIONS.map((option) =>
-                    row(option.label, option.hint, current === option.key, () => choose(option.key))
-                  )}
-                </>
-              );
+              return (<>
+                {row('Daily alert only', !current, () => choose(null))}
+                {BOOST_OPTIONS.map((o) => row(o.label, current === o.key, () => choose(o.key)))}
+              </>);
             })()}
             <Button label="Cancel" onPress={() => setShowAlertFrequency(false)} variant="ghost" style={{ marginTop: Spacing.md }} />
           </View>
         </View>
       </Modal>
-
-      {/* ─── Status Picker ─── */}
-      <Modal visible={showStatusPicker} transparent animationType="slide" presentationStyle="overFullScreen">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Change Status</Text>
-            {JOB_STATUSES.map((s) => {
-              const config = statusConfig[s as JobStatus];
-              const isCurrent = job.status === s;
-              return (
-                <TouchableOpacity
-                  key={s}
-                  onPress={() => handleStatusChange(s as JobStatus)}
-                  style={[styles.statusOption, isCurrent && { backgroundColor: config.bgColor }]}
-                  activeOpacity={0.8}
-                >
-                  <View style={[styles.statusDot, { backgroundColor: config.color }]} />
-                  <Text style={[styles.statusOptionText, isCurrent && { color: config.color, fontWeight: Typography.bold }]}>
-                    {config.label}
-                  </Text>
-                  {isCurrent && <CheckIcon size={16} color={config.color} />}
-                </TouchableOpacity>
-              );
-            })}
-            <Button label="Cancel" onPress={() => setShowStatusPicker(false)} variant="ghost" style={{ marginTop: Spacing.md }} />
-          </View>
-        </View>
-      </Modal>
-
 
       {/* ─── Summary Sheet ─── */}
       <Modal visible={showSummary} transparent animationType="slide" presentationStyle="overFullScreen">
@@ -1082,8 +967,8 @@ const JobDetailScreen: React.FC = () => {
             <ScrollView showsVerticalScrollIndicator={false}>
               <SummaryItem label="Customer" value={job.customerName} styles={styles} />
               <SummaryItem label="Outfit"   value={`${job.outfitType}${job.style ? ' · ' + job.style : ''}`} styles={styles} />
-              <SummaryItem label="Status"   value={job.status} styles={styles} />
-              <SummaryItem label="Delivery" value={`${job.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'} · ${formatDeliveryDate(job.deliveryDate)}`} styles={styles} />
+              <SummaryItem label="State"   value={jobDisplayState(job.status)} styles={styles} />
+              <SummaryItem label="Delivery" value={`${job.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'} · ${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}`} styles={styles} />
               {job.deliveryAddress && <SummaryItem label="Destination" value={job.deliveryAddress} styles={styles} />}
               <SummaryItem label="Price"   value={formatNaira(job.price)} styles={styles} />
               <SummaryItem label="Deposit" value={formatNaira(job.deposit)} styles={styles} />
