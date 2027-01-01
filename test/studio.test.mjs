@@ -383,7 +383,7 @@ test('studio chips ride above keyboard and join draft while typing', () => {
 
 test('success secondary actions are compact fixed height', () => {
   const src = read('src/components/success/SuccessMoment.tsx');
-  assert.match(src, /secondaryBtn: \{\s*height: 64/);
+  assert.match(src, /secondaryBtn: \{\s*height: 68/);
   assert.doesNotMatch(src, /secondaryBtn: \{[^}]*flexGrow/);
 });
 
@@ -392,4 +392,15 @@ test('scratch pad opens blank, rest in options', () => {
   assert.match(src, /useState<ScratchNote \| null \| 'new'>\('new'\)/);
   assert.match(src, /label: 'All notes'/);
   assert.match(src, /label: 'Invoice'[\s\S]*openTemplate\('invoice'\)/);
+});
+
+test('studio option row swipes freely: no negative margin, nested scroll, paper-plane send', () => {
+  const src = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
+  assert.doesNotMatch(src, /marginHorizontal: -ScreenLayout\.gutter/);
+  assert.match(src, /nestedScrollEnabled/);
+  assert.match(src, /directionalLockEnabled/);
+  assert.match(src, /collage: \{[^}]*alignSelf: 'stretch'/);
+  assert.match(src, /paddingRight: ScreenLayout\.gutter \+ Spacing\.sm/);
+  assert.match(src, /optionPill: \{[^}]*flexShrink: 0/);
+  assert.match(src, /name="paper-plane-outline" size=\{20\}/);
 });

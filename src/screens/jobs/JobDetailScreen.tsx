@@ -881,8 +881,8 @@ const JobDetailScreen: React.FC = () => {
                 accessibilityState={{ selected, disabled: statusLoading, busy: statusLoading }}
                 style={[styles.stateOption, selected && styles.stateOptionSelected]}
               >
-                <SvgIcon name={option.icon} size={18} color={selected ? Colors.onPrimary : Colors.textSecondary} />
-                <Text style={[styles.stateOptionText, selected && styles.stateOptionTextSelected]}>{option.label}</Text>
+                <SvgIcon name={option.icon} size={16} color={selected ? Colors.onPrimary : Colors.textSecondary} />
+                <Text numberOfLines={1} style={[styles.stateOptionText, selected && styles.stateOptionTextSelected]}>{option.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -1299,11 +1299,11 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   waDivider: { height: 1, backgroundColor: Colors.borderLight },
 
 
-  bottomBar: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.base, paddingTop: Spacing.md, backgroundColor: Colors.background },
+  bottomBar: { paddingHorizontal: ScreenLayout.gutter, paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.base, paddingTop: Spacing.md, backgroundColor: Colors.background, borderTopWidth: 1, borderTopColor: Colors.borderLight },
   stateSegment: { flexDirection: 'row', backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.borderLight, borderRadius: Radius.full, padding: 4, gap: 4 },
-  stateOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.xs, minHeight: 48, borderRadius: Radius.full },
+  stateOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.xs, minHeight: 48, borderRadius: Radius.full, paddingHorizontal: Spacing.xs },
   stateOptionSelected: { backgroundColor: Colors.primary },
-  stateOptionText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.textSecondary },
+  stateOptionText: { fontSize: Typography.sm, lineHeight: 18, fontWeight: Typography.semibold, color: Colors.textSecondary },
   stateOptionTextSelected: { color: Colors.onPrimary, fontWeight: Typography.bold },
   newJobLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   newJobLinkText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.primary },

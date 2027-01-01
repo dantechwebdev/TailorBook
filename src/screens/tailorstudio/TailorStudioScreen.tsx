@@ -312,7 +312,7 @@ const TailorStudioScreen: React.FC = () => {
   const knownZeroCredits = !!credits && credits.remainingToday <= 0;
 
   const contextChip = job
-    ? [job.outfitType, job.fabric || null, `${job.customerName.split(/\s+/)[0]}'s job`]
+    ? [job.outfitType, `${job.customerName.split(/\s+/)[0]}'s job`]
         .filter(Boolean).join(' · ')
     : starterJob
       ? [starterJob.outfitType, starterJob.fabric || null, 'past job starter']
@@ -1262,13 +1262,16 @@ const TailorStudioScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel="Send message"
             >
-              <SvgIcon name="chevron-forward" size={20} color={colors.onPrimary} />
+              <SvgIcon name="paper-plane-outline" size={20} color={colors.onPrimary} />
             </TouchableOpacity>
           </View>
 
           {/* Compact options directly above the keyboard while typing. */}
           <ScrollView
             horizontal
+            nestedScrollEnabled
+            directionalLockEnabled
+            decelerationRate="normal"
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.collageContent}
             style={styles.collage}
@@ -1596,10 +1599,12 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     timeText: { fontSize: Typography.xs, color: colors.textTertiary },
     timeRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     composer: {
-      paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.sm,
+      paddingTop: Spacing.sm,
       paddingBottom: Spacing.sm, backgroundColor: colors.background,
+      borderTopWidth: 1, borderTopColor: colors.borderLight,
     },
     inputBar: {
+      marginHorizontal: ScreenLayout.gutter,
       flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm,
       backgroundColor: colors.surface, borderRadius: Radius.xl,
       borderWidth: 1, borderColor: colors.border,
@@ -1619,18 +1624,21 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
     },
     btnDisabled: { opacity: Opacity.disabled },
-    collage: { marginTop: Spacing.xs, marginHorizontal: -ScreenLayout.gutter },
+    // Full-width row, no negative margin: a ScrollView wider than its
+    // padded parent gets touch-clipped on Android and the chips feel stuck.
+    collage: { marginTop: Spacing.sm, alignSelf: 'stretch', flexGrow: 0 },
     collageContent: {
-      flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
-      paddingHorizontal: ScreenLayout.gutter, paddingVertical: 6,
+      flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+      paddingLeft: ScreenLayout.gutter, paddingRight: ScreenLayout.gutter + Spacing.sm,
+      paddingVertical: 6,
     },
     optionPill: {
       flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
-      minHeight: 36, paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.full,
+      minHeight: 36, flexShrink: 0, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.full,
       backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, ...shadow.sm,
     },
     optionPillSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-    optionPillText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: colors.textPrimary },
+    optionPillText: { fontSize: Typography.sm, lineHeight: 18, fontWeight: Typography.semibold, color: colors.textPrimary },
     optionPillTextSelected: { color: colors.onPrimary },
     colourDot: {
       width: 14, height: 14, borderRadius: 7,

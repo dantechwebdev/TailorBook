@@ -77,7 +77,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
           <Text style={styles.shopRole} numberOfLines={1}>
             {session
               ? `${session.user.displayName || tailorName} · ${session.user.email}`
-              : `${tailorName} · On this phone`}
+              : tailorName}
           </Text>
           <Text style={styles.accountState} numberOfLines={1}>
             {session ? (pilot ? 'Signed in · Free early access' : 'Signed in · Free while testing') : 'Not signed in'}

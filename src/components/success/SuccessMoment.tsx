@@ -208,14 +208,14 @@ export const SuccessMomentHost: React.FC = () => {
           fontSize: Typography.xl,
           fontWeight: Typography.bold,
           color: Colors.textPrimary,
-          textAlign: 'center', lineHeight: 16,
+          textAlign: 'center',
           lineHeight: 28,
           marginTop: Spacing.base,
         },
         body: {
           fontSize: Typography.base,
           color: Colors.textSecondary,
-          textAlign: 'center', lineHeight: 16,
+          textAlign: 'center',
           lineHeight: 22,
           marginTop: Spacing.sm,
         },
@@ -252,11 +252,11 @@ export const SuccessMomentHost: React.FC = () => {
         },
         secondaryRow: {
           flexDirection: 'row',
-          alignItems: 'flex-start',
+          alignItems: 'stretch',
           gap: Spacing.sm,
         },
         secondaryBtn: {
-          height: 64,
+          height: 68,
           borderRadius: Radius.lg,
           borderWidth: 1,
           borderColor: Colors.border,
@@ -265,12 +265,12 @@ export const SuccessMomentHost: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 4,
-          paddingHorizontal: Spacing.xs,
+          paddingHorizontal: Spacing.sm,
           paddingVertical: Spacing.sm,
         },
         secondaryText: {
           fontSize: Typography.sm,
-          textAlign: 'center', lineHeight: 16,
+          textAlign: 'center', lineHeight: 17,
           fontWeight: Typography.semibold,
           color: Colors.textPrimary,
         },
@@ -359,14 +359,14 @@ export const SuccessMomentHost: React.FC = () => {
                   accessibilityRole="header"
                   style={{
                     fontFamily: SERIF, color: Colors.onBrand, fontSize: 30, lineHeight: 37,
-                    fontWeight: Typography.bold, textAlign: 'center', lineHeight: 16, marginBottom: Spacing.sm,
+                    fontWeight: Typography.bold, textAlign: 'center', marginBottom: Spacing.sm,
                   }}
                 >
                   {copy.title}
                 </Text>
                 <Text style={{
                   color: Colors.onBrandMuted, fontSize: Typography.base, lineHeight: 22,
-                  textAlign: 'center', lineHeight: 16, maxWidth: 340, alignSelf: 'center',
+                  textAlign: 'center', maxWidth: 340, alignSelf: 'center',
                 }}>
                   {copy.body}
                 </Text>
