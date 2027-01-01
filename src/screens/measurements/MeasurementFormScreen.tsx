@@ -145,17 +145,17 @@ const MeasurementFormScreen: React.FC = () => {
   }), [Colors]);
 
   const initialRef = React.useRef({ template, data, label });
-  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const saveRef = React.useRef<(stay: boolean) => Promise<boolean>>(async () => false);
   const { allowLeave } = useUnsavedGuard(
     navigation,
     () => JSON.stringify({ template, data, label }) !== JSON.stringify(initialRef.current),
-    async () => { await saveRef.current(); return true; },
+    () => saveRef.current(true),
   );
-  const handleSave = async () => {
+  const handleSave = async (stay = false): Promise<boolean> => {
     const hasData = Object.values(data).some((v) => v.trim().length > 0);
     if (!hasData) {
       Alert.alert('Nothing measured yet', 'Fill in at least one box before saving.');
-      return;
+      return false;
     }
 
     setLoading(true);
@@ -169,14 +169,16 @@ const MeasurementFormScreen: React.FC = () => {
           data,
           label: autoLabel,
         });
-        allowLeave();
-        navigation.goBack();
-        showSuccessMoment({
+        if (!stay) {
+          allowLeave();
+          navigation.goBack();
+          showSuccessMoment({
           kind: 'measurements_saved',
           seed: existingRecord.id,
           context: { customerName: customer?.name },
           actions: [{ label: 'Done', icon: 'checkmark', primary: true, onPress: () => {} }],
-        });
+          });
+        }
       } else {
         await addMeasurement({
           customerId,
@@ -184,17 +186,21 @@ const MeasurementFormScreen: React.FC = () => {
           data,
           label: autoLabel,
         });
-        allowLeave();
-        navigation.goBack();
-        showSuccessMoment({
+        if (!stay) {
+          allowLeave();
+          navigation.goBack();
+          showSuccessMoment({
           kind: 'measurements_saved',
           seed: `${customerId}:${autoLabel}`,
           context: { customerName: customer?.name },
           actions: [{ label: 'Done', icon: 'checkmark', primary: true, onPress: () => {} }],
-        });
+          });
+        }
       }
+      return true;
     } catch (error) {
       Alert.alert('Error', 'Could not save measurements. Please try again.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -353,7 +359,7 @@ const MeasurementFormScreen: React.FC = () => {
         </ScrollView>
         <PrimaryBar
           label={isEditing ? 'Save changes' : 'Save measurements'}
-          onPress={handleSave}
+          onPress={() => void handleSave()}
           loading={loading}
           icon="checkmark"
         />

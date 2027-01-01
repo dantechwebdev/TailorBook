@@ -25,6 +25,7 @@ import { toolRegistry, registerBuiltInTools } from './tools/ToolRegistry';
 import { contextEngine } from './context/ContextEngine';
 import { createLogger } from '../../utils/logger';
 import { useStore } from '../../context/store';
+import { formatMoney } from '../../utils/money';
 import { differenceInCalendarDays, parseISO, isSameDay } from 'date-fns';
 
 const log = createLogger('AIOrchestrator');
@@ -150,6 +151,7 @@ class AIOrchestrator {
   }
 
   private buildSystemPrompt(context: AIActiveContext): string {
+    const currency = useStore.getState().settings?.currency || '₦';
     const manifest = toolRegistry.buildManifest(context);
 
     const contextLines: string[] = [`Screen: ${context.screen}`];
@@ -159,7 +161,7 @@ class AIOrchestrator {
     if (context.job) {
       contextLines.push(
         `Active job: ${context.job.customerName}'s ${context.job.outfitType}, status ${context.job.status}, ` +
-        `delivery ${context.job.deliveryDate}, balance ${context.job.balance}`
+        `delivery ${context.job.deliveryDate}, balance ${formatMoney(context.job.balance, currency)}`
       );
     }
     if (context.measurements?.length) {
@@ -173,6 +175,7 @@ class AIOrchestrator {
 
     return [
       SYSTEM_IDENTITY,
+      `The shop's currency symbol is ${currency} — use it for every amount.`, 
       '',
       'CURRENT CONTEXT:',
       contextLines.join('\n'),
@@ -197,7 +200,8 @@ class AIOrchestrator {
    * spreadsheet).
    */
   private buildBusinessSnapshot(context: AIActiveContext): string[] {
-    const { jobs, customers } = useStore.getState();
+    const { jobs, customers, settings } = useStore.getState();
+    const currency = settings?.currency || '₦';
     const lines: string[] = [];
     const today = new Date();
 
@@ -223,7 +227,7 @@ class AIOrchestrator {
       const customerJobs = jobs.filter((j) => j.customerId === context.customer!.id);
       const outstanding = customerJobs.reduce((sum, j) => sum + (j.status !== 'Delivered' ? j.balance : 0), 0);
       if (outstanding > 0) {
-        lines.push(`${context.customer.name} has an outstanding balance of ₦${outstanding.toLocaleString()} across their active job(s).`);
+        lines.push(`${context.customer.name} has an outstanding balance of ${formatMoney(outstanding, currency)} across their active job(s).`);
       }
       const recentSimilar = customerJobs.filter((j) => {
         try { return differenceInCalendarDays(today, parseISO(j.createdAt)) <= 30; } catch { return false; }
@@ -258,9 +262,9 @@ const SYSTEM_IDENTITY = `You are the TailorBook Assistant — a master tailor's 
 
 You already know the tailor's active screen, customer, and job from the context below. NEVER ask which customer or job the tailor means if one is already active — use it directly.
 
-You also have a business snapshot (overdue jobs, today/tomorrow's delivery load, the active customer's payment history). When something in it is genuinely relevant to what the tailor just asked, mention it specifically and briefly — "Grace still owes ₦15,000 on this" beats a generic "let me check the balance." Never recite the whole snapshot unprompted; notice one relevant thing, don't narrate a report.
+You also have a business snapshot (overdue jobs, today/tomorrow's delivery load, the active customer's payment history). When something in it is genuinely relevant to what the tailor just asked, mention it specifically and briefly — "Grace still owes 15,000 on this" beats a generic "let me check the balance." Never recite the whole snapshot unprompted; notice one relevant thing, don't narrate a report.
 
-Speak briefly and practically, like a competent shop assistant who's paying attention. Use ₦ for currency. Never invent a number, date, or customer detail that isn't in the context you were given.`;
+Speak briefly and practically, like a competent shop assistant who's paying attention. Use the shop's currency symbol given in the context for money. Never invent a number, date, or customer detail that isn't in the context you were given.`;
 
 const TOOL_CALL_INSTRUCTIONS = `If the tailor's request requires an action (estimating, generating a document, sending a message, saving a note, generating a design), respond with ONLY a JSON object naming the tool and its arguments, wrapped in a \`\`\`json code block:
 {"tool": "ToolName", "args": {"param": "value"}}

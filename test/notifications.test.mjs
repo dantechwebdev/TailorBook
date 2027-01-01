@@ -24,6 +24,13 @@ const {
   alertIdentifier,
   groupAlertSlots,
   reminderFrequencyLabel,
+  buildDailyActionCategory,
+  dailyActionLabel,
+  dailyActionIdentifier,
+  jobIdFromDailyAction,
+  dailyDigestIdentifier,
+  staleDailyCategories,
+  resolveNotificationTarget,
 } = require('../test-dist/src/utils/notifications/reminderLogic.js');
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
@@ -243,4 +250,107 @@ test('rhythm labels speak plainly, including custom gaps', () => {
   assert.equal(reminderFrequencyLabel('every_120m'), 'Every 2 hours');
   assert.equal(reminderFrequencyLabel('every_2880m'), 'Every 2 days');
   assert.equal(reminderFrequencyLabel('off'), 'Off');
+});
+
+// ─── Daily alert action buttons ─────────────────────────────────────────────
+
+const TOP3 = [
+  { id: '0192f3a0-1111-7000-8000-000000000001', customerName: 'Adaeze Okafor', outfitType: 'Agbada' },
+  { id: '0192f3a0-2222-7000-8000-000000000002', customerName: 'Bello Musa', outfitType: 'Senator suit' },
+  { id: '0192f3a0-3333-7000-8000-000000000003', customerName: 'Chiamaka Eze', outfitType: 'Iro and buba (lace)' },
+  { id: '0192f3a0-4444-7000-8000-000000000004', customerName: 'Damilola Ade', outfitType: 'Kaftan' },
+];
+const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
+
+test('daily category: top 3 only, plain first-name/garment labels, safe id', () => {
+  const cat = buildDailyActionCategory(TOP3);
+  assert.equal(cat.actions.length, 3);
+  assert.deepEqual(cat.topJobIds, TOP3.slice(0, 3).map((j) => j.id));
+  assert.deepEqual(cat.actions.map((a) => a.buttonTitle), [
+    'Adaeze · Agbada',
+    'Bello · Senator suit',
+    'Chiamaka · Iro and buba',
+  ]);
+  assert.ok(cat.actions.every((a) => a.options.opensAppToForeground === true));
+  // expo-notifications warns ':'/'-' in a category id breaks categories.
+  assert.ok(!/[:-]/.test(cat.categoryId));
+  assert.ok(cat.categoryId.startsWith('tailorbookDaily'));
+  assert.equal(buildDailyActionCategory([]), null);
+  // Duplicate ids never produce duplicate buttons.
+  assert.equal(buildDailyActionCategory([TOP3[0], TOP3[0]]).actions.length, 1);
+});
+
+test('daily labels stay button-sized for long names and garments', () => {
+  assert.equal(dailyActionLabel('  ', ''), 'Job');
+  assert.equal(dailyActionLabel('Ada', 'Traditional wedding agbada three piece'), 'Ada · Traditional');
+  const long = dailyActionLabel('Oluwaseunmilayo Johnson', 'Agbada');
+  assert.ok(long.length <= 27, long);
+});
+
+test('category name is dynamic: same top jobs same name, changed jobs new name', () => {
+  const a = buildDailyActionCategory(TOP3);
+  assert.equal(buildDailyActionCategory(TOP3.slice(0, 3)).categoryId, a.categoryId);
+  const swapped = buildDailyActionCategory([TOP3[3], TOP3[1], TOP3[2]]);
+  assert.notEqual(swapped.categoryId, a.categoryId);
+  const renamed = buildDailyActionCategory([{ ...TOP3[0], outfitType: 'Kaftan' }, TOP3[1], TOP3[2]]);
+  assert.notEqual(renamed.categoryId, a.categoryId);
+});
+
+test('action identifier round-trips any job id', () => {
+  for (const id of [TOP3[0].id, 'job_1', 'a/b c:d', 'ünïcode-✓']) {
+    assert.equal(jobIdFromDailyAction(dailyActionIdentifier(id)), id);
+  }
+  assert.equal(jobIdFromDailyAction(DEFAULT_ACTION), null);
+  assert.equal(jobIdFromDailyAction('openJob_'), null);
+  assert.equal(jobIdFromDailyAction(undefined), null);
+  assert.equal(jobIdFromDailyAction('openJob_%zz'), null);
+});
+
+test('digest identifier changes with top jobs or pending count, stable otherwise', () => {
+  const cat = buildDailyActionCategory(TOP3);
+  const id = dailyDigestIdentifier('2027-01-10', cat, 5);
+  assert.equal(dailyDigestIdentifier('2027-01-10', buildDailyActionCategory(TOP3), 5), id);
+  assert.notEqual(dailyDigestIdentifier('2027-01-10', cat, 6), id);
+  assert.notEqual(dailyDigestIdentifier('2027-01-11', cat, 5), id);
+  assert.ok(isTailorBookIdentifier(id));
+});
+
+test('stale category cleanup keeps wanted + still-scheduled, ignores others', () => {
+  const stale = staleDailyCategories(
+    ['tailorbookDailyOld', 'tailorbookDailyKeep', 'tailorbookDailyScheduled', 'someoneElses'],
+    ['tailorbookDailyKeep', 'tailorbookDailyScheduled']
+  );
+  assert.deepEqual(stale, ['tailorbookDailyOld']);
+});
+
+test('tap mapping: action button opens its job, body tap opens Jobs', () => {
+  const data = { type: 'job_group', jobIds: TOP3.map((j) => j.id), topJobIds: TOP3.slice(0, 3).map((j) => j.id) };
+  const cat = buildDailyActionCategory(TOP3);
+  // Each button → Jobs with exactly that job expanded (App: expandJobId).
+  cat.actions.forEach((action, i) => {
+    assert.deepEqual(
+      resolveNotificationTarget(data, action.identifier, DEFAULT_ACTION),
+      { kind: 'job', jobId: TOP3[i].id }
+    );
+  });
+  // Body tap → Jobs plain.
+  assert.deepEqual(resolveNotificationTarget(data, DEFAULT_ACTION, DEFAULT_ACTION), { kind: 'jobs' });
+  // Older build with no action id → same body behaviour.
+  assert.deepEqual(resolveNotificationTarget(data, undefined, DEFAULT_ACTION), { kind: 'jobs' });
+  // Unknown action (e.g. dismiss) → nowhere.
+  assert.equal(resolveNotificationTarget(data, 'expo.modules.notifications.actions.DISMISS', DEFAULT_ACTION), null);
+});
+
+test('tap mapping: boosted single-job alert still opens that job', () => {
+  const boost = { jobId: TOP3[1].id, type: 'job_alert' };
+  assert.deepEqual(
+    resolveNotificationTarget(boost, DEFAULT_ACTION, DEFAULT_ACTION),
+    { kind: 'job', jobId: TOP3[1].id }
+  );
+  assert.deepEqual(
+    resolveNotificationTarget({ noteId: 'n1', type: 'scratch' }, DEFAULT_ACTION, DEFAULT_ACTION),
+    { kind: 'note', noteId: 'n1' }
+  );
+  assert.equal(resolveNotificationTarget({ type: 'test' }, DEFAULT_ACTION, DEFAULT_ACTION), null);
+  assert.equal(resolveNotificationTarget(null, DEFAULT_ACTION, DEFAULT_ACTION), null);
 });

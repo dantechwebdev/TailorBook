@@ -54,7 +54,8 @@ const JobEditScreen: React.FC = () => {
   const route = useRoute<any>();
   const { jobId } = route.params || {};
 
-  const { getJob, updateJob, customers, getMeasurementsByCustomer } = useStore();
+  const { getJob, updateJob, customers, getMeasurementsByCustomer, settings } = useStore();
+  const currency = settings?.currency || '₦';
   const job = getJob(jobId);
   const { colors: Colors, isDark } = useTheme();
 
@@ -193,13 +194,13 @@ const JobEditScreen: React.FC = () => {
   };
 
   const initialRef = React.useRef({ outfitType, customOutfitType, style, fabric, deliveryDate, price, deposit, notes, samplePhotoUri, selectedMeasurementId });
-  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const saveRef = React.useRef<(stay: boolean) => Promise<boolean>>(async () => false);
   const { allowLeave } = useUnsavedGuard(
     navigation,
     () => JSON.stringify({ outfitType, customOutfitType, style, fabric, deliveryDate, price, deposit, notes, samplePhotoUri, selectedMeasurementId }) !== JSON.stringify(initialRef.current),
-    async () => { await saveRef.current(); return true; },
+    () => saveRef.current(true),
   );
-  const handleSave = async () => {
+  const handleSave = async (stay = false): Promise<boolean> => {
     setLoading(true);
     try {
       const priceNum = parseNaira(price);
@@ -220,6 +221,7 @@ const JobEditScreen: React.FC = () => {
         notes: notes.trim() || undefined,
       });
 
+      if (stay) return true;
       allowLeave();
       navigation.goBack();
       const paidNow = depositNum - (job.deposit || 0);
@@ -229,8 +231,8 @@ const JobEditScreen: React.FC = () => {
           seed: `${job.id}:${depositNum}`,
           context: {
             customerName: job.customerName,
-            amountLabel: formatNaira(paidNow),
-            balanceLabel: formatNaira(computeBalance(priceNum, depositNum)),
+            amountLabel: formatNaira(paidNow, currency),
+            balanceLabel: formatNaira(computeBalance(priceNum, depositNum), currency),
           },
           actions: [
             {
@@ -242,8 +244,10 @@ const JobEditScreen: React.FC = () => {
           ],
         });
       }
+      return true;
     } catch (error) {
       Alert.alert('Error', 'Could not update job. Please try again.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -444,13 +448,13 @@ const JobEditScreen: React.FC = () => {
           {/* Payment */}
           <View style={styles.formSection}>
             <Text style={styles.formSectionTitle}>Payment</Text>
-            <InputField label="Total price (₦)" value={price} onChangeText={setPrice} placeholder="e.g. 45000" keyboardType="numeric" />
-            <InputField label="Deposit paid (₦)" value={deposit} onChangeText={setDeposit} placeholder="e.g. 20000" keyboardType="numeric" />
+            <InputField label={`Total price (${currency})`} value={price} onChangeText={setPrice} placeholder="e.g. 45000" keyboardType="numeric" />
+            <InputField label={`Deposit paid (${currency})`} value={deposit} onChangeText={setDeposit} placeholder="e.g. 20000" keyboardType="numeric" />
             {parseNaira(price) > 0 && (
               <View style={styles.balanceRow}>
                 <Text style={styles.balanceLabel}>Balance left to collect</Text>
                 <Text style={[styles.balanceValue, balance > 0 && { color: Colors.overdue }]}>
-                  {formatNaira(balance)}
+                  {formatNaira(balance, currency)}
                 </Text>
               </View>
             )}
@@ -471,7 +475,7 @@ const JobEditScreen: React.FC = () => {
           </View>
 
         </ScrollView>
-        <PrimaryBar label="Save changes" onPress={handleSave} loading={loading} icon="checkmark" />
+        <PrimaryBar label="Save changes" onPress={() => void handleSave()} loading={loading} icon="checkmark" />
         <OptionsSheet
           visible={photoOptionsOpen}
           onClose={() => setPhotoOptionsOpen(false)}

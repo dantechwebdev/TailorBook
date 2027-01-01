@@ -74,14 +74,17 @@ const CustomerCreateScreen: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const saveRef = React.useRef<(stay: boolean) => Promise<boolean>>(async () => false);
   const { allowLeave } = useUnsavedGuard(
     navigation,
     () => !!(name.trim() || phone.trim() || notes.trim()),
-    async () => { await saveRef.current(); return true; },
+    () => saveRef.current(true),
   );
-  const handleSave = async () => {
-    if (!validate()) return;
+  // stay=true is the unsaved-guard "Save first": persist only, no
+  // navigation — the guard replays the leave action once. Returning
+  // false (validation) keeps the tailor on this form.
+  const handleSave = async (stay = false): Promise<boolean> => {
+    if (!validate()) return false;
     setLoading(true);
     try {
       const customer = await addCustomer({
@@ -91,6 +94,7 @@ const CustomerCreateScreen: React.FC = () => {
         avatar: getAvatarColor(name.trim()),
       });
 
+      if (stay) return true;
       allowLeave();
       navigation.navigate('CustomerDetail', { customerId: customer.id });
       showSuccessMoment({
@@ -113,8 +117,10 @@ const CustomerCreateScreen: React.FC = () => {
           },
         ],
       });
+      return true;
     } catch (error) {
       Alert.alert('Error', 'Could not save customer. Please try again.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -205,7 +211,7 @@ const CustomerCreateScreen: React.FC = () => {
             After saving, you can start their first order straight away.
           </Text>
         </ScrollView>
-        <PrimaryBar label="Save customer" onPress={handleSave} loading={loading} icon="checkmark" />
+        <PrimaryBar label="Save customer" onPress={() => void handleSave()} loading={loading} icon="checkmark" />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

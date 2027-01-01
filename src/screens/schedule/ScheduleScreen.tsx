@@ -130,7 +130,8 @@ const WeekStrip: React.FC<{
 
 const ScheduleScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { jobs } = useStore();
+  const { jobs, settings } = useStore();
+  const currency = settings?.currency || '₦';
   const { colors: C, shadow} = useTheme();
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
 
@@ -162,7 +163,7 @@ const ScheduleScreen: React.FC = () => {
         </View>
         <View style={styles.jobCardMeta}>
           <Text style={styles.jobCardDelivery}>{getDeliveryLabel(job)}</Text>
-          {job.balance > 0 && <Text style={styles.jobCardBalance}>{formatNaira(job.balance)} due</Text>}
+          {job.balance > 0 && <Text style={styles.jobCardBalance}>{formatNaira(job.balance, currency)} due</Text>}
         </View>
       </View>
     </TouchableOpacity>

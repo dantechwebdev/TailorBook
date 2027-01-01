@@ -72,15 +72,15 @@ const CustomerEditScreen: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const saveRef = React.useRef<() => Promise<void>>(async () => {});
+  const saveRef = React.useRef<(stay: boolean) => Promise<boolean>>(async () => false);
   const { allowLeave } = useUnsavedGuard(
     navigation,
     () => !!existing && (name !== (existing.name || '') || phone !== (existing.phone || '') || notes !== (existing.notes || '')),
-    async () => { await saveRef.current(); return true; },
+    () => saveRef.current(true),
   );
-  const handleSave = async () => {
-    if (!existing) return;
-    if (!validate()) return;
+  const handleSave = async (stay = false): Promise<boolean> => {
+    if (!existing) return false;
+    if (!validate()) return false;
 
     setLoading(true);
     try {
@@ -90,10 +90,14 @@ const CustomerEditScreen: React.FC = () => {
         phone: phone.trim(),
         notes: notes.trim() || undefined,
       });
-      allowLeave();
-      navigation.goBack();
+      if (!stay) {
+        allowLeave();
+        navigation.goBack();
+      }
+      return true;
     } catch (error) {
       Alert.alert('Error', 'Could not update customer. Please try again.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -171,7 +175,7 @@ const CustomerEditScreen: React.FC = () => {
           </View>
 
         </ScrollView>
-        <PrimaryBar label="Save changes" onPress={handleSave} loading={loading} icon="checkmark" />
+        <PrimaryBar label="Save changes" onPress={() => void handleSave()} loading={loading} icon="checkmark" />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

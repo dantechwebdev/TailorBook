@@ -10,7 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
-import { computeBalance } from '../../../utils/money';
+import { computeBalance, formatMoney as formatNaira } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { OrderDraft } from './index';
 import { useStore } from '../../../context/store';
@@ -29,13 +29,10 @@ const DEPOSIT_PCTS = [
   { label: 'None', pct: 0 },
 ];
 
-function formatNaira(n: number): string {
-  return '₦' + n.toLocaleString('en-NG');
-}
-
 const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
   const { colors: Colors, shadow, isDark } = useTheme();
-  const { jobs } = useStore();
+  const { jobs, settings } = useStore();
+  const currency = settings?.currency || '₦';
   const quickPrices = suggestedPrices(jobs, draft.outfitType);
   const garmentMedian = medianPriceForGarment(jobs, draft.outfitType);
   const [priceStr, setPriceStr] = useState(draft.price || '');
@@ -237,7 +234,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
           <Text style={styles.question}>Set the price</Text>
           <Text style={styles.subtitle}>
           {garmentMedian
-            ? `Your usual ${draft.outfitType} price is around ${formatNaira(garmentMedian)}`
+            ? `Your usual ${draft.outfitType} price is around ${formatNaira(garmentMedian, currency)}`
             : `How much does this ${draft.outfitType || 'job'} cost?`}
         </Text>
         </View>
@@ -255,7 +252,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
               ]}
             >
               <Text style={[styles.priceChipText, price === p && styles.priceChipTextSelected]}>
-                {formatNaira(p)}
+                {formatNaira(p, currency)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -263,9 +260,9 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
 
         {/* ─── Price Input ─── */}
         <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Total Price (₦) *</Text>
+          <Text style={styles.inputLabel}>Total Price ({currency}) *</Text>
           <View style={styles.nairaInputWrap}>
-            <Text style={styles.nairaSign}>₦</Text>
+            <Text style={styles.nairaSign}>{currency}</Text>
             <TextInput
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
@@ -301,7 +298,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
                       {d.label}
                     </Text>
                     <Text style={[styles.pctAmount, isSelected && styles.pctAmountSelected]}>
-                      {d.pct > 0 ? formatNaira(dep) : 'No deposit'}
+                      {d.pct > 0 ? formatNaira(dep, currency) : 'No deposit'}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -309,9 +306,9 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Deposit Amount (₦)</Text>
+              <Text style={styles.inputLabel}>Deposit Amount ({currency})</Text>
               <View style={styles.nairaInputWrap}>
-                <Text style={styles.nairaSign}>₦</Text>
+                <Text style={styles.nairaSign}>{currency}</Text>
                 <TextInput
           keyboardAppearance={isDark ? 'dark' : 'light'}
           selectionColor={Colors.primary}
@@ -329,12 +326,12 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
             <View style={styles.balanceSummary}>
               <View style={styles.balanceRow}>
                 <Text style={styles.balanceLabel}>Total</Text>
-                <Text style={styles.balanceValue}>{formatNaira(price)}</Text>
+                <Text style={styles.balanceValue}>{formatNaira(price, currency)}</Text>
               </View>
               <View style={styles.balanceRow}>
                 <Text style={styles.balanceLabel}>Deposit</Text>
                 <Text style={[styles.balanceValue, { color: Colors.ready }]}>
-                  {formatNaira(deposit)}
+                  {formatNaira(deposit, currency)}
                 </Text>
               </View>
               <View style={[styles.balanceRow, styles.balanceTotalRow]}>
@@ -345,7 +342,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
                     { color: balance > 0 ? Colors.overdue : Colors.ready },
                   ]}
                 >
-                  {formatNaira(balance)}
+                  {formatNaira(balance, currency)}
                 </Text>
               </View>
             </View>

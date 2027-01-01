@@ -425,6 +425,9 @@ export interface JobImage {
   remoteKey?: string;
   caption?: string;
   sourceConceptId?: string; // If saved from a Studio concept, links back to it
+  /** The job's one locked chosen design (see approvalLogic). */
+  isApproved?: boolean;
+  approvedAt?: string | null;
   createdAt: string;
   updatedAt?: string;
   deletedAt?: string | null;

@@ -58,3 +58,26 @@ test('status validation and progress', () => {
   assert.equal(statusProgress('Delivered'), 1);
   assert.ok(statusProgress('Sewing') > 0 && statusProgress('Sewing') < 1);
 });
+
+const { formatMoney, parseMoneyAmount } = require('../test-dist/src/utils/money.js');
+
+test('formatMoney honours the chosen currency everywhere', () => {
+  assert.equal(formatMoney(12500), '₦12,500');
+  assert.equal(formatMoney(12500, '₦'), '₦12,500');
+  assert.equal(formatMoney(12500, '$'), '$12,500');
+  assert.equal(formatMoney(12500, 'GH₵'), 'GH₵12,500');
+  assert.equal(formatMoney(12500, 'KSh'), 'KSh 12,500');
+  assert.equal(formatMoney(0, '£'), '£0');
+  assert.equal(formatMoney(-5000, '€'), '-€5,000');
+  assert.equal(formatMoney(12500.5, '$'), '$12,500.5');
+  assert.equal(formatMoney(NaN, '$'), '$0');
+  assert.equal(formatMoney(100, ''), '₦100');
+});
+
+test('parseMoneyAmount tolerates any currency symbol', () => {
+  assert.equal(parseMoneyAmount('₦45,000'), 45000);
+  assert.equal(parseMoneyAmount('$1,250.50'), 1250.5);
+  assert.equal(parseMoneyAmount('KSh 9000'), 9000);
+  assert.equal(parseMoneyAmount(''), 0);
+  assert.equal(parseMoneyAmount('abc'), 0);
+});

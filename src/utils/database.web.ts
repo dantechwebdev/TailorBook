@@ -12,6 +12,12 @@ import {
   splitSettings,
   touchesProfileSettings,
 } from '../services/sync/syncLogic';
+import {
+  applyApproval,
+  applyUnapprove,
+  changedJobImages,
+  sortJobImages,
+} from '../services/studio/approvalLogic';
 
 // Web mirror of database.ts: same records, same soft deletes, same outbox.
 // One localStorage write per mutation is the web equivalent of the native
@@ -469,9 +475,35 @@ export async function deleteScratchNote(id: string): Promise<void> {
 
 export async function getJobImages(jobId: string): Promise<JobImage[]> {
   const db = load();
-  return liveOnly(db.jobImages || [])
-    .filter((i) => i.jobId === jobId)
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return sortJobImages(
+    liveOnly(db.jobImages || []).filter((i) => i.jobId === jobId)
+  );
+}
+
+function writeJobImageApproval(
+  jobId: string,
+  next: (images: JobImage[], now: string) => JobImage[]
+): JobImage[] {
+  const db = load();
+  const before = liveOnly(db.jobImages || []).filter((i) => i.jobId === jobId);
+  const after = next(before, nowIso());
+  const afterById = new Map(after.map((img) => [img.id, img]));
+  db.jobImages = (db.jobImages || []).map((img) => afterById.get(img.id) ?? img);
+  for (const img of changedJobImages(before, after)) {
+    queue(db, 'job_images', img.id, 'update', img);
+  }
+  save(db);
+  return after;
+}
+
+/** Lock `imageId` as the job's one approved design (replaces previous). */
+export async function setApprovedJobImage(jobId: string, imageId: string): Promise<JobImage[]> {
+  return writeJobImageApproval(jobId, (images, now) => applyApproval(images, imageId, now));
+}
+
+/** Remove approval; the picture stays on the job as a plain concept. */
+export async function clearApprovedJobImage(jobId: string, imageId: string): Promise<JobImage[]> {
+  return writeJobImageApproval(jobId, (images, now) => applyUnapprove(images, imageId, now));
 }
 
 export async function addJobImage(image: JobImage): Promise<void> {

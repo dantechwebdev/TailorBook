@@ -93,3 +93,44 @@ test('scratch reminder tap opens Scratch Pad; drawer shows real version', () => 
   assert.doesNotMatch(drawer, /v1\.0\.2/);
   assert.ok(existsSync('src/navigation/useUnsavedGuard.ts'));
 });
+
+import { createRequire } from 'node:module';
+const requireNav = createRequire(import.meta.url);
+const { runSaveFirst } = requireNav('../test-dist/src/navigation/unsavedGuardLogic.js');
+
+test('save-first leaves exactly once, only after a real save', async () => {
+  let leaves = 0;
+  const dispatch = () => { leaves += 1; };
+  assert.equal(await runSaveFirst(async () => true, dispatch), true);
+  assert.equal(leaves, 1);
+  // Validation failure: stay on the form, no navigation at all.
+  assert.equal(await runSaveFirst(async () => false, dispatch), false);
+  assert.equal(leaves, 1);
+  // Save error: stay, no navigation.
+  assert.equal(await runSaveFirst(async () => { throw new Error('db'); }, dispatch), false);
+  assert.equal(leaves, 1);
+});
+
+test('guard save handlers persist without navigating themselves', () => {
+  for (const f of [
+    'src/screens/customers/CustomerCreateScreen.tsx',
+    'src/screens/customers/CustomerEditScreen.tsx',
+    'src/screens/jobs/JobEditScreen.tsx',
+    'src/screens/measurements/MeasurementFormScreen.tsx',
+  ]) {
+    const src = readFileSync(f, 'utf8');
+    assert.match(src, /saveRef\.current\(true\)/, `${f} guard must save in stay mode`);
+    assert.match(src, /handleSave = async \(stay = false\): Promise<boolean>/, f);
+    assert.doesNotMatch(src, /await saveRef\.current\(\); return true/, f);
+  }
+  const guard = readFileSync('src/navigation/useUnsavedGuard.ts', 'utf8');
+  assert.match(guard, /runSaveFirst\(/);
+});
+
+test('new-job pill never covers expanded job actions', () => {
+  const jobs = readFileSync('src/screens/jobs/JobListScreen.tsx', 'utf8');
+  assert.match(jobs, /\{!expandedId && \(\s*<FloatingPrimary label="New job"/);
+  // Still reachable while expanded, via header options.
+  assert.match(jobs, /\{ label: 'New job', icon: 'add-outline'/);
+  assert.match(jobs, /Adjust delivery/);
+});

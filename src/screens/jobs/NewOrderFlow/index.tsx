@@ -26,6 +26,7 @@ import { showSuccessMoment } from '../../../components/success/SuccessMoment';
 import { buildWhatsAppUrl } from '../../../utils/whatsapp';
 import { formatDeliveryDate } from '../../../utils/helpers';
 import { DeliveryTimeChoice } from '../../../utils/jobModel';
+import { applyDraftPatch } from '../../../utils/garmentLogic';
 
 // ─── Flow State ───────────────────────────────────────────────────────────────
 
@@ -140,7 +141,9 @@ const NewOrderFlow: React.FC = () => {
   );
 
   const updateDraft = (patch: Partial<OrderDraft>) => {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    // Customer/garment changes clear attached measurements so one person's
+    // set can never ride onto another person's job (see garmentLogic).
+    setDraft((prev) => applyDraftPatch(prev, patch));
   };
 
   const goNext = () => {
@@ -252,7 +255,7 @@ const NewOrderFlow: React.FC = () => {
                         icon: 'logo-whatsapp',
                         onPress: () =>
                           Linking.openURL(
-                            buildWhatsAppUrl(job.customerPhone!, 'job_created', job)
+                            buildWhatsAppUrl(job.customerPhone!, 'job_created', job, settings.currency)
                           ).catch(() => {}),
                       }]
                     : []),

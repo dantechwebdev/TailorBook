@@ -5,6 +5,7 @@
 import type { Job, Measurements, StudioConcept, StudioConceptStatus } from '../../types';
 import { deriveFitLanguage } from './fitLanguage';
 import type { StudioBrief, StudioColourRoles, StudioPlacement } from './studioTypes';
+import { buildShareCaption } from './shareLogic';
 
 export type { StudioBrief } from './studioTypes';
 
@@ -271,21 +272,10 @@ export interface WhatsAppCaptionInput {
 }
 
 /**
- * Caption to accompany a design sample sent to the customer. Includes the
- * AI-sample disclaimer so expectations stay honest: it previews the
- * direction, it is not a photo of the finished garment.
+ * Caption to accompany a design sample sent to the customer. Short,
+ * names the customer and garment, and keeps the AI-sample disclaimer
+ * so expectations stay honest. See shareLogic.buildShareCaption.
  */
 export function whatsappCaption(input: WhatsAppCaptionInput = {}): string {
-  const firstName = input.customerName?.trim().split(/\s+/)[0];
-  const greeting = firstName ? `Hello ${firstName}!` : 'Hello!';
-  const outfit = input.outfitType?.trim();
-  const subject = outfit ? `your ${outfit}` : 'your outfit';
-  const signOff = input.shopName?.trim() ? `\n\n— ${input.shopName.trim()}` : '';
-  return (
-    `${greeting} Here is a design sample for ${subject}. ` +
-    `Please take a look and tell me if you love this direction, or what you would like changed ` +
-    `(colour, neckline, sleeves, embroidery…).\n\n` +
-    `Please note: this is an AI-generated sample to preview the design — ` +
-    `the final fabric, fit and finishing may vary slightly from the picture.${signOff}`
-  );
+  return buildShareCaption({ ...input, kind: 'design' });
 }

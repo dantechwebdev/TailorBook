@@ -43,6 +43,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
+import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
 import { aiService } from '../../services/ai/AIService';
 import { aiOrchestrator } from '../../services/ai/AIOrchestrator';
@@ -173,11 +174,11 @@ const FloatingAssistant: React.FC<FloatingAssistantProps> = memo(({ screen, cont
         let hint: string | null = null;
 
         if (screen === 'JobDetail' && context.data) {
-          hint = await aiService.getJobInsight(context.data as any);
+          hint = await aiService.getJobInsight({ ...(context.data as any), currency: useStore.getState().settings?.currency });
         } else if (screen === 'CustomerDetail' && context.data) {
-          hint = await aiService.getCustomerInsight(context.data as any);
+          hint = await aiService.getCustomerInsight({ ...(context.data as any), currency: useStore.getState().settings?.currency });
         } else if (screen === 'BusinessInsights' && context.data) {
-          hint = await aiService.getBusinessInsight(context.data as any);
+          hint = await aiService.getBusinessInsight({ ...(context.data as any), currency: useStore.getState().settings?.currency });
         }
 
         if (hint && mounted) {

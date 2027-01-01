@@ -11,6 +11,11 @@ import {
   splitSettings,
   touchesProfileSettings,
 } from '../services/sync/syncLogic';
+import {
+  applyApproval,
+  applyUnapprove,
+  changedJobImages,
+} from '../services/studio/approvalLogic';
 
 // ─── Database Singleton ────────────────────────────────────────────────────────
 
@@ -303,6 +308,8 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       remoteKey TEXT,
       caption TEXT,
       sourceConceptId TEXT,
+      isApproved INTEGER NOT NULL DEFAULT 0,
+      approvedAt TEXT,
       createdAt TEXT NOT NULL,
       updatedAt TEXT,
       deletedAt TEXT,
@@ -414,6 +421,10 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE job_images ADD COLUMN remoteKey TEXT`,
     `ALTER TABLE job_images ADD COLUMN updatedAt TEXT`,
     `ALTER TABLE job_images ADD COLUMN deletedAt TEXT`,
+    // Approved-design lock: one chosen design per job. Additive;
+    // legacy approved_design rows are backfilled below.
+    `ALTER TABLE job_images ADD COLUMN isApproved INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE job_images ADD COLUMN approvedAt TEXT`,
     `ALTER TABLE studio_concepts ADD COLUMN updatedAt TEXT`,
     `ALTER TABLE studio_concepts ADD COLUMN deletedAt TEXT`,
     `ALTER TABLE studio_chat_messages ADD COLUMN remoteKey TEXT`,
@@ -435,6 +446,35 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       );
     } catch (_) {}
   }
+  // Backfill the approved-design lock for jobs approved before it
+  // existed: newest approved_design row per job becomes the locked
+  // one, older ones step back to plain concepts. Runs only where no
+  // locked row exists yet, so it is safe on every launch.
+  try {
+    const legacy = await database.getAllAsync<{ id: string; jobId: string; createdAt: string }>(
+      `SELECT id, jobId, createdAt FROM job_images
+       WHERE category = 'approved_design' AND deletedAt IS NULL
+         AND jobId NOT IN (
+           SELECT jobId FROM job_images WHERE isApproved = 1 AND deletedAt IS NULL
+         )
+       ORDER BY createdAt DESC`
+    );
+    const seenJobs = new Set<string>();
+    for (const row of legacy) {
+      if (!seenJobs.has(row.jobId)) {
+        seenJobs.add(row.jobId);
+        await database.runAsync(
+          'UPDATE job_images SET isApproved = 1, approvedAt = ? WHERE id = ?',
+          [row.createdAt, row.id]
+        );
+      } else {
+        await database.runAsync(
+          "UPDATE job_images SET category = 'ai_concept' WHERE id = ?",
+          [row.id]
+        );
+      }
+    }
+  } catch (_) {}
   try {
     const seeded = await database.getFirstAsync<{ value: string }>(
       'SELECT value FROM settings WHERE key = ?', [SYNC_SEEDED_KEY]
@@ -998,13 +1038,18 @@ export async function deleteScratchNote(id: string): Promise<void> {
 // production photo, final delivery). Separate from the legacy `photoUris`
 // column on jobs, which continues to work unmodified for existing data.
 
+function normalizeJobImage(row: any): JobImage {
+  return { ...row, isApproved: !!row.isApproved, approvedAt: row.approvedAt ?? null };
+}
+
 export async function getJobImages(jobId: string): Promise<JobImage[]> {
   const database = await getDatabase();
-  return database.getAllAsync<JobImage>(
+  const rows = await database.getAllAsync<any>(
     `SELECT * FROM job_images WHERE jobId = ? AND deletedAt IS NULL
-     ORDER BY createdAt DESC`,
+     ORDER BY isApproved DESC, createdAt DESC`,
     [jobId]
   );
+  return rows.map(normalizeJobImage);
 }
 
 /** Content-hash key for a photo file, hashing the bytes when the file name
@@ -1029,10 +1074,11 @@ export async function addJobImage(image: JobImage): Promise<void> {
   const database = await getDatabase();
   await database.withTransactionAsync(async () => {
     await database.runAsync(
-      `INSERT INTO job_images (id, jobId, category, uri, remoteKey, caption, sourceConceptId, createdAt, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO job_images (id, jobId, category, uri, remoteKey, caption, sourceConceptId, isApproved, approvedAt, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [image.id, image.jobId, image.category, image.uri, remoteKey,
        image.caption ?? null, image.sourceConceptId ?? null,
+       image.isApproved ? 1 : 0, image.approvedAt ?? null,
        image.createdAt, image.updatedAt ?? image.createdAt]
     );
     await appendOutboxForRow(database, 'job_images', image.id, 'create');
@@ -1044,6 +1090,46 @@ export async function deleteJobImage(id: string): Promise<void> {
   await database.withTransactionAsync(async () => {
     await softDeleteWhere(database, 'job_images', 'id = ?', [id], nowIso());
   });
+}
+
+async function writeJobImageApproval(
+  jobId: string,
+  next: (images: JobImage[], now: string) => JobImage[]
+): Promise<JobImage[]> {
+  const database = await getDatabase();
+  let result: JobImage[] = [];
+  await database.withTransactionAsync(async () => {
+    const rows = await database.getAllAsync<any>(
+      'SELECT * FROM job_images WHERE jobId = ? AND deletedAt IS NULL',
+      [jobId]
+    );
+    const before = rows.map(normalizeJobImage);
+    const after = next(before, nowIso());
+    for (const img of changedJobImages(before, after)) {
+      await database.runAsync(
+        `UPDATE job_images
+         SET category = ?, isApproved = ?, approvedAt = ?, updatedAt = ?
+         WHERE id = ?`,
+        [img.category, img.isApproved ? 1 : 0, img.approvedAt ?? null, img.updatedAt ?? nowIso(), img.id]
+      );
+      await appendOutboxForRow(database, 'job_images', img.id, 'update');
+    }
+    result = after;
+  });
+  return result;
+}
+
+/**
+ * Lock `imageId` as the job's one approved design, replacing any
+ * previous approval in the same transaction (outbox included).
+ */
+export async function setApprovedJobImage(jobId: string, imageId: string): Promise<JobImage[]> {
+  return writeJobImageApproval(jobId, (images, now) => applyApproval(images, imageId, now));
+}
+
+/** Remove approval; the picture stays on the job as a plain concept. */
+export async function clearApprovedJobImage(jobId: string, imageId: string): Promise<JobImage[]> {
+  return writeJobImageApproval(jobId, (images, now) => applyUnapprove(images, imageId, now));
 }
 
 // ─── Studio Concept Operations ────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import { Linking } from 'react-native';
 import { Job } from '../types';
+import { formatMoney } from './money';
 
 // ─── WhatsApp Deep-Link System ────────────────────────────────────────────────
 // The app is the BRAIN. WhatsApp is the VOICE.
@@ -36,7 +37,7 @@ export function buildMessageText(
   const outfit = job.outfitType;
   const name = job.customerName.split(' ')[0];
   const date = formatDate(job.deliveryDate);
-  const balance = `${currency}${job.balance.toLocaleString()}`;
+  const balance = formatMoney(job.balance, currency);
 
   switch (type) {
     case 'job_created':

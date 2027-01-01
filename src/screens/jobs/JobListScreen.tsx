@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions, useRoute } from '@react-navigation/native';
@@ -30,10 +30,12 @@ const JobListScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { jobs, settings, saveSettings, updateJob, updateJobStatus } = useStore();
+  const currency = settings?.currency || '₦';
   const { colors: Colors, isDark } = useTheme();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('Pending');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const listRef = useRef<FlatList<Job>>(null);
   const boosts = useMemo(() => activeBoosts(settings.jobBoosts), [settings.jobBoosts]);
 
   useEffect(() => {
@@ -81,6 +83,20 @@ const JobListScreen: React.FC = () => {
   }, [jobs, search, filter]);
 
   const pendingCount = jobs.filter((j) => isPendingJob(j.status)).length;
+
+  // Notification tap: bring the expanded job on screen, not just open it
+  // somewhere down the list.
+  useEffect(() => {
+    const id = route.params?.expandJobId;
+    if (!id) return;
+    const index = visible.findIndex((j) => j.id === id);
+    if (index < 0) return;
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.1 });
+    }, 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params?.expandJobId, visible.length]);
 
   const setBoost = async (job: Job, frequency: BoostFrequency | null) => {
     const next = { ...boosts };
@@ -132,7 +148,7 @@ const JobListScreen: React.FC = () => {
 
         {expanded && (
           <View style={styles.expanded}>
-            <View style={styles.row}><Text style={styles.label}>Balance</Text><Text style={styles.value}>{formatNaira(item.balance)}</Text></View>
+            <View style={styles.row}><Text style={styles.label}>Balance</Text><Text style={styles.value}>{formatNaira(item.balance, currency)}</Text></View>
             {!!item.fabric && <View style={styles.row}><Text style={styles.label}>Fabric</Text><Text style={styles.value}>{item.fabric}</Text></View>}
             {!!item.notes && <Text style={styles.meta}>{item.notes}</Text>}
 
@@ -205,9 +221,10 @@ const JobListScreen: React.FC = () => {
           <Text style={styles.headerTitle} accessibilityRole="header">Jobs</Text>
           <Text style={styles.headerSub}>{pendingCount} pending · in delivery order</Text>
         </View>
-        <OptionsMenu title="Daily morning alert" accessibilityLabel="Daily alert options"
+        <OptionsMenu title="Jobs" accessibilityLabel="Jobs options"
           style={{ marginRight: -Spacing.sm, marginTop: 2 }}
           actions={[
+            { label: 'New job', icon: 'add-outline', onPress: () => navigation.navigate('NewOrderFlow', {}) },
             { label: settings.dailyReminderEnabled === '0' ? 'Turn daily alert on' : 'Turn daily alert off', icon: 'notifications-outline',
               onPress: () => saveSettings({ dailyReminderEnabled: settings.dailyReminderEnabled === '0' ? '1' : '0' }) },
             { label: 'Pause 2 days', icon: 'time-outline', onPress: () => saveSettings({ dailyReminderPauseUntil: pauseUntilFromDays(2) }) },
@@ -226,7 +243,8 @@ const JobListScreen: React.FC = () => {
       <FlatList horizontal showsHorizontalScrollIndicator={false} data={FILTERS}
         keyExtractor={(i) => i} contentContainerStyle={styles.filterList}
         renderItem={({ item }) => <Chip label={item} selected={filter === item} onPress={() => setFilter(item)} />} />
-      <FlatList data={visible} keyExtractor={(i) => i.id} renderItem={renderItem}
+      <FlatList ref={listRef} data={visible} keyExtractor={(i) => i.id} renderItem={renderItem}
+        onScrollToIndexFailed={(info) => listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })}
         contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <EmptyState icon={<JobsIcon size={32} color={Colors.primary} />}
@@ -234,7 +252,12 @@ const JobListScreen: React.FC = () => {
             subtitle={search ? 'Try a different search.' : 'New jobs land here, in delivery order.'}
             action={!search && filter === 'Pending' ? { label: 'New job', onPress: () => navigation.navigate('NewOrderFlow', {}) } : undefined} />
         } />
-      <FloatingPrimary label="New job" onPress={() => navigation.navigate('NewOrderFlow', {})} />
+      {/* Hidden while a job is expanded: the floating pill would sit on
+          top of the Adjust delivery chips. New job stays in the header
+          options above, so nobody is stranded. */}
+      {!expandedId && (
+        <FloatingPrimary label="New job" onPress={() => navigation.navigate('NewOrderFlow', {})} />
+      )}
     </SafeAreaView>
   );
 };

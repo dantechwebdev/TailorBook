@@ -19,6 +19,7 @@
 
 import { AICompletionRequest, AICompletionResponse, AIProvider, AIMessage } from '../../types';
 import { createLogger } from '../../utils/logger';
+import { formatMoney } from '../../utils/money';
 import { aiGatewayClient } from './gateway/AIGatewayClient';
 
 const log = createLogger('AIService');
@@ -132,6 +133,7 @@ class AIService {
     balance: number;
     hasPhoto: boolean;
     hasMeasurements: boolean;
+    currency?: string;
   }): Promise<string | null> {
     if (!this.initialized) await this.initialize();
 
@@ -144,7 +146,7 @@ class AIService {
     if (!hasUrgentInfo) return null;
 
     const messages: AIMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT, timestamp: new Date().toISOString() },
+      { role: 'system', content: systemPrompt(jobContext.currency), timestamp: new Date().toISOString() },
       {
         role: 'user',
         content: buildJobInsightPrompt(jobContext),
@@ -163,6 +165,7 @@ class AIService {
     outstandingBalance: number;
     lastOrderDate: string | null;
     topOutfitType: string | null;
+    currency?: string;
   }): Promise<string | null> {
     if (!this.initialized) await this.initialize();
 
@@ -170,7 +173,7 @@ class AIService {
     if (customerContext.activeJobs === 0 && customerContext.outstandingBalance === 0) return null;
 
     const messages: AIMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT, timestamp: new Date().toISOString() },
+      { role: 'system', content: systemPrompt(customerContext.currency), timestamp: new Date().toISOString() },
       {
         role: 'user',
         content: buildCustomerInsightPrompt(customerContext),
@@ -189,11 +192,12 @@ class AIService {
     completionRate: number;
     topOutfitType: string | null;
     period: string;
+    currency?: string;
   }): Promise<string | null> {
     if (!this.initialized) await this.initialize();
 
     const messages: AIMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT, timestamp: new Date().toISOString() },
+      { role: 'system', content: systemPrompt(businessContext.currency), timestamp: new Date().toISOString() },
       {
         role: 'user',
         content: buildBusinessInsightPrompt(businessContext),
@@ -215,7 +219,7 @@ class AIService {
 
     const systemMessage: AIMessage = {
       role: 'system',
-      content: `${SYSTEM_PROMPT}\n\nThe tailor is currently on: ${screenContext}`,
+      content: `${systemPrompt()}\n\nThe tailor is currently on: ${screenContext}`,
       timestamp: new Date().toISOString(),
     };
 
@@ -239,12 +243,12 @@ class AIService {
 
 // ─── System Prompt ────────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are a calm, intelligent workshop assistant for TailorBook — a business tool used by tailors and fashion designers in Nigeria and Africa.
+const systemPrompt = (currency = '₦') => `You are a calm, intelligent workshop assistant for TailorBook — a business tool used by tailors and fashion designers in Nigeria and Africa.
 
 Your role:
 - Give brief, actionable suggestions (1–2 sentences maximum)
 - Speak like a knowledgeable colleague, not a corporate assistant
-- Use Nigerian currency (₦) when mentioning money
+- Use the shop's currency (${currency}) when mentioning money
 - Never lecture. Never repeat what the tailor already knows.
 - If you have nothing useful to add, say nothing (return empty string)
 - Focus on what the tailor should DO next, not what they already know
@@ -263,12 +267,13 @@ function buildJobInsightPrompt(ctx: {
   balance: number;
   hasPhoto: boolean;
   hasMeasurements: boolean;
+  currency?: string;
 }): string {
   const parts: string[] = [
     `Job: ${ctx.customerName}'s ${ctx.outfitType}`,
     `Status: ${ctx.status}`,
     `Delivery: ${ctx.deliveryDate} (${ctx.daysUntilDue} days from now)`,
-    `Balance: ₦${ctx.balance.toLocaleString()} outstanding`,
+    `Balance: ${formatMoney(ctx.balance, ctx.currency)} outstanding`,
   ];
 
   if (!ctx.hasMeasurements) parts.push('No measurements recorded');
@@ -285,11 +290,12 @@ function buildCustomerInsightPrompt(ctx: {
   outstandingBalance: number;
   lastOrderDate: string | null;
   topOutfitType: string | null;
+  currency?: string;
 }): string {
   return [
     `Customer: ${ctx.name}`,
     `Total jobs: ${ctx.totalJobs}, Active: ${ctx.activeJobs}`,
-    `Outstanding balance: ₦${ctx.outstandingBalance.toLocaleString()}`,
+    `Outstanding balance: ${formatMoney(ctx.outstandingBalance, ctx.currency)}`,
     ctx.lastOrderDate ? `Last order: ${ctx.lastOrderDate}` : 'No previous orders',
     ctx.topOutfitType ? `Most ordered: ${ctx.topOutfitType}` : '',
     '\nGive one brief suggestion about this customer relationship. Focus only on what needs attention.',
@@ -303,11 +309,12 @@ function buildBusinessInsightPrompt(ctx: {
   completionRate: number;
   topOutfitType: string | null;
   period: string;
+  currency?: string;
 }): string {
   return [
     `Period: ${ctx.period}`,
-    `Revenue: ₦${ctx.totalRevenue.toLocaleString()}`,
-    `Outstanding: ₦${ctx.totalOutstanding.toLocaleString()}`,
+    `Revenue: ${formatMoney(ctx.totalRevenue, ctx.currency)}`,
+    `Outstanding: ${formatMoney(ctx.totalOutstanding, ctx.currency)}`,
     `Overdue jobs: ${ctx.overdueCount}`,
     `Completion rate: ${ctx.completionRate}%`,
     ctx.topOutfitType ? `Top seller: ${ctx.topOutfitType}` : '',

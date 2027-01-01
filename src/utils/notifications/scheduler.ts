@@ -1,10 +1,14 @@
 import { Linking, Platform } from 'react-native';
 import {
+  DailyActionCategory,
   JOB_REMINDERS_CHANNEL_ID,
   LEGACY_JOB_REMINDERS_CHANNEL_ID,
+  NotificationTarget,
   TEST_IDENTIFIER_PREFIX,
   buildDateTrigger,
   isTailorBookIdentifier,
+  resolveNotificationTarget,
+  staleDailyCategories,
 } from './reminderLogic';
 
 let Notifications: typeof import('expo-notifications') | null = null;
@@ -140,9 +144,17 @@ export async function requestNotificationPermissions(): Promise<boolean> {
  * hid denial inside a null). Callers get an explicit status.
  * Scheduling with an existing identifier replaces the OS copy.
  */
+export interface NotificationContent {
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  /** expo-notifications category whose action buttons this alert shows. */
+  categoryIdentifier?: string;
+}
+
 export async function scheduleAt(
   identifier: string,
-  content: { title: string; body: string; data?: Record<string, unknown> },
+  content: NotificationContent,
   date: Date
 ): Promise<ScheduleOutcome> {
   if (!Notifications) return { identifier: null, status: 'unsupported' };
@@ -157,6 +169,9 @@ export async function scheduleAt(
         title: content.title,
         body: content.body,
         data: content.data ?? {},
+        ...(content.categoryIdentifier
+          ? { categoryIdentifier: content.categoryIdentifier }
+          : {}),
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.MAX,
         sticky: false,
@@ -212,6 +227,7 @@ export async function cancelAllTailorBookNotifications(): Promise<void> {
 export interface ScheduledEntry {
   identifier: string;
   triggerDateMs: number | null;
+  categoryIdentifier: string | null;
 }
 
 export async function getAllScheduled(): Promise<ScheduledEntry[]> {
@@ -226,7 +242,7 @@ export async function getAllScheduled(): Promise<ScheduledEntry[]> {
     } else if (trigger?.value != null && typeof trigger.value === 'number') {
       triggerDateMs = trigger.value;
     }
-    return { identifier: n.identifier, triggerDateMs };
+    return { identifier: n.identifier, triggerDateMs, categoryIdentifier: (n.content as { categoryIdentifier?: string | null }).categoryIdentifier ?? null };
   });
 }
 
@@ -298,16 +314,46 @@ export async function openExactAlarmSettings(): Promise<void> {
   }
 }
 
-export type NotificationTarget =
-  | { kind: 'job'; jobId: string }
-  | { kind: 'jobs' }
-  | { kind: 'note'; noteId: string };
+export type { NotificationTarget };
 
-function targetFromData(data: any): NotificationTarget | null {
-  if (data?.type === 'job_group') return { kind: 'jobs' };
-  if (data?.jobId) return { kind: 'job', jobId: data.jobId as string };
-  if (data?.noteId) return { kind: 'note', noteId: data.noteId as string };
-  return null;
+/**
+ * Register the daily alert's action-button categories with the OS and
+ * delete stale TailorBook categories (top jobs changed since). Categories
+ * still referenced by a kept scheduled notification are preserved.
+ * Returns false when categories are unsupported (web / API missing) so
+ * callers schedule the plain digest — body tap still opens Jobs — rather
+ * than pointing at a category the OS never registered.
+ */
+export async function syncDailyActionCategories(
+  categories: DailyActionCategory[],
+  keepCategoryIds: string[] = []
+): Promise<boolean> {
+  if (!Notifications) return false;
+  try {
+    for (const category of categories) {
+      await Notifications.setNotificationCategoryAsync(category.categoryId, category.actions);
+    }
+    const existing = await Notifications.getNotificationCategoriesAsync();
+    const keep = [...categories.map((c) => c.categoryId), ...keepCategoryIds];
+    const stale = staleDailyCategories(existing.map((c) => c.identifier), keep);
+    await Promise.all(stale.map((id) => Notifications!.deleteNotificationCategoryAsync(id)));
+    return true;
+  } catch (e) {
+    console.warn('notifications: action categories unsupported here', e);
+    return false;
+  }
+}
+
+function targetFromResponse(response: {
+  actionIdentifier?: string;
+  notification: { request: { content: { data?: Record<string, unknown> } } };
+} | null | undefined): NotificationTarget | null {
+  if (!response || !Notifications) return null;
+  return resolveNotificationTarget(
+    response.notification.request.content.data,
+    response.actionIdentifier,
+    Notifications.DEFAULT_ACTION_IDENTIFIER
+  );
 }
 
 export function addNotificationResponseListener(
@@ -315,7 +361,7 @@ export function addNotificationResponseListener(
 ): { remove: () => void } {
   if (!Notifications) return { remove: () => {} };
   return Notifications.addNotificationResponseReceivedListener((response) => {
-    const target = targetFromData(response.notification.request.content.data);
+    const target = targetFromResponse(response);
     if (target) handler(target);
   });
 }
@@ -331,7 +377,7 @@ export async function getLastNotificationResponse(): Promise<NotificationTarget 
   if (!Notifications) return null;
   try {
     const response = await Notifications.getLastNotificationResponseAsync();
-    return targetFromData(response?.notification.request.content.data);
+    return targetFromResponse(response);
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 import { format, isToday, isPast, isTomorrow, differenceInDays, parseISO } from 'date-fns';
 import { AVATAR_COLORS } from '../constants/theme';
 import { uuidv7 } from '../services/sync/syncLogic';
+import { formatMoney, parseMoneyAmount } from './money';
 
 // ─── ID Generation ─────────────────────────────────────────────────────────────
 // UUIDv7: time-ordered and globally unique, so records created on this phone
@@ -106,15 +107,18 @@ export function addDaysISO(days: number): string {
 
 // ─── Money Helpers ────────────────────────────────────────────────────────────
 
-export function formatNaira(amount: number): string {
-  if (amount === 0) return '₦0';
-  return `₦${amount.toLocaleString('en-NG')}`;
+/**
+ * Money label in the shop's chosen currency. The name is historical —
+ * pass settings.currency; omitting it falls back to naira.
+ */
+export function formatNaira(amount: number, currency?: string): string {
+  return formatMoney(amount, currency);
 }
 
+export { formatMoney };
+
 export function parseNaira(text: string): number {
-  const cleaned = text.replace(/[₦,\s]/g, '');
-  const parsed = parseFloat(cleaned);
-  return isNaN(parsed) ? 0 : parsed;
+  return parseMoneyAmount(text);
 }
 
 // ─── Name Helpers ─────────────────────────────────────────────────────────────

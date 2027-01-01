@@ -25,8 +25,9 @@ import {
   NoteTemplateType, TemplatePayload, InvoicePayload, PriceListPayload, DesignNotePayload,
   defaultInvoice, defaultPriceList, defaultDesignNote, parseTemplatePayload,
   templateTitle, templatePlain, templateBodyHtml, buildTemplatePdfHtml,
-  parseMoneyToKobo, koboToInput, formatNaira, invoiceTotals, TEMPLATE_LABELS,
+  parseMoneyToKobo, koboToInput, formatNaira, invoiceTotals, TEMPLATE_LABELS, designNoteJobCheck,
 } from '../../services/scratch/templates';
+import { createLatestSaver } from '../../services/scratch/autosave';
 
 // Scratch Pad — quick notes for designs.
 // Dashboard of previous notes with one big "Quick scratch" button (no small
@@ -60,11 +61,16 @@ const FONT_SIZES = [
   { label: 'L', px: '21' }, { label: 'XL', px: '26' },
 ];
 
+interface EditorSnapshot {
+  title: string; html: string; plain: string;
+  noteType: NoteTemplateType; payload: TemplatePayload | null;
+}
+
 const ScratchPadScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const {
     scratchNotes, saveScratchNote, updateScratchNote, toggleScratchNote, deleteScratchNote,
-    customers, settings, addJob, addCustomer, jobs,
+    customers, settings, addJob, addCustomer, updateCustomer, jobs,
   } = useStore();
   const { colors: Colors, shadow, isDark } = useTheme();
 
@@ -93,10 +99,33 @@ const ScratchPadScreen: React.FC = () => {
   const [payload, setPayload] = useState<TemplatePayload | null>(null);
   const [editorNonce, setEditorNonce] = useState(0);
   const businessName = settings?.shopName || settings?.tailorName || '';
+  const currency = settings?.currency || '₦';
   const editorRef = useRef<RichEditorHandle>(null);
   const noteIdRef = useRef<string | undefined>(undefined);
-  const dirtyRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autosaveRef = useRef(autosave);
+  autosaveRef.current = autosave;
+  const saveNoteRef = useRef(saveScratchNote);
+  saveNoteRef.current = saveScratchNote;
+  const lastSavedRef = useRef<ScratchNote | undefined>(undefined);
+  // Every edit lands here synchronously; a save always writes the newest
+  // snapshot, so the final keystroke can never be one edit behind.
+  const saverRef = useRef<ReturnType<typeof createLatestSaver<EditorSnapshot>> | null>(null);
+  if (!saverRef.current) {
+    saverRef.current = createLatestSaver<EditorSnapshot>(async (snap) => {
+      if (!snap.title.trim() && !snap.plain.trim()) return;
+      setSaveState('saving');
+      const saved = await saveNoteRef.current({
+        id: noteIdRef.current, title: snap.title.trim(), text: snap.plain.trim(),
+        content: sanitizeHtml(snap.html), noteType: snap.noteType,
+        payload: snap.payload ? JSON.stringify(snap.payload) : undefined,
+      });
+      noteIdRef.current = saved.id;
+      lastSavedRef.current = saved;
+      setSaveState('saved');
+    });
+  }
+  const saver = saverRef.current;
   // Custom reminder pickers
   const [pickDays, setPickDays] = useState(1);
   const [pickHour, setPickHour] = useState(8);
@@ -119,59 +148,62 @@ const ScratchPadScreen: React.FC = () => {
     [scratchNotes, editing],
   );
 
-  const persist = useCallback(async (t: string, h: string, p: string) => {
-    if (!t.trim() && !p.trim()) return undefined;
-    setSaveState('saving');
-    const saved = await saveScratchNote({
-      id: noteIdRef.current, title: t.trim(), text: p.trim(), content: sanitizeHtml(h),
-      noteType, payload: payload ? JSON.stringify(payload) : undefined,
-    });
-    noteIdRef.current = saved.id;
-    dirtyRef.current = false;
-    setSaveState('saved');
-    return saved;
-  }, [saveScratchNote, noteType, payload]);
-
-  const scheduleAutosave = useCallback((t: string, h: string, p: string) => {
-    dirtyRef.current = true;
-    if (!autosave) { setSaveState('unsaved'); return; }
+  const recordEdit = useCallback((snap: EditorSnapshot) => {
+    saver.edit(snap);
     setSaveState('unsaved');
+    if (!autosaveRef.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => { void persist(t, h, p); }, 900);
-  }, [autosave, persist]);
+    // The timer saves whatever is newest when it fires — never a stale copy.
+    saveTimer.current = setTimeout(() => { void saver.flush(); }, 900);
+  }, [saver]);
 
-  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+  /** Flush the newest snapshot now; returns the saved note when there is one. */
+  const persist = useCallback(async (): Promise<ScratchNote | undefined> => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    const snap = saver.latest();
+    if (!snap || (!snap.title.trim() && !snap.plain.trim())) return undefined;
+    await saver.flush();
+    return lastSavedRef.current;
+  }, [saver]);
+
+  useEffect(() => () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    // Leaving the screen entirely must not strand a pending final edit.
+    void saver.flush();
+  }, [saver]);
 
   const openTemplate = (type: NoteTemplateType) => {
     setTemplateOpen(false);
     if (type === 'note') { openEditor(null); return; }
     const p = type === 'invoice' ? defaultInvoice(businessName)
       : type === 'price_list' ? defaultPriceList(businessName) : defaultDesignNote();
-    noteIdRef.current = undefined; dirtyRef.current = false;
+    noteIdRef.current = undefined; lastSavedRef.current = undefined;
+    const t = templateTitle(type, p);
+    const h = templateBodyHtml(type, p, currency);
+    const pl = templatePlain(type, p, currency);
+    saver.reset({ title: t, html: h, plain: pl, noteType: type, payload: p });
     setNoteType(type); setPayload(p);
-    setTitle(templateTitle(type, p));
-    setHtml(templateBodyHtml(type, p)); setPlain(templatePlain(type, p));
+    setTitle(t); setHtml(h); setPlain(pl);
     setSaveState('unsaved'); setEditorNonce(n => n + 1); setEditing('new');
   };
   const updatePayload = (p: TemplatePayload) => {
     setPayload(p);
-    const t = templateTitle(noteType, p); const h = templateBodyHtml(noteType, p); const pl = templatePlain(noteType, p);
+    const t = templateTitle(noteType, p);
+    const h = templateBodyHtml(noteType, p, currency);
+    const pl = templatePlain(noteType, p, currency);
     setTitle(t); setHtml(h); setPlain(pl); setEditorNonce(n => n + 1);
-    dirtyRef.current = true;
-    if (autosave) {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => { void persist(t, h, pl); }, 900);
-    } else setSaveState('unsaved');
+    recordEdit({ title: t, html: h, plain: pl, noteType, payload: p });
   };
   const openEditor = (note: ScratchNote | null) => {
-    setNoteType((note?.noteType as NoteTemplateType) || 'note');
-    setPayload(note ? parseTemplatePayload(note.noteType, note.payload) : null);
-    noteIdRef.current = note?.id;
-    dirtyRef.current = false;
-    setTitle(note?.title || '');
+    const type = (note?.noteType as NoteTemplateType) || 'note';
+    const p = note ? parseTemplatePayload(note.noteType, note.payload) : null;
     const body = note ? noteHtml(note.content, note.text) : '';
-    setHtml(body);
-    setPlain(note ? htmlToPlain(body) || note.text : '');
+    const pl = note ? htmlToPlain(body) || note.text : '';
+    noteIdRef.current = note?.id;
+    lastSavedRef.current = note ?? undefined;
+    saver.reset({ title: note?.title || '', html: body, plain: pl, noteType: type, payload: p });
+    setNoteType(type); setPayload(p);
+    setTitle(note?.title || ''); setHtml(body); setPlain(pl);
     setSaveState(note ? 'saved' : 'idle');
     setEditing(note ?? 'new');
     setTimeout(() => editorRef.current?.focus(), 450);
@@ -179,14 +211,19 @@ const ScratchPadScreen: React.FC = () => {
 
   const closeEditor = async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    const empty = !title.trim() && !plain.trim();
+    const snap = saver.latest();
+    const empty = !snap || (!snap.title.trim() && !snap.plain.trim());
     if (empty) {
       // No clutter: an empty scratch never becomes a note.
+      saver.reset();
       if (noteIdRef.current) await deleteScratchNote(noteIdRef.current);
-    } else if (dirtyRef.current) {
-      await persist(title, html, plain);
+    } else {
+      // Always flush on close: the final edit persists even if the
+      // autosave timer had not fired yet (or autosave is off).
+      await saver.flush();
     }
     noteIdRef.current = undefined;
+    lastSavedRef.current = undefined;
     setEditing(null);
     setMenuOpen(false);
   };
@@ -194,30 +231,44 @@ const ScratchPadScreen: React.FC = () => {
   const handleChange = (h: string, p: string) => {
     setHtml(h);
     setPlain(p);
-    scheduleAutosave(title, h, p);
+    const base = saver.latest();
+    recordEdit({
+      title: base?.title ?? title, html: h, plain: p,
+      noteType: base?.noteType ?? noteType, payload: base?.payload ?? payload,
+    });
   };
 
   const handleTitle = (t: string) => {
     setTitle(t);
-    scheduleAutosave(t, html, plain);
+    const base = saver.latest();
+    recordEdit({
+      title: t, html: base?.html ?? html, plain: base?.plain ?? plain,
+      noteType: base?.noteType ?? noteType, payload: base?.payload ?? payload,
+    });
   };
 
   const saveNow = async () => {
     setMenuOpen(false);
-    if (!title.trim() && !plain.trim()) {
+    const snap = saver.latest();
+    if (!snap || (!snap.title.trim() && !snap.plain.trim())) {
       Alert.alert('Nothing to save yet', 'Write a few words first, then save.');
       return;
     }
-    await persist(title, html, plain);
+    await persist();
   };
 
   const saveAsCopy = async () => {
     setMenuOpen(false);
-    if (!title.trim() && !plain.trim()) return;
+    const snap = saver.latest();
+    if (!snap || (!snap.title.trim() && !snap.plain.trim())) return;
     const copy = await saveScratchNote({
-      title: `${noteTitle(title, plain)} (copy)`, text: plain.trim(), content: sanitizeHtml(html),
+      title: `${noteTitle(snap.title, snap.plain)} (copy)`, text: snap.plain.trim(),
+      content: sanitizeHtml(snap.html), noteType: snap.noteType,
+      payload: snap.payload ? JSON.stringify(snap.payload) : undefined,
     });
     noteIdRef.current = copy.id;
+    lastSavedRef.current = copy;
+    saver.reset({ ...snap, title: copy.title || '' });
     setTitle(copy.title || '');
     setSaveState('saved');
     Alert.alert('Saved as a copy', 'You are now editing the copy. The first note is unchanged.');
@@ -225,34 +276,40 @@ const ScratchPadScreen: React.FC = () => {
 
   const newNote = async () => {
     setMenuOpen(false);
-    if (dirtyRef.current && (title.trim() || plain.trim())) await persist(title, html, plain);
+    await persist();
     openEditor(null);
   };
 
   const sharePdf = async () => {
     setMenuOpen(false);
-    if (!title.trim() && !plain.trim()) {
+    const snap = saver.latest();
+    const snapTitle = snap?.title ?? title;
+    const snapPlain = snap?.plain ?? plain;
+    const snapHtml = snap?.html ?? html;
+    const snapPayload = snap?.payload ?? payload;
+    const snapType = snap?.noteType ?? noteType;
+    if (!snapTitle.trim() && !snapPlain.trim()) {
       Alert.alert('Nothing to share yet', 'Write a few words first.');
       return;
     }
-    const name = noteTitle(title, plain);
+    const name = noteTitle(snapTitle, snapPlain);
     const dateLabel = new Date().toLocaleDateString('en-NG', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     });
     try {
       if (Platform.OS === 'web') {
-        await Print.printAsync({ html: payload && noteType !== 'note' ? buildTemplatePdfHtml(noteType, payload, dateLabel) : buildPdfHtml(name, dateLabel, html) });
+        await Print.printAsync({ html: snapPayload && snapType !== 'note' ? buildTemplatePdfHtml(snapType, snapPayload, dateLabel, currency) : buildPdfHtml(name, dateLabel, snapHtml) });
         return;
       }
-      const { uri } = await Print.printToFileAsync({ html: payload && noteType !== 'note' ? buildTemplatePdfHtml(noteType, payload, dateLabel) : buildPdfHtml(name, dateLabel, html) });
+      const { uri } = await Print.printToFileAsync({ html: snapPayload && snapType !== 'note' ? buildTemplatePdfHtml(snapType, snapPayload, dateLabel, currency) : buildPdfHtml(name, dateLabel, snapHtml) });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: 'application/pdf', dialogTitle: pdfFileName(name), UTI: 'com.adobe.pdf',
         });
       } else {
-        await Share.share({ message: `${name}\n\n${plain}` });
+        await Share.share({ message: `${name}\n\n${snapPlain}` });
       }
-      if (noteType === 'invoice') {
+      if (snapType === 'invoice') {
         showSuccessMoment({
           kind: 'invoice_sent',
           seed: `${name}:${Date.now()}`,
@@ -279,8 +336,11 @@ const ScratchPadScreen: React.FC = () => {
       {
         text: 'Delete', style: 'destructive',
         onPress: async () => {
+          if (saveTimer.current) clearTimeout(saveTimer.current);
+          saver.reset();
           if (noteIdRef.current) await deleteScratchNote(noteIdRef.current);
           noteIdRef.current = undefined;
+          lastSavedRef.current = undefined;
           setEditing(null);
         },
       },
@@ -289,16 +349,15 @@ const ScratchPadScreen: React.FC = () => {
 
   const applyReminder = async (date: Date | null) => {
     // Reminder needs a saved note to attach to.
-    let note = currentNote;
-    if (!note) {
-      if (!title.trim() && !plain.trim()) {
-        Alert.alert('Write the note first', 'Add a few words, then set the reminder.');
-        return;
-      }
-      note = await persist(title, html, plain);
+    const snap = saver.latest();
+    if (!snap || (!snap.title.trim() && !snap.plain.trim())) {
+      Alert.alert('Write the note first', 'Add a few words, then set the reminder.');
+      return;
     }
+    // Flush first so the reminder attaches to the newest saved note.
+    const note = (await persist()) ?? currentNote;
     if (!note) return;
-    const fresh = { ...note, title: title.trim(), text: plain.trim(), content: sanitizeHtml(html) };
+    const fresh = { ...note, title: snap.title.trim(), text: snap.plain.trim(), content: sanitizeHtml(snap.html) };
     await updateScratchNote(fresh, date);
     setReminderOpen(false);
     setReminderFor(null);
@@ -642,7 +701,7 @@ const ScratchPadScreen: React.FC = () => {
               { label: 'Share as PDF', icon: 'share-outline', onPress: sharePdf },
               { label: currentNote?.reminderAt ? 'Change reminder' : 'Remind me', hint: currentNote?.reminderAt ? reminderLabel(currentNote.reminderAt) : undefined, icon: 'notifications-outline', onPress: () => { setReminderFor(null); setReminderOpen(true); } },
               { label: 'Save now', hint: autosave ? 'Also saves itself as you write' : undefined, icon: 'checkmark', onPress: saveNow },
-              { label: 'Save by itself as I write', icon: 'time-outline', selected: autosave, onPress: () => setAutosave((v) => !v) },
+              { label: 'Save by itself as I write', icon: 'time-outline', selected: autosave, onPress: () => { const next = !autosave; setAutosave(next); if (next) void saver.flush(); } },
               { label: 'Save as a copy', icon: 'copy-outline', onPress: saveAsCopy },
               { label: 'New note', icon: 'create-outline', onPress: newNote },
               { label: 'Delete note', icon: 'trash-outline', destructive: true, onPress: deleteCurrent },
@@ -670,7 +729,7 @@ const ScratchPadScreen: React.FC = () => {
 
 
         {payload && noteType !== 'note' && (
-          <ScrollView style={{maxHeight: 340}} contentContainerStyle={{paddingHorizontal:18,paddingBottom:12}} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{maxHeight: noteType === 'design_note' ? 500 : 340}} contentContainerStyle={{paddingHorizontal:18,paddingBottom:12}} keyboardShouldPersistTaps="handled">
             {noteType === 'invoice' && (() => { const inv = payload as InvoicePayload; const tot = invoiceTotals(inv); const setInv = (patch: Partial<InvoicePayload>) => updatePayload({...inv,...patch}); return (<>
               <View style={styles.presetGrid}>
                 {(['invoice','receipt'] as const).map(k=>(
@@ -683,43 +742,77 @@ const ScratchPadScreen: React.FC = () => {
               {inv.items.map((row,i)=>(
                 <View key={i} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
                   <TextInput style={[styles.linkInput,{flex:1}]} value={row.description} onChangeText={v=>setInv({items:inv.items.map((r,j)=>j===i?{...r,description:v}:r)})} placeholder="What for? e.g. Sewing" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Item ${i+1}`} />
-                  <TextInput style={[styles.linkInput,{width:96}]} value={koboToInput(row.amountKobo)} onChangeText={v=>setInv({items:inv.items.map((r,j)=>j===i?{...r,amountKobo:parseMoneyToKobo(v)}:r)})} placeholder="₦0" keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Amount ${i+1}`} />
+                  <TextInput style={[styles.linkInput,{width:96}]} value={koboToInput(row.amountKobo)} onChangeText={v=>setInv({items:inv.items.map((r,j)=>j===i?{...r,amountKobo:parseMoneyToKobo(v)}:r)})} placeholder={`${currency}0`} keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Amount ${i+1}`} />
                   <TouchableOpacity style={styles.iconBtn} onPress={()=>setInv({items:inv.items.filter((_,j)=>j!==i)})} accessibilityLabel={`Remove item ${i+1}`}><SvgIcon name="trash-outline" size={20} color={Colors.textSecondary} /></TouchableOpacity>
                 </View>))}
               <TouchableOpacity style={styles.plainBtn} onPress={()=>setInv({items:[...inv.items,{description:'',amountKobo:0}]})} accessibilityRole="button" accessibilityLabel="Add item"><Text style={[styles.plainBtnText,{color:Colors.primary}]}>Add item</Text></TouchableOpacity>
-              <TextInput style={styles.linkInput} value={koboToInput(inv.depositKobo)} onChangeText={v=>setInv({depositKobo:parseMoneyToKobo(v)})} placeholder={inv.kind==='receipt'?'Amount received ₦':'Deposit paid ₦'} keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Deposit paid" />
-              <Text style={[styles.menuText,{marginTop:8}]}>Total {formatNaira(tot.totalKobo)} · Balance {inv.kind==='receipt'?'remaining':'due'} {formatNaira(tot.balanceKobo)}</Text>
+              <TextInput style={styles.linkInput} value={koboToInput(inv.depositKobo)} onChangeText={v=>setInv({depositKobo:parseMoneyToKobo(v)})} placeholder={inv.kind==='receipt'?`Amount received ${currency}`:`Deposit paid ${currency}`} keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Deposit paid" />
+              <Text style={[styles.menuText,{marginTop:8}]}>Total {formatNaira(tot.totalKobo, currency)} · Balance {inv.kind==='receipt'?'remaining':'due'} {formatNaira(tot.balanceKobo, currency)}</Text>
             </>); })()}
             {noteType === 'price_list' && (() => { const pl = payload as PriceListPayload; const setPl=(patch:Partial<PriceListPayload>)=>updatePayload({...pl,...patch}); return (<>
               {pl.rows.map((row,i)=>(
                 <View key={i} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
                   <TextInput style={[styles.linkInput,{flex:1}]} value={row.description} onChangeText={v=>setPl({rows:pl.rows.map((r,j)=>j===i?{...r,description:v}:r)})} placeholder="Service" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Service ${i+1}`} />
-                  <TextInput style={[styles.linkInput,{width:96}]} value={koboToInput(row.amountKobo)} onChangeText={v=>setPl({rows:pl.rows.map((r,j)=>j===i?{...r,amountKobo:parseMoneyToKobo(v)}:r)})} placeholder="₦0" keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Price ${i+1}`} />
+                  <TextInput style={[styles.linkInput,{width:96}]} value={koboToInput(row.amountKobo)} onChangeText={v=>setPl({rows:pl.rows.map((r,j)=>j===i?{...r,amountKobo:parseMoneyToKobo(v)}:r)})} placeholder={`${currency}0`} keyboardType="numeric" placeholderTextColor={Colors.textTertiary} accessibilityLabel={`Price ${i+1}`} />
                   <TouchableOpacity style={styles.iconBtn} onPress={()=>setPl({rows:pl.rows.filter((_,j)=>j!==i)})} accessibilityLabel={`Remove service ${i+1}`}><SvgIcon name="trash-outline" size={20} color={Colors.textSecondary} /></TouchableOpacity>
                 </View>))}
               <TouchableOpacity style={styles.plainBtn} onPress={()=>setPl({rows:[...pl.rows,{description:'',amountKobo:0}]})} accessibilityRole="button" accessibilityLabel="Add service"><Text style={[styles.plainBtnText,{color:Colors.primary}]}>Add service</Text></TouchableOpacity>
             </>); })()}
-            {noteType === 'design_note' && (() => { const d = payload as DesignNotePayload; const setD=(patch:Partial<DesignNotePayload>)=>updatePayload({...d,...patch}); return (<>
+            {noteType === 'design_note' && (() => { const d = payload as DesignNotePayload; const setD=(patch:Partial<DesignNotePayload>)=>updatePayload({...d,...patch});
+              const matched = customers.find(c=>c.id===d.customerId) || customers.find(c=>c.name.toLowerCase()===d.customerName.trim().toLowerCase());
+              const check = designNoteJobCheck(d, matched);
+              const openJob = async (jobId: string) => {
+                await persist();
+                navigation.navigate('MainTabs', { screen: 'JobsStack', params: { screen: 'JobDetail', params: { jobId } } });
+              };
+              return (<>
               <TextInput style={styles.linkInput} value={d.customerName} onChangeText={v=>setD({customerName:v})} placeholder="Customer name" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Customer name" />
               <View style={styles.presetGrid}>{customers.slice(0,8).map(c=>(
-                <TouchableOpacity key={c.id} style={styles.presetChip} onPress={()=>setD({customerName:c.name,customerId:c.id})} accessibilityRole="button" accessibilityLabel={`Customer ${c.name}`}><Text style={styles.presetText}>{c.name}</Text></TouchableOpacity>))}</View>
+                <TouchableOpacity key={c.id} style={styles.presetChip} onPress={()=>setD({customerName:c.name,customerId:c.id,customerPhone:c.phone||d.customerPhone||''})} accessibilityRole="button" accessibilityLabel={`Customer ${c.name}`}><Text style={styles.presetText}>{c.name}</Text></TouchableOpacity>))}</View>
+              <TextInput style={styles.linkInput} value={d.customerPhone || ''} onChangeText={v=>setD({customerPhone:v})} placeholder="Customer phone e.g. 0803 123 4567" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Customer phone number" keyboardType="phone-pad" autoComplete="tel" />
               <TextInput style={styles.linkInput} value={d.outfit} onChangeText={v=>setD({outfit:v})} placeholder="Outfit e.g. Senator" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Outfit" />
               <TextInput style={styles.linkInput} value={d.fabric} onChangeText={v=>setD({fabric:v})} placeholder="Fabric e.g. ankara" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Fabric" />
+              <View style={{flexDirection:'row',gap:8}}>
+                <TextInput style={[styles.linkInput,{flex:1}]} value={koboToInput(d.priceKobo || 0)} onChangeText={v=>setD({priceKobo:parseMoneyToKobo(v)})} placeholder={`Price ${currency}`} placeholderTextColor={Colors.textTertiary} accessibilityLabel="Price" keyboardType="numeric" />
+                <TextInput style={[styles.linkInput,{flex:1}]} value={koboToInput(d.depositKobo || 0)} onChangeText={v=>setD({depositKobo:parseMoneyToKobo(v)})} placeholder={`Deposit ${currency}`} placeholderTextColor={Colors.textTertiary} accessibilityLabel="Deposit paid" keyboardType="numeric" />
+              </View>
               <TextInput style={styles.linkInput} value={d.deliveryDate} onChangeText={v=>setD({deliveryDate:v})} placeholder="Delivery date e.g. 2027-01-20" placeholderTextColor={Colors.textTertiary} accessibilityLabel="Delivery date" />
               <View style={styles.presetGrid}>{(['cut','sew','fit','finish'] as const).map(k=>(
                 <TouchableOpacity key={k} style={[styles.presetChip,d.checklist[k]&&{backgroundColor:Colors.primary}]} onPress={()=>setD({checklist:{...d.checklist,[k]:!d.checklist[k]}})} accessibilityRole="button" accessibilityLabel={`${k} ${d.checklist[k]?'done':'to do'}`} accessibilityState={{selected:d.checklist[k]}}>
                   <Text style={[styles.presetText, d.checklist[k]&&{color:Colors.onPrimary}]}>{d.checklist[k]?'Done: ':'To do: '}{k}</Text></TouchableOpacity>))}</View>
+              {!d.convertedJobId && !check.ok && (
+                <Text style={[styles.menuText,{marginTop:8}]}>To turn this into a job, add: {check.missing.join(', ')}.</Text>
+              )}
               <TouchableOpacity style={styles.primaryBtn} accessibilityRole="button" accessibilityLabel={d.convertedJobId?'Open job':'Turn into a job'}
                 onPress={async()=>{
-                  if(d.convertedJobId){ Alert.alert('Already a job','This design note is already turned into a job.'); return; }
-                  if(!d.customerName.trim()||!d.outfit.trim()){ Alert.alert('Add customer and outfit','Fill the customer name and outfit first.'); return; }
-                  let customer = customers.find(c=>c.id===d.customerId) || customers.find(c=>c.name.toLowerCase()===d.customerName.trim().toLowerCase());
-                  if(!customer) customer = await addCustomer({name:d.customerName.trim()} as any);
-                  const job = await addJob({customerId:customer.id,customerName:customer.name,outfitType:d.outfit.trim(),fabric:d.fabric.trim()||undefined,style:d.styleNotes.trim()||undefined,deliveryDate:d.deliveryDate.trim()||new Date(Date.now()+7*86400000).toISOString().slice(0,10),deliveryType:'pickup',price:0,deposit:0,balance:0,status:'Pending',notes:d.styleNotes.trim()||undefined} as any);
-                  updatePayload({...d,customerId:customer.id,convertedJobId:job.id});
-                  Alert.alert('Job created',`${d.outfit} for ${customer.name} is now in your jobs.`);
+                  if(d.convertedJobId){ await openJob(d.convertedJobId); return; }
+                  if(!check.ok){
+                    Alert.alert('Not ready to be a job yet', `Add the ${check.missing.join(', ')} first — a job needs a reachable customer and a price.`);
+                    return;
+                  }
+                  let customer = matched;
+                  if(!customer) {
+                    customer = await addCustomer({ name: d.customerName.trim(), phone: check.phone });
+                  } else if (!customer.phone && check.phone) {
+                    await updateCustomer({ ...customer, phone: check.phone });
+                    customer = { ...customer, phone: check.phone };
+                  }
+                  const job = await addJob({
+                    customerId: customer.id, customerName: customer.name, customerPhone: check.phone,
+                    outfitType: d.outfit.trim(), fabric: d.fabric.trim() || undefined,
+                    style: d.styleNotes.trim() || undefined,
+                    deliveryDate: d.deliveryDate.trim() || new Date(Date.now()+7*86400000).toISOString().slice(0,10),
+                    deliveryType: 'pickup', price: check.price, deposit: check.deposit,
+                    balance: check.balance, status: 'Pending',
+                    notes: d.styleNotes.trim() || undefined,
+                  } as any);
+                  updatePayload({...d, customerId: customer.id, customerPhone: check.phone, convertedJobId: job.id});
+                  Alert.alert('Job created', `${d.outfit} for ${customer.name} is now in your jobs.`, [
+                    { text: 'Stay here', style: 'cancel' },
+                    { text: 'Open job', onPress: () => { void openJob(job.id); } },
+                  ]);
                 }}>
-                <Text style={styles.primaryBtnText}>{d.convertedJobId?'Already turned into a job':'Turn into a job'}</Text>
+                <Text style={styles.primaryBtnText}>{d.convertedJobId?'Open job':'Turn into a job'}</Text>
               </TouchableOpacity>
             </>); })()}
           </ScrollView>

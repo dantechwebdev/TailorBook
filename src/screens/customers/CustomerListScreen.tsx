@@ -17,7 +17,8 @@ import { useTheme } from '../../context/ThemeContext';
 
 const CustomerListScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { customers, refreshCustomers, getJobsByCustomer } = useStore();
+  const { customers, refreshCustomers, getJobsByCustomer, settings } = useStore();
+  const currency = settings?.currency || '₦';
   const { colors: C, shadow, isDark } = useTheme();
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -51,7 +52,7 @@ const CustomerListScreen: React.FC = () => {
         onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel={`${item.name}, ${jobs.length} job${jobs.length !== 1 ? 's' : ''}${totalBalance > 0 ? `, ${formatNaira(totalBalance)} outstanding` : ''}`}
+        accessibilityLabel={`${item.name}, ${jobs.length} job${jobs.length !== 1 ? 's' : ''}${totalBalance > 0 ? `, ${formatNaira(totalBalance, currency)} outstanding` : ''}`}
         style={styles.card}
       >
         <Avatar name={item.name} size={46} />
@@ -77,7 +78,7 @@ const CustomerListScreen: React.FC = () => {
             <Text style={styles.countText} numberOfLines={1}>{jobs.length} job{jobs.length !== 1 ? 's' : ''}</Text>
           </View>
           <Text style={[styles.balance, totalBalance <= 0 && styles.slotHidden]} numberOfLines={1}>
-            {totalBalance > 0 ? formatNaira(totalBalance) : '\u00A0'}
+            {totalBalance > 0 ? formatNaira(totalBalance, currency) : '\u00A0'}
           </Text>
           <ChevronRightIcon size={16} color={C.textTertiary} />
         </View>

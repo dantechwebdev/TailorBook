@@ -35,6 +35,7 @@ class GenerateReceiptToolImpl implements IAITool {
 
     const { settings } = useStore.getState();
     const shopName = settings.shopName || settings.tailorName || 'TailorBook';
+    const currency = settings?.currency || '₦';
     const amountPaid = job.price - job.balance;
 
     if (amountPaid <= 0) {
@@ -53,8 +54,8 @@ class GenerateReceiptToolImpl implements IAITool {
       `Customer: ${job.customerName}`,
       `Item: ${job.outfitType}${job.style ? ` — ${job.style}` : ''}`,
       '',
-      `Amount Paid: ${formatNaira(amountPaid)}`,
-      job.balance > 0 ? `Remaining Balance: ${formatNaira(job.balance)}` : `*PAID IN FULL*`,
+      `Amount Paid: ${formatNaira(amountPaid, currency)}`,
+      job.balance > 0 ? `Remaining Balance: ${formatNaira(job.balance, currency)}` : `*PAID IN FULL*`,
       '',
       `Date: ${formatDate(new Date().toISOString())}`,
     ].filter((l): l is string => l !== null);
@@ -64,7 +65,7 @@ class GenerateReceiptToolImpl implements IAITool {
     return {
       success: true,
       summary: job.balance > 0
-        ? `Receipt ready for ${formatNaira(amountPaid)} paid — ${formatNaira(job.balance)} remaining.`
+        ? `Receipt ready for ${formatNaira(amountPaid, currency)} paid — ${formatNaira(job.balance, currency)} remaining.`
         : `Receipt ready — paid in full.`,
       data: { receiptText, amountPaid, hasPayment: true },
     };

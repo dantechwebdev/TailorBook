@@ -127,3 +127,95 @@ test('template payload survives backup round-trip, old backups still parse', () 
   assert.equal(parsed.tables.scratch_notes[0].payload, payload);
 });
 const NOW2 = '2026-12-31T10:00:00.000Z';
+
+const { createLatestSaver } = require('../test-dist/src/services/scratch/autosave.js');
+
+test('autosave writes the newest edit, never one edit behind', async () => {
+  const written = [];
+  const saver = createLatestSaver(async (v) => { written.push(v); });
+  saver.edit({ amount: 100 });
+  saver.edit({ amount: 200 });
+  saver.edit({ amount: 300 });
+  assert.equal(saver.isDirty(), true);
+  // Timer fire / editor close flushes the final edit.
+  assert.equal(await saver.flush(), true);
+  assert.deepEqual(written, [{ amount: 300 }]);
+  assert.equal(saver.isDirty(), false);
+  // Flushing again with nothing new writes nothing.
+  assert.equal(await saver.flush(), true);
+  assert.equal(written.length, 1);
+});
+
+test('an edit landing during a save is persisted before flush resolves', async () => {
+  const written = [];
+  let release;
+  const saver = createLatestSaver(async (v) => {
+    written.push(v);
+    if (written.length === 1) await new Promise((r) => { release = r; });
+  });
+  saver.edit('first');
+  const flushing = saver.flush();
+  saver.edit('final');
+  release();
+  assert.equal(await flushing, true);
+  assert.deepEqual(written, ['first', 'final']);
+  assert.equal(saver.isDirty(), false);
+});
+
+test('a failed save stays dirty and is reported, not looped', async () => {
+  let calls = 0;
+  const saver = createLatestSaver(async () => { calls += 1; throw new Error('disk'); });
+  saver.edit('x');
+  assert.equal(await saver.flush(), false);
+  assert.equal(calls, 1);
+  assert.equal(saver.isDirty(), true);
+  saver.reset();
+  assert.equal(saver.isDirty(), false);
+  assert.equal(await saver.flush(), true);
+});
+
+test('design note cannot become a phoneless or zero-price job', () => {
+  const d = templates.defaultDesignNote();
+  let check = templates.designNoteJobCheck(d);
+  assert.equal(check.ok, false);
+  assert.deepEqual(check.missing,
+    ['customer name', 'customer phone number', 'outfit', 'price']);
+  Object.assign(d, { customerName: 'Funmi', outfit: 'Gown' });
+  check = templates.designNoteJobCheck(d);
+  assert.deepEqual(check.missing, ['customer phone number', 'price']);
+  // Existing customer's saved phone counts; price still required.
+  check = templates.designNoteJobCheck(d, { phone: '08031234567' });
+  assert.deepEqual(check.missing, ['price']);
+  assert.equal(check.phone, '08031234567');
+  d.priceKobo = templates.parseMoneyToKobo('45000');
+  d.depositKobo = templates.parseMoneyToKobo('20000');
+  check = templates.designNoteJobCheck(d, { phone: '08031234567' });
+  assert.equal(check.ok, true);
+  assert.equal(check.price, 45000);
+  assert.equal(check.deposit, 20000);
+  assert.equal(check.balance, 25000);
+  // Deposit can never exceed price.
+  d.depositKobo = templates.parseMoneyToKobo('99999');
+  assert.equal(templates.designNoteJobCheck(d, { phone: '08031234567' }).balance, 0);
+});
+
+test('scratch templates format money in the chosen currency', () => {
+  assert.equal(templates.formatNaira(1250050, '$'), '$12,500.50');
+  assert.equal(templates.formatNaira(500000, 'KSh'), 'KSh 5,000');
+  const inv = { ...templates.defaultInvoice('Ada Styles'), customerName: 'Tunde',
+    items: [{ description: 'Sewing', amountKobo: 4500000 }], depositKobo: 2000000 };
+  assert.match(templates.templatePlain('invoice', inv, '£'), /Total: £45,000/);
+  assert.match(templates.templateBodyHtml('invoice', inv, '£'), /£25,000/);
+  assert.match(templates.buildTemplatePdfHtml('invoice', inv, 'Today', '£'), /£45,000/);
+  assert.equal(templates.parseMoneyToKobo('$12,500'), 1250000);
+});
+
+test('scratch screen flushes on close and opens the converted job', () => {
+  const src = require('node:fs').readFileSync('src/screens/scratchpad/ScratchPadScreen.tsx', 'utf8');
+  assert.match(src, /createLatestSaver/);
+  assert.match(src, /await saver\.flush\(\);/);
+  assert.match(src, /designNoteJobCheck\(d, matched\)/);
+  assert.match(src, /screen: 'JobDetail', params: \{ jobId \}/);
+  assert.doesNotMatch(src, /price:0,deposit:0/);
+  assert.doesNotMatch(src, /Already turned into a job/);
+});

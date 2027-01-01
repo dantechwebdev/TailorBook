@@ -64,7 +64,7 @@ test('destructive actions live in options menus, not standing buttons', () => {
 test('known clutter is gone: studio action grid, home quick links, account wall', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.doesNotMatch(studio, /actionGrid|ActionButton/);
-  assert.match(studio, /Use this design/);
+  assert.match(studio, /Approve design/);
   assert.match(studio, /onLongPress/, 'long-press is a shortcut to sample options');
 
   const home = read('src/screens/home/HomeScreen.tsx');

@@ -30,7 +30,8 @@ function isWithin(dateStr: string, days: number): boolean {
 
 const FinancialsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { jobs, customers } = useStore();
+  const { jobs, customers, settings } = useStore();
+  const currency = settings?.currency || '₦';
   const { colors: Colors, shadow} = useTheme();
   const [period, setPeriod] = useState<Period>('all');
 
@@ -321,7 +322,7 @@ const FinancialsScreen: React.FC = () => {
       <Animated.View style={headerAnim.style}>
         <ScreenHeader
           title="Money"
-          subtitle={`${PERIODS.find((x) => x.key === period)?.label} · ${formatNaira(stats.totalOutstanding)} outstanding`}
+          subtitle={`${PERIODS.find((x) => x.key === period)?.label} · ${formatNaira(stats.totalOutstanding, currency)} outstanding`}
           onBack={() => navigation.navigate('MainTabs')}
           backLabel="Back to home"
           menuTitle="Show money for"
@@ -362,7 +363,7 @@ const FinancialsScreen: React.FC = () => {
         {/* ─── Top Stats — entrance + count-up on figures ─── */}
         <Animated.View style={statsAnim.style}>
         <View style={styles.statsGrid}>
-          <AnimatedStatCard
+          <AnimatedStatCard currency={currency}
             label="Total revenue"
             value={stats.totalRevenue}
             sub={`${stats.jobCount} job${stats.jobCount !== 1 ? 's' : ''}`}
@@ -370,7 +371,7 @@ const FinancialsScreen: React.FC = () => {
             color={Colors.primary}
             styles={styles}
           />
-          <AnimatedStatCard
+          <AnimatedStatCard currency={currency}
             label="Collected"
             value={stats.totalCollected}
             sub={`${stats.deliveredCount} delivered`}
@@ -380,7 +381,7 @@ const FinancialsScreen: React.FC = () => {
           />
         </View>
         <View style={styles.statsGrid}>
-          <AnimatedStatCard
+          <AnimatedStatCard currency={currency}
             label="Outstanding"
             value={stats.totalOutstanding}
             sub={`${customerBalances.length} customer${customerBalances.length !== 1 ? 's' : ''}`}
@@ -388,7 +389,7 @@ const FinancialsScreen: React.FC = () => {
             color={stats.totalOutstanding > 0 ? Colors.overdue : Colors.ready}
             styles={styles}
           />
-          <AnimatedStatCard
+          <AnimatedStatCard currency={currency}
             label="Average job"
             value={stats.avgJobValue}
             sub="per job"
@@ -415,7 +416,7 @@ const FinancialsScreen: React.FC = () => {
                 style={styles.rowCard}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={`${c.name} owes ${formatNaira(c.balance)}`}
+                accessibilityLabel={`${c.name} owes ${formatNaira(c.balance, currency)}`}
                 onPress={() => navigation.navigate('CustomersStack', {
                   screen: 'CustomerDetail',
                   params: { customerId: c.customerId },
@@ -433,7 +434,7 @@ const FinancialsScreen: React.FC = () => {
                   </Text>
                 </View>
                 <View style={styles.rowRight}>
-                  <Text style={styles.rowAmount}>{formatNaira(c.balance)}</Text>
+                  <Text style={styles.rowAmount}>{formatNaira(c.balance, currency)}</Text>
                   <ChevronRightIcon size={13} color={Colors.textTertiary} />
                 </View>
               </TouchableOpacity>
@@ -461,7 +462,7 @@ const FinancialsScreen: React.FC = () => {
                       <View style={[styles.barFill, { width: `${barPct * 100}%` as any }]} />
                     </View>
                     <View style={styles.barMeta}>
-                      <Text style={styles.barValue}>{formatNaira(g.revenue)}</Text>
+                      <Text style={styles.barValue}>{formatNaira(g.revenue, currency)}</Text>
                       <Text style={styles.barPct}>{Math.round(pct * 100)}%</Text>
                     </View>
                   </View>
@@ -496,11 +497,11 @@ const FinancialsScreen: React.FC = () => {
               <View style={styles.rateLegend}>
                 <View style={styles.rateLegendItem}>
                   <View style={[styles.rateDot, { backgroundColor: Colors.ready }]} />
-                  <Text style={styles.rateLegendText}>{formatNaira(stats.totalCollected)} collected</Text>
+                  <Text style={styles.rateLegendText}>{formatNaira(stats.totalCollected, currency)} collected</Text>
                 </View>
                 <View style={styles.rateLegendItem}>
                   <View style={[styles.rateDot, { backgroundColor: Colors.overdue }]} />
-                  <Text style={styles.rateLegendText}>{formatNaira(stats.totalOutstanding)} outstanding</Text>
+                  <Text style={styles.rateLegendText}>{formatNaira(stats.totalOutstanding, currency)} outstanding</Text>
                 </View>
               </View>
             </View>
@@ -518,13 +519,14 @@ const FinancialsScreen: React.FC = () => {
 // independently on mount, so all four values animate simultaneously.
 
 const AnimatedStatCard: React.FC<{
+  currency: string;
   label: string;
   value: number;
   sub: string;
   bg: string;
   color: string;
   styles: any;
-}> = ({ label, value, sub, bg, color, styles }) => {
+}> = ({ currency, label, value, sub, bg, color, styles }) => {
   const countedValue = useCountUp(value, 550, 160);
   return (
     <View style={styles.statCard}>
@@ -534,7 +536,7 @@ const AnimatedStatCard: React.FC<{
         numberOfLines={1}
         adjustsFontSizeToFit
       >
-        ₦{countedValue}
+        {currency}{countedValue}
       </Text>
       <Text style={styles.statSub}>{sub}</Text>
     </View>

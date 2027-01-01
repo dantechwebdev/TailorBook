@@ -34,7 +34,8 @@ class EstimatePriceToolImpl implements IAITool {
       return { success: false, summary: 'No active job to estimate a price for.', error: 'MISSING_CONTEXT' };
     }
 
-    const { jobs } = useStore.getState();
+    const { jobs, settings } = useStore.getState();
+    const currency = settings?.currency || '₦';
     const comparable = jobs.filter(
       (j) => j.outfitType === job.outfitType && j.id !== job.id && j.price > 0
     );
@@ -54,7 +55,7 @@ class EstimatePriceToolImpl implements IAITool {
 
     return {
       success: true,
-      summary: `Based on ${comparable.length} past ${job.outfitType} job${comparable.length !== 1 ? 's' : ''}, you typically charge ${formatNaira(min)}–${formatNaira(max)} (average ${formatNaira(avg)}).`,
+      summary: `Based on ${comparable.length} past ${job.outfitType} job${comparable.length !== 1 ? 's' : ''}, you typically charge ${formatNaira(min, currency)}–${formatNaira(max, currency)} (average ${formatNaira(avg, currency)}).`,
       data: { min, max, average: avg, sampleSize: comparable.length, hasHistory: true },
     };
   }

@@ -86,3 +86,63 @@ export function defaultDeliveryDays(outfitType: string): number {
       return 14;
   }
 }
+
+/** The slice of the new-job draft that decides whose measurements attach. */
+export interface DraftMeasurementContext {
+  customer: { id: string } | null;
+  isNewCustomer: boolean;
+  newCustomerName: string;
+  newCustomerPhone: string;
+  outfitType: string;
+  measurementId: string;
+  draftMeasurement: { template: string } | null;
+}
+
+/**
+ * Apply a patch to the new-job draft without ever carrying one person's
+ * (or one garment's) measurements onto another.
+ *
+ * Changing the customer — a different saved customer, switching between a
+ * saved and a brand-new customer, or retyping the new customer's name/phone
+ * after measurements were taken — clears the attached set. Changing the
+ * garment to one that uses a different measurement template clears it too,
+ * so the measurements step reloads the right saved set for the new
+ * customer + garment instead of silently keeping the old one. Renaming a
+ * custom garment (same template) keeps the typed values.
+ */
+export function applyDraftPatch<T extends DraftMeasurementContext>(
+  prev: T,
+  patch: Partial<T>,
+): T {
+  const next = { ...prev, ...patch };
+  const customerChanged =
+    next.customer?.id !== prev.customer?.id ||
+    next.isNewCustomer !== prev.isNewCustomer ||
+    (next.isNewCustomer &&
+      (next.newCustomerName.trim() !== prev.newCustomerName.trim() ||
+        next.newCustomerPhone.trim() !== prev.newCustomerPhone.trim()));
+  const garmentTemplateChanged =
+    templateForGarment(next.outfitType) !== templateForGarment(prev.outfitType);
+  const measurementPatchInSameUpdate =
+    'measurementId' in patch || 'draftMeasurement' in patch;
+  if ((customerChanged || garmentTemplateChanged) && !measurementPatchInSameUpdate) {
+    next.measurementId = '' as T['measurementId'];
+    next.draftMeasurement = null;
+  }
+  return next;
+}
+
+/**
+ * Last line of defence at save time: a saved measurement set may only
+ * attach to a job for the customer it belongs to. Returns the id to store,
+ * or undefined when the set belongs to someone else (or is gone).
+ */
+export function attachableMeasurementId(
+  measurementId: string | undefined,
+  customerId: string,
+  sets: { id: string; customerId: string }[],
+): string | undefined {
+  if (!measurementId) return undefined;
+  const set = sets.find((m) => m.id === measurementId);
+  return set && set.customerId === customerId ? set.id : undefined;
+}

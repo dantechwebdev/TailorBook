@@ -37,6 +37,7 @@ class GenerateInvoiceToolImpl implements IAITool {
 
     const { settings } = useStore.getState();
     const shopName = settings.shopName || settings.tailorName || 'TailorBook';
+    const currency = settings?.currency || '₦';
     const balance = job.balance;
 
     const lines = [
@@ -49,9 +50,9 @@ class GenerateInvoiceToolImpl implements IAITool {
       job.fabric ? `Fabric: ${job.fabric}` : null,
       `Delivery: ${formatDate(job.deliveryDate)}`,
       '',
-      `Total Price: ${formatNaira(job.price)}`,
-      `Deposit Paid: ${formatNaira(job.deposit)}`,
-      `*Balance Due: ${formatNaira(balance)}*`,
+      `Total Price: ${formatNaira(job.price, currency)}`,
+      `Deposit Paid: ${formatNaira(job.deposit, currency)}`,
+      `*Balance Due: ${formatNaira(balance, currency)}*`,
       '',
       `Date: ${formatDate(new Date().toISOString())}`,
     ].filter((l): l is string => l !== null);
@@ -61,7 +62,7 @@ class GenerateInvoiceToolImpl implements IAITool {
     return {
       success: true,
       summary: balance > 0
-        ? `Invoice ready — ${formatNaira(balance)} balance due.`
+        ? `Invoice ready — ${formatNaira(balance, currency)} balance due.`
         : 'Invoice ready — fully paid.',
       data: { invoiceText, job: { id: job.id, customerName: job.customerName, balance } },
     };

@@ -468,3 +468,146 @@ export function groupAlertSlots<T extends { fireAt: Date }>(
   }
   return groups;
 }
+
+// ─── Daily alert action buttons: top-3 jobs, one tap each ───────────────────
+// The morning digest carries up to three action buttons, one per top job,
+// labelled "FirstName · Garment". Tapping a button opens Jobs with that job
+// expanded; tapping the notification body opens Jobs plain. Buttons come
+// from an expo-notifications category: the category id is derived from the
+// exact jobs + labels it shows (dynamic name, refreshed every reconcile),
+// so a button can never label one job and open another. The action
+// identifier itself encodes the job id, so resolving a tap needs no lookup
+// against data that may have moved on since scheduling.
+
+export const DAILY_CATEGORY_PREFIX = 'tailorbookDaily';
+export const DAILY_ACTION_PREFIX = 'openJob_';
+export const DAILY_ACTION_MAX = 3;
+
+/** Short stable hash (FNV-1a, base36) for category/digest identifiers. */
+export function shortHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/** "Adaeze · Agbada" — first name + short garment, plain and button-sized. */
+export function dailyActionLabel(customerName: string, outfitType: string): string {
+  const first = (customerName || '').trim().split(/\s+/)[0] || 'Job';
+  const garmentWords = (outfitType || '').replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).filter(Boolean);
+  let garment = '';
+  for (const word of garmentWords) {
+    const next = garment ? `${garment} ${word}` : word;
+    if (next.length > 14) break;
+    garment = next;
+  }
+  if (!garment && garmentWords[0]) garment = garmentWords[0].slice(0, 13) + '…';
+  const name = first.length > 12 ? first.slice(0, 11) + '…' : first;
+  return garment ? `${name} · ${garment}` : name;
+}
+
+// Job ids are uuids, but encode any id safely: keep [A-Za-z0-9], escape the
+// rest as _XX (hex of the UTF-8 bytes via encodeURIComponent). Reversible.
+export function dailyActionIdentifier(jobId: string): string {
+  const encoded = encodeURIComponent(jobId).replace(/_/g, '%5F').replace(/%/g, '_');
+  return `${DAILY_ACTION_PREFIX}${encoded}`;
+}
+
+export function jobIdFromDailyAction(actionIdentifier: string | null | undefined): string | null {
+  if (!actionIdentifier || !actionIdentifier.startsWith(DAILY_ACTION_PREFIX)) return null;
+  const encoded = actionIdentifier.slice(DAILY_ACTION_PREFIX.length);
+  if (!encoded) return null;
+  try {
+    return decodeURIComponent(encoded.replace(/_/g, '%')) || null;
+  } catch {
+    return null;
+  }
+}
+
+export interface DailyActionCategory {
+  /** No ':' or '-' — expo-notifications warns categories break with them. */
+  categoryId: string;
+  actions: { identifier: string; buttonTitle: string; options: { opensAppToForeground: true } }[];
+  topJobIds: string[];
+}
+
+/** Build the category for the digest's top jobs (max 3, deduped). */
+export function buildDailyActionCategory(
+  topJobs: { id: string; customerName: string; outfitType: string }[]
+): DailyActionCategory | null {
+  const seen = new Set<string>();
+  const top = topJobs.filter((j) => j.id && !seen.has(j.id) && seen.add(j.id)).slice(0, DAILY_ACTION_MAX);
+  if (top.length === 0) return null;
+  const actions = top.map((job) => ({
+    identifier: dailyActionIdentifier(job.id),
+    buttonTitle: dailyActionLabel(job.customerName, job.outfitType),
+    options: { opensAppToForeground: true as const },
+  }));
+  const fingerprint = actions.map((a) => `${a.identifier}=${a.buttonTitle}`).join('|');
+  return {
+    categoryId: `${DAILY_CATEGORY_PREFIX}${shortHash(fingerprint)}`,
+    actions,
+    topJobIds: top.map((j) => j.id),
+  };
+}
+
+/**
+ * Digest identifier carries the content fingerprint: when the top jobs or
+ * pending count change, reconcile cancels the stale digest and schedules a
+ * fresh one (body + buttons together) instead of leaving old buttons on a
+ * notification whose body no longer matches.
+ */
+export function dailyDigestIdentifier(
+  dateKey: string,
+  category: DailyActionCategory | null,
+  pendingCount: number
+): string {
+  const fingerprint = shortHash(`${category?.categoryId ?? 'none'}|${pendingCount}`);
+  return `digest:daily:${dateKey}:${fingerprint}`;
+}
+
+/** Our categories that are no longer wanted and safe to delete. */
+export function staleDailyCategories(
+  existingCategoryIds: string[],
+  keepCategoryIds: Iterable<string>
+): string[] {
+  const keep = new Set(keepCategoryIds);
+  return existingCategoryIds.filter(
+    (id) => id.startsWith(DAILY_CATEGORY_PREFIX) && !keep.has(id)
+  );
+}
+
+export type NotificationTarget =
+  | { kind: 'job'; jobId: string }
+  | { kind: 'jobs' }
+  | { kind: 'note'; noteId: string };
+
+/**
+ * Where a notification tap lands. A daily action button opens its job
+ * (Jobs, expanded); a body tap (DEFAULT action, or no action id from older
+ * builds) follows the payload: digest → Jobs, single job (boost/custom) →
+ * that job expanded, note → Scratch Pad. Unknown action ids (e.g. a future
+ * dismiss action) navigate nowhere.
+ */
+export function resolveNotificationTarget(
+  data: Record<string, unknown> | null | undefined,
+  actionIdentifier?: string | null,
+  defaultActionIdentifier?: string
+): NotificationTarget | null {
+  const actionJobId = jobIdFromDailyAction(actionIdentifier);
+  if (actionJobId) return { kind: 'job', jobId: actionJobId };
+  if (
+    actionIdentifier &&
+    defaultActionIdentifier &&
+    actionIdentifier !== defaultActionIdentifier
+  ) {
+    return null;
+  }
+  if (!data) return null;
+  if (data.type === 'job_group') return { kind: 'jobs' };
+  if (typeof data.jobId === 'string' && data.jobId) return { kind: 'job', jobId: data.jobId };
+  if (typeof data.noteId === 'string' && data.noteId) return { kind: 'note', noteId: data.noteId };
+  return null;
+}

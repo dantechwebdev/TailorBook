@@ -35,7 +35,14 @@ import {
 } from '../../constants/theme';
 import { BackIcon, CheckIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
 import { Avatar, StatusBadge, Button } from '../../components/common/UI';
-import { ScreenHeader, OptionsMenu, CollapsibleSection } from '../../components/common/OptionsMenu';
+import { ScreenHeader, OptionsMenu, OptionsSheet, CollapsibleSection } from '../../components/common/OptionsMenu';
+import { ShareDesignSheet, ShareDesignTarget } from '../../components/studio/ShareDesignSheet';
+import {
+  isDesignImage,
+  planApproval,
+  resolveApprovedDesign,
+  sortJobImages,
+} from '../../services/studio/approvalLogic';
 import { formatDeliveryDate, formatDate, formatDateTime, formatNaira, getDeliveryUrgency, getFirstName } from '../../utils/helpers';
 import { JobStatus, JobReminder, JobImage } from '../../types';
 import * as db from '../../utils/database';
@@ -175,22 +182,98 @@ const JobDetailScreen: React.FC = () => {
   // Reloaded on focus so a sample approved in AI Studio shows here as
   // soon as the tailor comes back. Approved designs sort first.
   const [jobImages, setJobImages] = useState<JobImage[]>([]);
+  const [shareTarget, setShareTarget] = useState<ShareDesignTarget | null>(null);
+  const [galleryImage, setGalleryImage] = useState<JobImage | null>(null);
+  const loadJobImages = useCallback(async () => {
+    const images = await db.getJobImages(jobId).catch(() => [] as JobImage[]);
+    setJobImages(sortJobImages(images));
+    return images;
+  }, [jobId]);
   useFocusEffect(
     useCallback(() => {
-      let live = true;
-      db.getJobImages(jobId)
-        .then((images) => {
-          if (!live) return;
-          setJobImages(
-            [...images].sort((a, b) =>
-              a.category === b.category ? 0 : a.category === 'approved_design' ? -1 : 1
-            )
-          );
-        })
-        .catch(() => {});
-      return () => { live = false; };
-    }, [jobId])
+      loadJobImages();
+    }, [loadJobImages])
   );
+
+  // Share a picture saved on this job (approved design first). The
+  // share sheet attaches the picture; pick WhatsApp there.
+  const shareJobImage = useCallback((image: JobImage) => {
+    if (!job) return;
+    setShareTarget({
+      uri: image.uri,
+      customerName: job.customerName,
+      outfitType: job.outfitType,
+      shopName: settings?.shopName || undefined,
+      kind: image.category === 'approved_design' || image.category === 'ai_concept'
+        ? 'design'
+        : 'picture',
+    });
+  }, [job, settings?.shopName]);
+  const approvedDesign = resolveApprovedDesign(jobImages);
+
+  const doApproveDesign = useCallback(async (image: JobImage) => {
+    try {
+      await db.setApprovedJobImage(jobId, image.id);
+      await loadJobImages();
+      if (job) {
+        showSuccessMoment({
+          kind: 'design_approved',
+          seed: image.id,
+          context: { customerName: job.customerName, garment: job.outfitType },
+          actions: [
+            {
+              label: 'Share picture',
+              icon: 'logo-whatsapp',
+              primary: true,
+              onPress: () => shareJobImage({ ...image, category: 'approved_design', isApproved: true }),
+            },
+            { label: 'Done', icon: 'checkmark-circle-outline', onPress: () => {} },
+          ],
+        });
+      }
+    } catch {
+      Alert.alert('Could not approve', 'Something went wrong saving the approval. Please try again.');
+    }
+  }, [jobId, loadJobImages, job, shareJobImage]);
+
+  const handleApproveDesign = useCallback((image: JobImage) => {
+    const plan = planApproval(jobImages, image.id);
+    if (plan.alreadyApproved) return;
+    if (plan.replaces) {
+      Alert.alert(
+        'Replace approved design?',
+        'This job already has an approved design. Lock this one as the chosen design instead?',
+        [
+          { text: 'Keep approved', style: 'cancel' },
+          { text: 'Replace', onPress: () => { doApproveDesign(image); } },
+        ]
+      );
+      return;
+    }
+    doApproveDesign(image);
+  }, [jobImages, doApproveDesign]);
+
+  const handleRemoveApproval = useCallback((image: JobImage) => {
+    Alert.alert(
+      'Remove approval?',
+      'This job will have no chosen design. The picture stays on the job.',
+      [
+        { text: 'Keep approved', style: 'cancel' },
+        {
+          text: 'Remove approval',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await db.clearApprovedJobImage(jobId, image.id);
+              await loadJobImages();
+            } catch {
+              Alert.alert('Could not remove approval', 'Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  }, [jobId, loadJobImages]);
 
   const handleToggleOverdueReminder = async (value: boolean) => {
     setOverdueToggleLoading(true);
@@ -278,7 +361,7 @@ const JobDetailScreen: React.FC = () => {
           customerName: job.customerName,
           garment: job.outfitType,
           deliveryLabel: formatDeliveryDate(job.deliveryDate),
-          balanceLabel: job.balance > 0 ? formatNaira(job.balance) : undefined,
+          balanceLabel: job.balance > 0 ? formatNaira(job.balance, currency) : undefined,
         },
         actions: [
           ...(newStatus === 'Ready' && job.customerPhone
@@ -430,18 +513,21 @@ const JobDetailScreen: React.FC = () => {
       {/* ─── Header: back, big title, everything else behind ⋯ ─── */}
       <ScreenHeader
         title={`${getFirstName(job.customerName)}'s ${job.outfitType}`}
-        subtitle={`${jobDisplayState(job.status)} · ${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}${job.balance > 0 ? ` · ${formatNaira(job.balance)} to collect` : ''}`}
+        subtitle={`${jobDisplayState(job.status)} · ${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}${job.balance > 0 ? ` · ${formatNaira(job.balance, currency)} to collect` : ''}`}
         onBack={() => navigation.goBack()}
         backLabel="Back to jobs"
         menuTitle={`${job.customerName} · ${job.outfitType}`}
         menuActions={[
           { label: 'Edit job', icon: 'create-outline', onPress: () => navigation.navigate('JobEdit', { jobId }) },
           { label: 'AI Studio', hint: `Make design samples for this ${job.outfitType.toLowerCase()}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }) },
+          ...(approvedDesign
+            ? [{ label: 'Share design picture', hint: `Send ${getFirstName(job.customerName)} the saved design`, icon: 'logo-whatsapp', onPress: () => shareJobImage(approvedDesign) }]
+            : []),
           { label: 'Job summary', icon: 'document-text-outline', onPress: () => setShowSummary(true) },
           { label: 'Boost alerts today', hint: 'More alerts about this job, today only', icon: 'time-outline', onPress: () => setShowAlertFrequency(true) },
           { label: 'WhatsApp: order confirmation', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('job_created') },
           { label: job.deliveryType === 'waybill' ? 'WhatsApp: ready to dispatch' : 'WhatsApp: ready for pickup', icon: 'logo-whatsapp', onPress: () => handleWhatsApp(primaryWaType) },
-          ...(job.balance > 0 ? [{ label: 'WhatsApp: payment reminder', hint: `Balance ${formatNaira(job.balance)}`, icon: 'logo-whatsapp', onPress: () => handleWhatsApp('payment_reminder') }] : []),
+          ...(job.balance > 0 ? [{ label: 'WhatsApp: payment reminder', hint: `Balance ${formatNaira(job.balance, currency)}`, icon: 'logo-whatsapp', onPress: () => handleWhatsApp('payment_reminder') }] : []),
           { label: 'WhatsApp: delivery complete', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('delivery_complete') },
           { label: `New job for ${getFirstName(job.customerName)}`, icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', { customerId: job.customerId }) },
           { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('HomeTab') },
@@ -534,26 +620,103 @@ const JobDetailScreen: React.FC = () => {
         </View>
         </Animated.View>
 
-        {/* ─── Design gallery (approved designs first) ─── */}
+        {/* ─── Approved design: the one locked chosen design, expanded ─── */}
+        {approvedDesign && (
+          <View style={styles.section}>
+            <View style={styles.approvedHeader}>
+              <Text style={styles.sectionTitle}>Approved design</Text>
+              <View style={styles.approvedBadge}>
+                <SvgIcon name="checkmark" size={12} color={Colors.onPrimary} />
+                <Text style={styles.approvedBadgeText}>Locked for this job</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={() => setGalleryImage(approvedDesign)}
+              activeOpacity={0.92}
+              accessibilityRole="button"
+              accessibilityLabel="Approved design — picture options"
+            >
+              <Image source={{ uri: approvedDesign.uri }} style={styles.approvedImage} resizeMode="cover" />
+            </TouchableOpacity>
+            <View style={styles.approvedActions}>
+              <TouchableOpacity
+                onPress={() => shareJobImage(approvedDesign)}
+                activeOpacity={0.88}
+                style={styles.approvedShareBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Share approved design with ${getFirstName(job.customerName)}`}
+                accessibilityHint="Opens the share list with the picture attached. Pick WhatsApp there."
+              >
+                <SvgIcon name="logo-whatsapp" size={20} color={Colors.onPrimary} />
+                <Text style={styles.approvedShareText}>Share picture</Text>
+              </TouchableOpacity>
+              <OptionsMenu
+                title="Approved design"
+                accessibilityLabel="Approved design options"
+                actions={[
+                  {
+                    label: 'Share picture',
+                    hint: 'Pick WhatsApp — picture attached',
+                    icon: 'logo-whatsapp',
+                    onPress: () => shareJobImage(approvedDesign),
+                  },
+                  {
+                    label: 'Open AI Studio',
+                    hint: 'Approve a different sample to change it',
+                    icon: 'sparkles-outline',
+                    onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }),
+                  },
+                  {
+                    label: 'Remove approval',
+                    hint: 'This job will have no chosen design',
+                    icon: 'close-circle',
+                    destructive: true,
+                    onPress: () => handleRemoveApproval(approvedDesign),
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* ─── Design gallery (approved design first) ─── */}
         {jobImages.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Design Gallery</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {jobImages.map((image) => (
-                <TouchableOpacity
-                  key={image.id}
-                  onPress={() => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId })}
-                  activeOpacity={0.85}
-                  style={styles.galleryItem}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${JOB_IMAGE_LABELS[image.category] ?? 'Design image'} — open AI Studio`}
-                >
-                  <Image source={{ uri: image.uri }} style={styles.galleryThumb} resizeMode="cover" />
-                  <Text style={styles.galleryLabel} numberOfLines={2}>
-                    {JOB_IMAGE_LABELS[image.category] ?? 'Design'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {jobImages.map((image) => {
+                const isApproved = approvedDesign?.id === image.id;
+                return (
+                <View key={image.id} style={styles.galleryItem}>
+                  <TouchableOpacity
+                    onPress={() => setGalleryImage(image)}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${isApproved ? 'Approved design' : (JOB_IMAGE_LABELS[image.category] ?? 'Design image')} — picture options`}
+                  >
+                    <Image source={{ uri: image.uri }} style={styles.galleryThumb} resizeMode="cover" />
+                    <Text style={styles.galleryLabel} numberOfLines={2}>
+                      {isApproved ? 'Approved' : (JOB_IMAGE_LABELS[image.category] ?? 'Design')}
+                    </Text>
+                  </TouchableOpacity>
+                  {isApproved ? (
+                    <View style={styles.galleryApprovedBadge}>
+                      <SvgIcon name="checkmark" size={12} color={Colors.onPrimary} />
+                    </View>
+                  ) : null}
+                  <TouchableOpacity
+                    onPress={() => shareJobImage(image)}
+                    activeOpacity={0.85}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    style={styles.galleryShareBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share ${JOB_IMAGE_LABELS[image.category] ?? 'design'} picture with ${getFirstName(job.customerName)}`}
+                  >
+                    <SvgIcon name="share-outline" size={16} color={Colors.onPrimary} />
+                  </TouchableOpacity>
+                </View>
+                );
+              })}
             </ScrollView>
           </View>
         )}
@@ -578,16 +741,16 @@ const JobDetailScreen: React.FC = () => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Money</Text>
           <View>
-            <PaymentRow label="Total price"      value={formatNaira(job.price)} colors={Colors} styles={styles} />
-            <PaymentRow label="Deposit paid"     value={formatNaira(job.deposit)} valueColor={Colors.ready} colors={Colors} styles={styles} />
+            <PaymentRow label="Total price"      value={formatNaira(job.price, currency)} colors={Colors} styles={styles} />
+            <PaymentRow label="Deposit paid"     value={formatNaira(job.deposit, currency)} valueColor={Colors.ready} colors={Colors} styles={styles} />
             <View style={styles.paymentDivider} />
-            <PaymentRow label="Balance remaining" value={formatNaira(job.balance)} valueColor={job.balance > 0 ? Colors.overdue : Colors.ready} bold colors={Colors} styles={styles} />
+            <PaymentRow label="Balance remaining" value={formatNaira(job.balance, currency)} valueColor={job.balance > 0 ? Colors.overdue : Colors.ready} bold colors={Colors} styles={styles} />
           </View>
           {job.balance > 0 && (
             <TouchableOpacity
               onPress={() => handleWhatsApp('payment_reminder')}
               accessibilityRole="button"
-              accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} a payment reminder for ${formatNaira(job.balance)}`}
+              accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} a payment reminder for ${formatNaira(job.balance, currency)}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48, marginTop: Spacing.xs }}
             >
               <SvgIcon name="logo-whatsapp" size={20} color={Colors.whatsapp} />
@@ -735,6 +898,50 @@ const JobDetailScreen: React.FC = () => {
           </TouchableOpacity>
         )}
       </View>
+
+      <ShareDesignSheet target={shareTarget} onClose={() => setShareTarget(null)} />
+      <OptionsSheet
+        visible={!!galleryImage}
+        onClose={() => setGalleryImage(null)}
+        title={galleryImage
+          ? (approvedDesign?.id === galleryImage.id
+              ? 'Approved design'
+              : (JOB_IMAGE_LABELS[galleryImage.category] ?? 'Design'))
+          : undefined}
+        actions={galleryImage ? [
+          ...(isDesignImage(galleryImage) && approvedDesign?.id !== galleryImage.id
+            ? [{
+                label: 'Approve design',
+                hint: approvedDesign
+                  ? 'Lock this one instead of the approved design'
+                  : 'Lock as this job\'s chosen design',
+                icon: 'checkmark-circle-outline',
+                onPress: () => handleApproveDesign(galleryImage),
+              }]
+            : []),
+          {
+            label: 'Share picture',
+            hint: 'Pick WhatsApp — picture attached',
+            icon: 'logo-whatsapp',
+            onPress: () => shareJobImage(galleryImage),
+          },
+          ...(approvedDesign?.id === galleryImage.id
+            ? [{
+                label: 'Remove approval',
+                hint: 'This job will have no chosen design',
+                icon: 'close-circle',
+                destructive: true,
+                onPress: () => handleRemoveApproval(galleryImage),
+              }]
+            : []),
+          {
+            label: 'Open AI Studio',
+            hint: `Make more samples for this ${job.outfitType.toLowerCase()}`,
+            icon: 'sparkles-outline',
+            onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }),
+          },
+        ] : []}
+      />
 
       {/* ─── WhatsApp Message Preview Modal ─── */}
       {waPreview && (
@@ -970,9 +1177,9 @@ const JobDetailScreen: React.FC = () => {
               <SummaryItem label="State"   value={jobDisplayState(job.status)} styles={styles} />
               <SummaryItem label="Delivery" value={`${job.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'} · ${deliveryDayLabel(job.deliveryDate)} · ${deliveryTimeLabel(job.deliveryDate)}`} styles={styles} />
               {job.deliveryAddress && <SummaryItem label="Destination" value={job.deliveryAddress} styles={styles} />}
-              <SummaryItem label="Price"   value={formatNaira(job.price)} styles={styles} />
-              <SummaryItem label="Deposit" value={formatNaira(job.deposit)} styles={styles} />
-              <SummaryItem label="Balance" value={formatNaira(job.balance)} valueColor={job.balance > 0 ? Colors.overdue : Colors.ready} styles={styles} />
+              <SummaryItem label="Price"   value={formatNaira(job.price, currency)} styles={styles} />
+              <SummaryItem label="Deposit" value={formatNaira(job.deposit, currency)} styles={styles} />
+              <SummaryItem label="Balance" value={formatNaira(job.balance, currency)} valueColor={job.balance > 0 ? Colors.overdue : Colors.ready} styles={styles} />
               {job.fabric && <SummaryItem label="Fabric" value={job.fabric} styles={styles} />}
               {job.notes  && <SummaryItem label="Notes"  value={job.notes} styles={styles} />}
             </ScrollView>
@@ -1296,7 +1503,16 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   statusOptionText: { flex: 1, fontSize: Typography.base, color: Colors.textPrimary },
 
-  galleryItem: { marginRight: CardLayout.rowGap, width: 84, alignSelf: 'stretch' },
+  galleryItem: { marginRight: CardLayout.rowGap, width: 84, alignSelf: 'stretch', position: 'relative' },
+  galleryShareBtn: { position: 'absolute', top: Spacing.xs, right: Spacing.xs, width: 32, height: 32, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.whatsapp },
+  galleryApprovedBadge: { position: 'absolute', top: Spacing.xs, left: Spacing.xs, width: 22, height: 22, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.whatsapp },
+  approvedHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  approvedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.whatsapp, borderRadius: Radius.full, paddingHorizontal: Spacing.sm, paddingVertical: 4 },
+  approvedBadgeText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: Colors.onPrimary },
+  approvedImage: { width: '100%', height: 340, borderRadius: Radius.lg, backgroundColor: Colors.borderLight, marginTop: Spacing.sm },
+  approvedActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.md },
+  approvedShareBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, minHeight: 48, backgroundColor: Colors.whatsapp, borderRadius: Radius.lg, paddingVertical: Spacing.md },
+  approvedShareText: { fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.onPrimary },
   galleryThumb: { width: 84, aspectRatio: CardLayout.mediaAspectRatio, borderRadius: Radius.md, backgroundColor: Colors.borderLight },
   galleryLabel: { fontSize: Typography.xs, lineHeight: CardLayout.subtitleLineHeight, minHeight: CardLayout.subtitleLineHeight * 2, color: Colors.textSecondary, marginTop: Spacing.xs, textAlign: 'center' },
 

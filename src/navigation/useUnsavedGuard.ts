@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
+import { runSaveFirst } from './unsavedGuardLogic';
 
 /**
  * Unsaved-work protection: leaving a form with changes (back button,
@@ -8,6 +9,11 @@ import { Alert } from 'react-native';
  *
  * `isDirty` is read live; call `allowLeave()` right before a deliberate
  * navigation after saving.
+ *
+ * `onSave` must validate + persist WITHOUT navigating, returning false
+ * when validation fails so the tailor stays on the form. The guard then
+ * replays the original leave action exactly once — the save handler must
+ * not also navigate, or the tailor gets popped two screens back.
  */
 export function useUnsavedGuard(
   navigation: any,
@@ -15,6 +21,7 @@ export function useUnsavedGuard(
   onSave?: () => Promise<boolean>,
 ) {
   const allowRef = useRef(false);
+  const savingRef = useRef(false);
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
   const saveRef = useRef(onSave);
@@ -39,10 +46,18 @@ export function useUnsavedGuard(
         buttons.unshift({
           text: 'Save first',
           onPress: async () => {
-            const ok = await saveRef.current!().catch(() => false);
-            if (ok) {
-              allowRef.current = true;
-              navigation.dispatch(e.data.action);
+            if (savingRef.current) return;
+            savingRef.current = true;
+            try {
+              await runSaveFirst(
+                () => saveRef.current!(),
+                () => {
+                  allowRef.current = true;
+                  navigation.dispatch(e.data.action);
+                },
+              );
+            } finally {
+              savingRef.current = false;
             }
           },
         });

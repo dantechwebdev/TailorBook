@@ -3,6 +3,11 @@ export * from './studioTypes';
 export * from './fitLanguage';
 export * from './studioLogic';
 export * from './studioImages';
+export {
+  planShareImage, needsPermanentCopy, isPermanentUri, isCacheUri,
+  extensionOfUri, utiForMimeType, shareFileName, buildShareCaption,
+} from './shareLogic';
+export type { ShareImagePlan, ShareImageSource, ShareCaptionInput } from './shareLogic';
 export { ensureStudioConnection, reconnectStudio } from './studioConfig';
 export type { StudioConnection } from './studioConfig';
 export {

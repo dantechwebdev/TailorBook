@@ -31,6 +31,7 @@ import { useStore } from '../../context/store';
 import { SparkleIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
 import { ScreenHeader, OptionsSheet, OptionAction } from '../../components/common/OptionsMenu';
 import { BottomSheet } from '../../components/common/BottomSheet';
+import { ShareDesignSheet, ShareDesignTarget } from '../../components/studio/ShareDesignSheet';
 import { FadeSlideIn, PressableScale, TypingDots } from '../../components/common/motion';
 import { showSuccessMoment } from '../../components/success/SuccessMoment';
 import { Motion } from '../../constants/theme';
@@ -40,11 +41,11 @@ import { persistPhoto } from '../../utils/photoStorage';
 import { StudioConcept, GeneratedImage, StudioChatMessageRecord, StudioChatThreadRecord } from '../../types';
 import { generateDesign, fetchCredits, refineBrief, sendStudioFeedback, StudioError } from '../../services/studio/studioClient';
 import {
-  saveGeneratedImage, downscaleReference, readImageBase64, saveToGallery, shareImage,
+  saveGeneratedImage, downscaleReference, readImageBase64, saveToGallery,
 } from '../../services/studio/studioImages';
 import { deriveFitLanguage } from '../../services/studio/fitLanguage';
 import {
-  buildBriefFromJob, serializeBrief, whatsappCaption, nextConceptStatuses,
+  buildBriefFromJob, serializeBrief, nextConceptStatuses,
 } from '../../services/studio/studioLogic';
 import {
   ChatStage, ChatOption, applyChatText, nextStage, optionsForStage,
@@ -52,6 +53,7 @@ import {
   shouldWarnOnLeave, savedChatTitle,
 } from '../../services/studio/studioChat';
 import type { StudioBrief } from '../../services/studio/studioTypes';
+import { resolveApprovedDesign } from '../../services/studio/approvalLogic';
 
 type ConceptStatus = 'draft' | 'sent' | 'approved' | 'changes_requested';
 type Credits = Awaited<ReturnType<typeof fetchCredits>>;
@@ -146,6 +148,9 @@ const TailorStudioScreen: React.FC = () => {
   const [checkingSamples, setCheckingSamples] = useState(true);
   const [selected, setSelected] = useState<{ conceptId: string; imageId: string } | null>(null);
   const [sampleSheetOpen, setSampleSheetOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ShareDesignTarget | null>(null);
+  // Uri of the design locked as this job's approved design, if any.
+  const [approvedUri, setApprovedUri] = useState<string | null>(null);
   const [pastJobOpen, setPastJobOpen] = useState(false);
   const [saveJobOpen, setSaveJobOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -555,26 +560,48 @@ const TailorStudioScreen: React.FC = () => {
     await runGeneration({});
   }, [concepts, activeConcept, runGeneration]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!jobId) return;
+      let live = true;
+      db.getJobImages(jobId)
+        .then((images) => {
+          if (live) setApprovedUri(resolveApprovedDesign(images)?.uri ?? null);
+        })
+        .catch(() => {});
+      return () => { live = false; };
+    }, [jobId])
+  );
+
+  /** Save the selected sample on a job and lock it as approved there. */
+  const lockDesignToJob = useCallback(async (targetJobId: string) => {
+    if (!activeConcept || !selectedImage) return;
+    const existing = await db.getJobImages(targetJobId);
+    let row = existing.find(
+      (img) => img.uri === selectedImage.uri &&
+        (img.category === 'approved_design' || img.category === 'ai_concept')
+    );
+    if (!row) {
+      row = {
+        id: generateId(), jobId: targetJobId, category: 'ai_concept',
+        uri: selectedImage.uri, caption: 'AI design sample',
+        sourceConceptId: activeConcept.id, createdAt: new Date().toISOString(),
+      };
+      await db.addJobImage(row);
+    }
+    await db.setApprovedJobImage(targetJobId, row.id);
+    if (targetJobId === jobId) setApprovedUri(selectedImage.uri);
+  }, [activeConcept, selectedImage, jobId]);
+
   // ── Sample actions (options sheet) ───────────────────────────────────────
-  const handleApprove = useCallback(async () => {
-    if (!activeConcept || !selectedImage || actionBusy) return;
+  const doApprove = useCallback(async () => {
+    if (!activeConcept || !selectedImage || !jobId || actionBusy) return;
     setActionBusy('approve');
     try {
       await patchConcept(activeConcept, { status: 'approved', selectedImageId: selectedImage.id });
       sendStudioFeedback('approved');
-      if (jobId) {
-        const existing = await db.getJobImages(jobId);
-        if (!existing.some((img) => img.category === 'approved_design' && img.uri === selectedImage.uri)) {
-          await db.addJobImage({
-            id: generateId(), jobId, category: 'approved_design', uri: selectedImage.uri,
-            caption: 'Approved AI design sample', sourceConceptId: activeConcept.id,
-            createdAt: new Date().toISOString(),
-          });
-        }
-        await appendMessage('ai', 'text', 'Approved and saved to this job. The customer direction is locked in.');
-      } else {
-        await appendMessage('ai', 'text', 'Approved. Use the options on the sample to save it to a job whenever you are ready.');
-      }
+      await lockDesignToJob(jobId);
+      await appendMessage('ai', 'text', 'Approved and locked to this job. This is the chosen design — share it with the customer when ready.');
       showSuccessMoment({
         kind: 'design_approved',
         seed: activeConcept.id,
@@ -583,18 +610,26 @@ const TailorStudioScreen: React.FC = () => {
           garment: activeConcept.outfitType ?? briefState.brief.outfitType,
         },
         actions: [
-          ...(jobId
-            ? [{
-                label: 'View job',
-                icon: 'briefcase-outline',
-                primary: true,
-                onPress: () => navigation.navigate('JobDetail', { jobId }),
-              }]
-            : []),
+          {
+            label: 'Share picture',
+            icon: 'logo-whatsapp',
+            primary: true,
+            onPress: () => setShareTarget({
+              uri: selectedImage.uri,
+              customerName: customer?.name ?? job?.customerName,
+              outfitType: activeConcept.outfitType ?? briefState.brief.outfitType,
+              shopName: settings?.shopName || undefined,
+              kind: 'design',
+            }),
+          },
+          {
+            label: 'View job',
+            icon: 'briefcase-outline',
+            onPress: () => navigation.navigate('JobDetail', { jobId }),
+          },
           {
             label: 'Keep designing',
             icon: 'sparkles-outline',
-            primary: !jobId,
             onPress: () => {},
           },
         ],
@@ -604,36 +639,69 @@ const TailorStudioScreen: React.FC = () => {
     } finally {
       setActionBusy(null);
     }
-  }, [activeConcept, selectedImage, actionBusy, patchConcept, jobId, appendMessage, briefState, customer, job, navigation]);
+  }, [activeConcept, selectedImage, actionBusy, patchConcept, jobId, appendMessage, briefState, customer, job, navigation, settings?.shopName, lockDesignToJob]);
 
-  const handleShare = useCallback(async () => {
+  const handleApprove = useCallback(async () => {
     if (!activeConcept || !selectedImage || actionBusy) return;
-    setActionBusy('share');
+    if (!jobId) {
+      // Approving locks a design to a job — pick which job first.
+      setSaveJobOpen(true);
+      return;
+    }
+    if (approvedUri === selectedImage.uri) return;
+    const existing = await db.getJobImages(jobId).catch(() => []);
+    const previous = resolveApprovedDesign(existing);
+    if (previous && previous.uri !== selectedImage.uri) {
+      Alert.alert(
+        'Replace approved design?',
+        'This job already has an approved design. Lock this one as the chosen design instead?',
+        [
+          { text: 'Keep approved', style: 'cancel' },
+          { text: 'Replace', onPress: () => { doApprove(); } },
+        ]
+      );
+      return;
+    }
+    await doApprove();
+  }, [activeConcept, selectedImage, actionBusy, jobId, approvedUri, doApprove]);
+
+  const handleRemoveApproval = useCallback(async () => {
+    if (!activeConcept || !selectedImage || !jobId || actionBusy) return;
+    setActionBusy('unapprove');
     try {
-      const caption = whatsappCaption({
-        customerName: customer?.name ?? job?.customerName ?? '',
-        outfitType: activeConcept.outfitType ?? briefState.brief.outfitType,
-        shopName: settings?.shopName || undefined,
-      });
-      const result = await shareImage(selectedImage.uri, caption);
-      if (result.shared) {
-        const message = [result.captionNote, caption].filter(Boolean).join('\n\n');
-        if (conceptStatus(activeConcept) !== 'approved') {
-          Alert.alert('Sample shared', `${message}\n\nMark this design as Sent?`, [
-            { text: 'Not yet', style: 'cancel' },
-            { text: 'Mark sent', onPress: () => { patchConcept(activeConcept, { status: 'sent' }).catch(() => {}); } },
-          ]);
-        } else {
-          Alert.alert('Sample shared', message);
-        }
-      }
-    } catch (error) {
-      Alert.alert('Could not share', error instanceof Error ? error.message : 'Sharing is not available right now.');
+      const existing = await db.getJobImages(jobId);
+      const row = existing.find((img) => img.uri === selectedImage.uri && img.isApproved)
+        ?? resolveApprovedDesign(existing);
+      if (row) await db.clearApprovedJobImage(jobId, row.id);
+      setApprovedUri(null);
+      await patchConcept(activeConcept, { status: 'draft' });
+      await appendMessage('ai', 'text', 'Approval removed. This job has no chosen design now.');
+    } catch {
+      Alert.alert('Could not remove approval', 'Please try again.');
     } finally {
       setActionBusy(null);
     }
-  }, [activeConcept, selectedImage, actionBusy, customer?.name, job?.customerName,
-      briefState.brief.outfitType, settings?.shopName, patchConcept]);
+  }, [activeConcept, selectedImage, jobId, actionBusy, patchConcept, appendMessage]);
+
+  const handleShare = useCallback(() => {
+    if (!activeConcept || !selectedImage) return;
+    setShareTarget({
+      uri: selectedImage.uri,
+      customerName: customer?.name ?? job?.customerName,
+      outfitType: activeConcept.outfitType ?? briefState.brief.outfitType,
+      shopName: settings?.shopName || undefined,
+      kind: 'design',
+    });
+  }, [activeConcept, selectedImage, customer?.name, job?.customerName,
+      briefState.brief.outfitType, settings?.shopName]);
+
+  const handleShared = useCallback(() => {
+    if (!activeConcept || conceptStatus(activeConcept) === 'approved') return;
+    Alert.alert('Picture shared', 'Mark this design as Sent?', [
+      { text: 'Not yet', style: 'cancel' },
+      { text: 'Mark sent', onPress: () => { patchConcept(activeConcept, { status: 'sent' }).catch(() => {}); } },
+    ]);
+  }, [activeConcept, patchConcept]);
 
   const handleDownload = useCallback(async () => {
     if (!selectedImage || actionBusy) return;
@@ -674,27 +742,47 @@ const TailorStudioScreen: React.FC = () => {
     }
   }, [activeConcept, actionBusy, patchConcept]);
 
-  const saveConceptToJob = useCallback(async (targetJob: (typeof jobs)[number]) => {
+  const saveConceptToJob = useCallback(async (
+    targetJob: (typeof jobs)[number],
+    confirmed = false
+  ) => {
     if (!activeConcept || !selectedImage) return;
     try {
+      if (!confirmed) {
+        const existing = await db.getJobImages(targetJob.id).catch(() => []);
+        const previous = resolveApprovedDesign(existing);
+        if (previous && previous.uri !== selectedImage.uri) {
+          setSaveJobOpen(false);
+          Alert.alert(
+            'Replace approved design?',
+            `${targetJob.customerName.split(/\s+/)[0]}'s job already has an approved design. Lock this one instead?`,
+            [
+              { text: 'Keep approved', style: 'cancel', onPress: () => setSaveJobOpen(true) },
+              { text: 'Replace', onPress: () => { saveConceptToJob(targetJob, true); } },
+            ]
+          );
+          return;
+        }
+      }
       await patchConcept(activeConcept, {
         jobId: targetJob.id, customerId: targetJob.customerId,
         status: 'approved', selectedImageId: selectedImage.id,
       });
-      const existing = await db.getJobImages(targetJob.id);
-      if (!existing.some((img) => img.category === 'approved_design' && img.uri === selectedImage.uri)) {
-        await db.addJobImage({
-          id: generateId(), jobId: targetJob.id, category: 'approved_design', uri: selectedImage.uri,
-          caption: 'Approved AI design sample', sourceConceptId: activeConcept.id,
-          createdAt: new Date().toISOString(),
-        });
-      }
+      await lockDesignToJob(targetJob.id);
       setSaveJobOpen(false);
-      await appendMessage('ai', 'text', `Saved to ${targetJob.customerName.split(/\s+/)[0]}'s ${targetJob.outfitType.toLowerCase()} job.`);
+      await appendMessage('ai', 'text', `Approved and locked to ${targetJob.customerName.split(/\s+/)[0]}'s ${targetJob.outfitType.toLowerCase()} job.`);
+      // Saved to the job — offer the share right away, picture attached.
+      setTimeout(() => setShareTarget({
+        uri: selectedImage.uri,
+        customerName: targetJob.customerName,
+        outfitType: targetJob.outfitType,
+        shopName: settings?.shopName || undefined,
+        kind: 'design',
+      }), 280);
     } catch {
       Alert.alert('Could not save', 'Something went wrong saving this design to the job. Please try again.');
     }
-  }, [activeConcept, selectedImage, patchConcept, appendMessage]);
+  }, [activeConcept, selectedImage, patchConcept, appendMessage, settings?.shopName, lockDesignToJob]);
 
   const startNewChat = useCallback(async (starter?: (typeof jobs)[number]) => {
     const key = `free:${generateId()}`;
@@ -868,14 +956,27 @@ const TailorStudioScreen: React.FC = () => {
     { label: 'Start this chat again', icon: 'refresh-outline', destructive: true, onPress: clearThread },
   ];
 
+  const selectedIsApproved = !!selectedImage && approvedUri === selectedImage.uri;
   const sampleActions: OptionAction[] = activeConcept && selectedImage ? [
     {
-      label: conceptStatus(activeConcept) === 'approved' ? 'Approved design' : 'Use this design',
-      hint: jobId ? 'Approve and save to this job' : 'Mark this as the chosen design',
+      label: selectedIsApproved ? 'Approved design' : 'Approve design',
+      hint: selectedIsApproved
+        ? 'Locked as this job\'s chosen design'
+        : jobId
+          ? 'Lock as this job\'s chosen design'
+          : 'Pick a job to lock it to',
       icon: 'checkmark-circle-outline',
-      selected: conceptStatus(activeConcept) === 'approved',
+      selected: selectedIsApproved,
       onPress: handleApprove,
     },
+    ...(selectedIsApproved
+      ? [{
+          label: 'Remove approval',
+          hint: 'This job will have no chosen design',
+          icon: 'close-circle',
+          onPress: handleRemoveApproval,
+        }]
+      : []),
     {
       label: 'Fine-tune this one',
       hint: 'Tell Studio what to change',
@@ -885,7 +986,7 @@ const TailorStudioScreen: React.FC = () => {
         inputRef.current?.focus();
       },
     },
-    { label: 'Share to WhatsApp', icon: 'logo-whatsapp', onPress: handleShare },
+    { label: 'Share picture', hint: 'Pick WhatsApp — picture attached', icon: 'logo-whatsapp', onPress: handleShare },
     { label: 'Download sample', icon: 'download-outline', onPress: handleDownload },
     ...(entryMode === 'free'
       ? [{ label: 'Save to a job', icon: 'folder-outline', onPress: () => setSaveJobOpen(true) }]
@@ -902,8 +1003,8 @@ const TailorStudioScreen: React.FC = () => {
       selected: feedbackGiven[activeConcept.id] === 'rejected',
       onPress: () => handleFeedback('rejected'),
     },
-    ...nextConceptStatuses(conceptStatus(activeConcept))
-      .filter((s) => s !== 'approved')
+    ...(activeConcept.images.some((img) => img.uri === approvedUri) ? [] : nextConceptStatuses(conceptStatus(activeConcept))
+      .filter((s) => s !== 'approved'))
       .map((s) => ({
         label: s === 'sent' ? 'Mark as Sent' : s === 'changes_requested' ? 'Mark Changes requested' : 'Back to Draft',
         icon: 'time-outline',
@@ -932,7 +1033,7 @@ const TailorStudioScreen: React.FC = () => {
                     style={[styles.sampleTile, isSelected && styles.sampleTileSelected]}
                     activeOpacity={Opacity.pressed}
                     accessibilityRole="button"
-                    accessibilityLabel="Design sample. Tap for options."
+                    accessibilityLabel={approvedUri === image.uri ? 'Approved design. Tap for options.' : 'Design sample. Tap for options.'}
                     accessibilityState={{ selected: isSelected }}
                     onPress={() => {
                       setSelected({ conceptId: concept.id, imageId: image.id });
@@ -945,8 +1046,10 @@ const TailorStudioScreen: React.FC = () => {
                     }}
                   >
                     <Image source={{ uri: image.uri }} style={styles.sampleImage} resizeMode="cover" />
-                    <View style={styles.sampleLabel}>
-                      <Text style={styles.sampleLabelText}>AI design sample</Text>
+                    <View style={[styles.sampleLabel, approvedUri === image.uri && styles.sampleLabelApproved]}>
+                      <Text style={styles.sampleLabelText}>
+                        {approvedUri === image.uri ? 'Approved design' : 'AI design sample'}
+                      </Text>
                     </View>
                     {isSelected ? (
                       <View style={styles.sampleTick}>
@@ -961,7 +1064,9 @@ const TailorStudioScreen: React.FC = () => {
             <Text style={styles.disclaimer}>{SAMPLE_DISCLAIMER}</Text>
             <View style={styles.sampleMetaRow}>
               <Text style={styles.sampleMeta}>
-                {conceptStatus(concept) === 'draft' ? 'Not sent yet'
+                {concept.images.some((img) => img.uri === approvedUri)
+                  ? 'Approved — locked to this job'
+                  : conceptStatus(concept) === 'draft' ? 'Not sent yet'
                   : conceptStatus(concept) === 'sent' ? 'Sent to customer'
                   : conceptStatus(concept) === 'approved' ? 'Approved'
                   : 'Changes requested'}
@@ -1186,6 +1291,12 @@ const TailorStudioScreen: React.FC = () => {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+
+      <ShareDesignSheet
+        target={shareTarget}
+        onClose={() => setShareTarget(null)}
+        onShared={handleShared}
+      />
 
       <OptionsSheet
         visible={sampleSheetOpen}
@@ -1445,6 +1556,7 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       paddingHorizontal: Spacing.sm, paddingVertical: 3,
     },
     sampleLabelText: { fontSize: Typography.xs, fontWeight: Typography.semibold, color: colors.onPrimary },
+    sampleLabelApproved: { backgroundColor: colors.whatsapp },
     sampleTick: {
       position: 'absolute', top: Spacing.sm, right: Spacing.sm,
       width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary,

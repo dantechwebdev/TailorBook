@@ -1,6 +1,33 @@
 // Pure money calculations — no React Native imports, unit-tested in test/.
 // Amounts are plain numbers in the shop currency (naira by default).
 
+export const DEFAULT_CURRENCY = '₦';
+
+/**
+ * Format an amount in the shop's chosen currency symbol (settings.currency).
+ * Every money label in the app goes through here so changing currency in
+ * Account/onboarding is honoured everywhere, not just in WhatsApp text.
+ */
+export function formatMoney(amount: number, currency: string = DEFAULT_CURRENCY): string {
+  const symbol = (currency || DEFAULT_CURRENCY).trim() || DEFAULT_CURRENCY;
+  const value = Number.isFinite(amount) ? amount : 0;
+  const sign = value < 0 ? '-' : '';
+  const grouped = Math.abs(value).toLocaleString('en-NG', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+  // Letter symbols (KSh) read better with a space: "KSh 5,000".
+  const gap = /[A-Za-z]$/.test(symbol) ? ' ' : '';
+  return `${sign}${symbol}${gap}${grouped}`;
+}
+
+/** Parse a typed amount, tolerating any currency symbol/code and commas. */
+export function parseMoneyAmount(text: string): number {
+  const cleaned = String(text || '').replace(/[^0-9.\-]/g, '');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 /** Balance still owed on a job. Overpayment clamps to 0 (no negative debt). */
 export function computeBalance(price: number, deposit: number): number {
   const p = Number.isFinite(price) ? price : 0;

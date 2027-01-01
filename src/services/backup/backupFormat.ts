@@ -48,7 +48,9 @@ export const TABLE_COLUMNS: Record<BackupTable, string[]> = {
   settings: ['key', 'value'],
   job_reminders: ['id', 'jobId', 'scheduledAt', 'label', 'daysBefore', 'repeatEvery', 'notifIdentifier', 'createdAt', 'updatedAt', 'deletedAt'],
   scratch_notes: ['id', 'text', 'title', 'content', 'noteType', 'payload', 'reminderAt', 'notifIdentifier', 'isDone', 'createdAt', 'updatedAt', 'deletedAt'],
-  job_images: ['id', 'jobId', 'category', 'uri', 'remoteKey', 'caption', 'sourceConceptId', 'createdAt', 'updatedAt', 'deletedAt'],
+  // Approved-design lock fields; older backups lack them and still
+  // validate (restore inserts null, legacy category still resolves).
+  job_images: ['id', 'jobId', 'category', 'uri', 'remoteKey', 'caption', 'sourceConceptId', 'isApproved', 'approvedAt', 'createdAt', 'updatedAt', 'deletedAt'],
   studio_concepts: [
     'id', 'jobId', 'customerId', 'parentConceptId', 'prompt', 'images', 'outfitType',
     'colorNotes', 'embroideryNotes', 'fabricNotes', 'styleMode', 'createdAt',

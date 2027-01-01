@@ -7,6 +7,8 @@ import {
   medianPriceForGarment,
   suggestedPrices,
   defaultDeliveryDays,
+  applyDraftPatch,
+  attachableMeasurementId,
 } from '../test-dist/src/utils/garmentLogic.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -72,4 +74,70 @@ test('Round Sleeve label everywhere, saved-data key preserved', () => {
   const theme = read('src/constants/theme.ts');
   assert.doesNotMatch(theme, /label: 'Biceps'/);
   assert.match(theme, /key: 'biceps', label: 'Round Sleeve'/);
+});
+
+const draftWith = (over = {}) => ({
+  customer: { id: 'c1' }, isNewCustomer: false,
+  newCustomerName: '', newCustomerPhone: '',
+  outfitType: 'Senator', measurementId: 'm1',
+  draftMeasurement: { template: 'mens_senator', data: { chest: '42' }, label: 'Senator' },
+  style: 'plain', ...over,
+});
+
+test('changing customer mid-new-job clears attached measurements', () => {
+  const next = applyDraftPatch(draftWith(), { customer: { id: 'c2' } });
+  assert.equal(next.customer.id, 'c2');
+  assert.equal(next.measurementId, '');
+  assert.equal(next.draftMeasurement, null);
+  // Switching to a brand-new customer clears too.
+  const fresh = applyDraftPatch(draftWith(), {
+    isNewCustomer: true, customer: null,
+    newCustomerName: 'Ada', newCustomerPhone: '08031234567',
+  });
+  assert.equal(fresh.measurementId, '');
+  assert.equal(fresh.draftMeasurement, null);
+  // Retyping the new customer's identity after measuring clears.
+  const renamed = applyDraftPatch(
+    draftWith({ customer: null, isNewCustomer: true, newCustomerName: 'Ada', newCustomerPhone: '08031234567' }),
+    { newCustomerName: 'Bola' },
+  );
+  assert.equal(renamed.draftMeasurement, null);
+});
+
+test('changing garment template clears; same customer/garment keeps', () => {
+  const gown = applyDraftPatch(draftWith(), { outfitType: 'Gown' });
+  assert.equal(gown.measurementId, '');
+  assert.equal(gown.draftMeasurement, null);
+  // Unrelated patch keeps the set.
+  const styled = applyDraftPatch(draftWith(), { style: 'embroidery' });
+  assert.equal(styled.measurementId, 'm1');
+  assert.ok(styled.draftMeasurement);
+  // Re-selecting the same customer keeps the set.
+  const same = applyDraftPatch(draftWith(), { customer: { id: 'c1' } });
+  assert.equal(same.measurementId, 'm1');
+  // Renaming a custom garment (same template) keeps typed values.
+  const custom = applyDraftPatch(
+    draftWith({ outfitType: 'Babariga' }), { outfitType: 'Babariga Deluxe' });
+  assert.ok(custom.draftMeasurement);
+  // Explicit measurement patch in the same update wins.
+  const explicit = applyDraftPatch(draftWith(), {
+    customer: { id: 'c2' }, measurementId: 'm9', draftMeasurement: null,
+  });
+  assert.equal(explicit.measurementId, 'm9');
+});
+
+test('a saved set only attaches to its own customer at save time', () => {
+  const sets = [{ id: 'm1', customerId: 'c1' }, { id: 'm2', customerId: 'c2' }];
+  assert.equal(attachableMeasurementId('m1', 'c1', sets), 'm1');
+  assert.equal(attachableMeasurementId('m1', 'c2', sets), undefined);
+  assert.equal(attachableMeasurementId('gone', 'c1', sets), undefined);
+  assert.equal(attachableMeasurementId('', 'c1', sets), undefined);
+  assert.equal(attachableMeasurementId(undefined, 'c1', sets), undefined);
+});
+
+test('new-job flow routes every patch through the context reset', () => {
+  const flow = read('src/screens/jobs/NewOrderFlow/index.tsx');
+  assert.match(flow, /applyDraftPatch\(prev, patch\)/);
+  const review = read('src/screens/jobs/NewOrderFlow/StepReview.tsx');
+  assert.match(review, /attachableMeasurementId\(/);
 });

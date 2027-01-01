@@ -50,7 +50,8 @@ interface Task {
 function buildTodayTasks(
   overdueJobs: Job[],
   dueToday: Job[],
-  readyJobs: Job[]
+  readyJobs: Job[],
+  currency: string
 ): Task[] {
   const tasks: Task[] = [];
   const seen = new Set<string>();
@@ -114,7 +115,7 @@ function buildTodayTasks(
       tasks.push({
         id: job.id,
         label: `Notify ${getFirstName(job.customerName)} — ready for pickup`,
-        subLabel: `${job.outfitType} · ${job.balance > 0 ? formatNaira(job.balance) + ' balance' : 'Fully paid'}`,
+        subLabel: `${job.outfitType} · ${job.balance > 0 ? formatNaira(job.balance, currency) + ' balance' : 'Fully paid'}`,
         urgency: 'action',
         job,
       });
@@ -134,6 +135,7 @@ const HomeScreen: React.FC = () => {
     settings, initialize, refreshJobs, loadSettings,
     jobs, customers,
   } = useStore();
+  const currency = settings?.currency || '₦';
   const { colors: Colors, isDark, shadow} = useTheme();
 
   // Business-at-a-glance — the tailor should know the state of things within
@@ -437,7 +439,7 @@ const HomeScreen: React.FC = () => {
   }, []);
 
   const tasks = useMemo(() => {
-    const urgent = buildTodayTasks(overdueJobs, dueToday, readyJobs);
+    const urgent = buildTodayTasks(overdueJobs, dueToday, readyJobs, currency);
     const seen = new Set(urgent.map((t) => t.job.id));
     const next = pendingByDelivery(jobs)
       .filter((j) => !seen.has(j.id))
@@ -449,7 +451,7 @@ const HomeScreen: React.FC = () => {
         job,
       }));
     return [...urgent, ...next];
-  }, [overdueJobs, dueToday, readyJobs, jobs]);
+  }, [overdueJobs, dueToday, readyJobs, jobs, currency]);
 
   const tailorFirstName = (settings?.tailorName || 'Tailor').split(' ')[0];
   const photoUri = settings?.profilePhotoUri || '';
@@ -468,7 +470,6 @@ const HomeScreen: React.FC = () => {
       Alert.alert('Phone not set', 'Add your phone number in Account settings to send yourself the daily digest.');
       return;
     }
-    const currency = settings?.currency || '₦';
     const dateStr = new Date().toLocaleDateString('en-NG', {
       weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
     });
@@ -641,12 +642,12 @@ const HomeScreen: React.FC = () => {
             onPress={() => navigation.navigate('FinancialsScreen')}
             activeOpacity={Opacity.pressed}
             accessibilityRole="button"
-            accessibilityLabel={`This week: ${formatNaira(weekSnapshot.totalRevenue)} in revenue, ${overdueJobs.length} overdue, ${dueToday.length} due today`}
+            accessibilityLabel={`This week: ${formatNaira(weekSnapshot.totalRevenue, currency)} in revenue, ${overdueJobs.length} overdue, ${dueToday.length} due today`}
           >
             <View style={styles.snapshotStat}>
               <CountUpText
                 value={weekSnapshot.totalRevenue}
-                prefix="₦"
+                prefix={currency}
                 style={styles.snapshotValue}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -732,7 +733,7 @@ const HomeScreen: React.FC = () => {
               pagingEnabled={false}
             >
               {recentJobs.map((job) => (
-                <RecentJobCard
+                <RecentJobCard currency={currency}
                   key={job.id}
                   job={job}
                   onPress={() => goToJob(job.id)}
@@ -793,7 +794,8 @@ const HomeScreen: React.FC = () => {
               </View>
               <Text style={styles.balanceTotalText}>
                 {formatNaira(
-                  outstandingBalances.reduce((sum, j) => sum + j.balance, 0)
+                  outstandingBalances.reduce((sum, j) => sum + j.balance, 0),
+                  currency
                 )}
               </Text>
             </View>
@@ -806,7 +808,7 @@ const HomeScreen: React.FC = () => {
                   const clean = phone.replace(/[\s\-()]/g, '').replace(/^0/, '234').replace(/^\+/, '');
                   const name = getFirstName(job.customerName);
                   const msg = encodeURIComponent(
-                    `Hello ${name},\n\nThis is a gentle reminder that your balance of *${formatNaira(job.balance)}* is due for your *${job.outfitType}*.\nPlease make payment at your earliest convenience. Thank you! 🙏`
+                    `Hello ${name},\n\nThis is a gentle reminder that your balance of *${formatNaira(job.balance, currency)}* is due for your *${job.outfitType}*.\nPlease make payment at your earliest convenience. Thank you! 🙏`
                   );
                   Linking.openURL(`https://wa.me/${clean}?text=${msg}`).catch(() => goToJob(job.id));
                 };
@@ -830,12 +832,12 @@ const HomeScreen: React.FC = () => {
                         </Text>
                         <Text style={styles.compactSub} numberOfLines={1}>Delivered · balance owed</Text>
                       </View>
-                      <Text style={styles.balanceAmount}>{formatNaira(job.balance)}</Text>
+                      <Text style={styles.balanceAmount}>{formatNaira(job.balance, currency)}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleBalanceWhatsApp}
                       accessibilityRole="button"
-                      accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} about the ${formatNaira(job.balance)} balance`}
+                      accessibilityLabel={`WhatsApp ${getFirstName(job.customerName)} about the ${formatNaira(job.balance, currency)} balance`}
                       style={styles.balanceWaBtn}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
@@ -886,7 +888,7 @@ const OUTFIT_ICON_MAP: Record<string, React.FC<IconProps>> = {
   Trouser: TrouserIcon,
 };
 
-const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colors: any }> = ({ job, onPress, styles, Colors }) => {
+const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colors: any; currency: string }> = ({ job, onPress, styles, Colors, currency }) => {
   const photos = useMemo(() => {
     if (!job.photoUris?.length) return [];
     if (job.photoUris.length === 1) return job.photoUris;
@@ -957,7 +959,7 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
           </Text>
           <Text style={styles.recentCardType} numberOfLines={1}>{job.outfitType}</Text>
           <Text style={styles.recentCardBalance} numberOfLines={1}>
-            {job.balance > 0 ? `${formatNaira(job.balance)} balance` : '\u00A0'}
+            {job.balance > 0 ? `${formatNaira(job.balance, currency)} balance` : '\u00A0'}
           </Text>
         </View>
       </TouchableOpacity>

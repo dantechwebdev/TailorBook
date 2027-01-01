@@ -9,7 +9,8 @@ import {
   Alert,
 } from 'react-native';
 import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/theme';
-import { computeBalance } from '../../../utils/money';
+import { computeBalance, formatMoney } from '../../../utils/money';
+import { attachableMeasurementId } from '../../../utils/garmentLogic';
 import { useTheme } from '../../../context/ThemeContext';
 import { useStore } from '../../../context/store';
 import { OrderDraft } from './index';
@@ -24,17 +25,14 @@ interface Props {
   onEditStep?: (step: number) => void;
 }
 
-function formatNaira(n: number): string {
-  return '₦' + n.toLocaleString('en-NG');
-}
-
 function formatDate(iso: string): string {
   if (!iso) return '—';
   try { return format(new Date(iso), 'EEE, d MMM yyyy'); } catch { return iso; }
 }
 
 const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
-  const { addCustomer, addJob, addMeasurement, settings, saveSettings } = useStore();
+  const { addCustomer, addJob, addMeasurement, settings, saveSettings, measurements } = useStore();
+  const currency = settings?.currency || '₦';
   const { colors: Colors, shadow} = useTheme();
   const [isCreating, setIsCreating] = useState(false);
 
@@ -155,7 +153,9 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
         return;
       }
 
-      let resolvedMeasurementId = draft.measurementId || undefined;
+      // Never attach another customer's saved set, even if the draft went stale.
+      let resolvedMeasurementId = attachableMeasurementId(
+        draft.measurementId || undefined, resolvedCustomer.id, measurements);
       if (!resolvedMeasurementId && draft.draftMeasurement) {
         const m = await addMeasurement({
           customerId: resolvedCustomer.id,
@@ -301,12 +301,12 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
         <View style={styles.divider} />
 
         <ReviewSection title="Payment" step={5}>
-          <ReviewRow label="Total price" value={formatNaira(price)} />
-          <ReviewRow label="Deposit" value={formatNaira(deposit)} valueColor={Colors.ready} />
+          <ReviewRow label="Total price" value={formatMoney(price, currency)} />
+          <ReviewRow label="Deposit" value={formatMoney(deposit, currency)} valueColor={Colors.ready} />
           <View style={styles.divider} />
           <ReviewRow
             label="Balance due"
-            value={formatNaira(balance)}
+            value={formatMoney(balance, currency)}
             valueColor={balance > 0 ? Colors.overdue : Colors.ready}
             bold
           />

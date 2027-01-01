@@ -38,12 +38,13 @@ class GenerateBusinessInsightToolImpl implements IAITool {
   async execute(args: Record<string, unknown>): Promise<AIToolResult> {
     const period = (['week', 'month', 'all'].includes(String(args.period)) ? args.period : 'month') as InsightPeriod;
 
-    const { jobs, customers } = useStore.getState();
+    const { jobs, customers, settings } = useStore.getState();
+    const currency = settings?.currency || '₦';
     const insight = businessInsightService.compute(jobs, customers.length, period);
 
     const summaryParts = [
-      `Revenue: ${formatNaira(insight.totalRevenue)} across ${insight.totalJobs} job${insight.totalJobs !== 1 ? 's' : ''}`,
-      insight.totalOutstanding > 0 ? `Outstanding: ${formatNaira(insight.totalOutstanding)}` : null,
+      `Revenue: ${formatNaira(insight.totalRevenue, currency)} across ${insight.totalJobs} job${insight.totalJobs !== 1 ? 's' : ''}`,
+      insight.totalOutstanding > 0 ? `Outstanding: ${formatNaira(insight.totalOutstanding, currency)}` : null,
       `${insight.completionRate}% completion rate`,
     ].filter((p): p is string => p !== null);
 

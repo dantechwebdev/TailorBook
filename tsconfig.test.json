@@ -19,6 +19,8 @@
     "src/services/studio/studioTypes.ts",
     "src/services/studio/workerUrl.ts",
     "src/services/studio/fitLanguage.ts",
+    "src/services/studio/approvalLogic.ts",
+    "src/services/studio/shareLogic.ts",
     "src/services/studio/studioLogic.ts",
     "src/services/studio/studioChat.ts",
     "src/services/scratch/richText.ts",
@@ -28,6 +30,8 @@
     "src/services/account/accountLogic.ts",
     "src/services/appupdate/appUpdateLogic.ts",
     "src/services/flags/flagsLogic.ts",
-    "src/services/success/successLogic.ts"
+    "src/services/success/successLogic.ts",
+    "src/services/scratch/autosave.ts",
+    "src/navigation/unsavedGuardLogic.ts"
   ]
 }

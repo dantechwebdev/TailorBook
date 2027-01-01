@@ -1,12 +1,15 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { Job, JobReminder, ScratchNote } from '../../types';
-import { scheduleAt, cancel, cancelByPrefix, getAllScheduled, ScheduleStatus } from './scheduler';
+import { scheduleAt, cancel, cancelByPrefix, getAllScheduled, syncDailyActionCategories, NotificationContent, ScheduleStatus } from './scheduler';
 import { getFirstName } from '../helpers';
 import { activeBoosts, digestLines, isPendingJob, parseDeliveryDateTime, pendingByDelivery, planBoostTimes, deliveryDayLabel, deliveryTimeLabel, dailyAlertAllowed, DailyAlertPrefs, parseWorkDays } from '../jobModel';
 import { ALL_PRESETS, DEFAULT_REMINDER_HOUR } from './presets';
 import {
   DEFAULT_REMINDER_MINUTES,
   DEFAULT_REMINDER_PREFS,
+  DailyActionCategory,
+  buildDailyActionCategory,
+  dailyDigestIdentifier,
   ReminderFrequency,
   ReminderPrefs,
   adjustReminderTime,
@@ -182,7 +185,7 @@ export interface ReconcileReport {
 interface DesiredEntry {
   identifier: string;
   fireAt: Date;
-  content: { title: string; body: string; data?: Record<string, unknown> };
+  content: NotificationContent;
 }
 
 /**
@@ -201,6 +204,7 @@ export async function reconcileReminders(
   const now = new Date();
   const jobsById = new Map(jobs.map((j) => [j.id, j]));
   const desired: DesiredEntry[] = [];
+  const dailyCategories = new Map<string, DailyActionCategory>();
   const pending = pendingByDelivery(jobs);
 
   // ONE default reminder: daily morning alert, all pending jobs in
@@ -219,10 +223,24 @@ export async function reconcileReminders(
       };
       if (!dailyAlertAllowed(fireAt, daily)) continue;
       const digest = digestLines(pending, fireAt);
+      // Top-3 jobs as action buttons ("Ada · Agbada" → that job expanded);
+      // body tap still opens Jobs. Category name is derived from these
+      // exact jobs, refreshed on every reconcile below.
+      const category = buildDailyActionCategory(digest.top);
+      if (category) dailyCategories.set(category.categoryId, category);
       desired.push({
-        identifier: `digest:daily:${fireAt.toISOString().slice(0, 10)}`,
+        identifier: dailyDigestIdentifier(
+          `${fireAt.getFullYear()}-${String(fireAt.getMonth() + 1).padStart(2, '0')}-${String(fireAt.getDate()).padStart(2, '0')}`,
+          category,
+          pending.length
+        ),
         fireAt,
-        content: { title: digest.title, body: digest.body, data: { type: 'job_group', jobIds: pending.map((j) => j.id) } },
+        content: {
+          title: digest.title,
+          body: digest.body,
+          data: { type: 'job_group', jobIds: pending.map((j) => j.id), topJobIds: category?.topJobIds ?? [] },
+          ...(category ? { categoryIdentifier: category.categoryId } : {}),
+        },
       });
     }
   }
@@ -272,6 +290,21 @@ export async function reconcileReminders(
   const plan = planReconcile(desired, scheduled);
   const desiredById = new Map(desired.map((d) => [d.identifier, d]));
   await Promise.all(plan.toCancel.map((id) => cancel(id)));
+  // Register action-button categories before scheduling anything that
+  // references them; delete stale ones the kept schedule no longer uses.
+  // Unsupported (web/API missing): strip the reference and send the plain
+  // digest — no dead buttons, body tap still opens Jobs.
+  const cancelling = new Set(plan.toCancel);
+  const keepCategoryIds = scheduled
+    .filter((entry) => !cancelling.has(entry.identifier) && entry.categoryIdentifier)
+    .map((entry) => entry.categoryIdentifier as string);
+  const categoriesReady = await syncDailyActionCategories(
+    [...dailyCategories.values()],
+    keepCategoryIds
+  );
+  if (!categoriesReady) {
+    for (const entry of desired) delete entry.content.categoryIdentifier;
+  }
   const outcomes = await Promise.all(plan.toSchedule.map((entry) => {
     const full = desiredById.get(entry.identifier)!;
     return scheduleAt(entry.identifier, full.content, entry.fireAt);
