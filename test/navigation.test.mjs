@@ -135,11 +135,21 @@ test('new-job pill never covers expanded job actions', () => {
   assert.match(jobs, /Adjust delivery/);
 });
 
-test('drawer profile tap opens options sheet, no login pills', () => {
+test('drawer profile dropdown floats anchored, narrow, plain blocks', () => {
   const drawer = readFileSync('src/components/common/DrawerContent.tsx', 'utf8');
   assert.doesNotMatch(drawer, /accountAction/);
-  assert.match(drawer, /onPress=\{\(\) => setProfileSheetOpen\(true\)\}/);
-  assert.match(drawer, /<OptionsSheet[\s\S]*visible=\{profileSheetOpen\}/);
+  assert.doesNotMatch(drawer, /OptionsSheet|profileSheetOpen/);
+  assert.match(drawer, /onPress=\{\(\) => setProfileOpen\(\(open\) => !open\)\}/);
+  assert.match(drawer, /accessibilityState=\{\{ expanded: profileOpen \}\}/);
+  assert.match(drawer, /profileFlyout/);
+  assert.match(drawer, /profileBackdrop[\s\S]*setProfileOpen\(false\)/);
+  assert.match(drawer, /top: headerBottom \+ 4/);
+  assert.match(drawer, /profileFlyout: \{[\s\S]*position: 'absolute'/);
+  assert.match(drawer, /profileFlyout: \{[\s\S]*width: 168/);
+  assert.doesNotMatch(drawer, /profileFlyout: \{[^}]*left:/);
+  assert.match(drawer, /profileActionDivider/);
+  assert.doesNotMatch(drawer, /profileActionHint|Already have an account/);
+  assert.match(drawer, /outputRange: \['0deg', '90deg'\]/);
   assert.match(drawer, /label: 'Log in'[\s\S]*authMode: 'signIn'/);
   assert.match(drawer, /label: 'Create account'[\s\S]*authMode: 'create'/);
   assert.match(drawer, /label: 'Account'/);
