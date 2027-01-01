@@ -29,7 +29,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can I reuse a customer\'s measurements?',
-    a: 'Yes. In a new order, the Measurements step lets you pick a saved set. On the Measurements screen, open "Use an earlier set" to copy one.',
+    a: 'Yes. In a new job, the Measurements step lets you pick a saved set. On the Measurements screen, open "Use an earlier set" to copy one.',
   },
   {
     q: 'Does the app work without internet?',

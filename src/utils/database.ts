@@ -1,5 +1,16 @@
 import * as SQLite from 'expo-sqlite';
+import * as FileSystem from 'expo-file-system';
 import { Customer, Job, Measurements, AppNotification, TailorSettings, JobReminder, ScratchNote, JobImage, StudioConcept, StudioChatMessageRecord, StudioChatThreadRecord } from '../types';
+import {
+  OutboxEntry,
+  OutboxOperation,
+  SyncTableName,
+  makeOutboxEntry,
+  remoteKeyFromUri,
+  remoteKeyForBase64,
+  splitSettings,
+  touchesProfileSettings,
+} from '../services/sync/syncLogic';
 
 // ─── Database Singleton ────────────────────────────────────────────────────────
 
@@ -11,6 +22,166 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
     await initializeDatabase(db);
   }
   return db;
+}
+
+// ─── Sync groundwork (Phase A, invisible) ─────────────────────────────────────
+// Every syncable table carries updatedAt + deletedAt (tombstone). Deletes are
+// soft: the row stays, queries hide it, and a delete entry lands in
+// sync_outbox in the SAME transaction as the data write, compacted to the
+// latest state per record. Signed out, the outbox simply waits; creating an
+// account drains it as the first safe copy online. Notifications stay
+// device-local and never enter the outbox.
+
+const SYNC_SEEDED_KEY = 'syncOutboxSeeded';
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+const PRIMARY_KEY: Partial<Record<SyncTableName, string>> = {
+  studio_chat_threads: 'threadKey',
+};
+
+async function appendOutbox(
+  database: SQLite.SQLiteDatabase,
+  tableName: SyncTableName,
+  recordId: string,
+  operation: OutboxOperation,
+  payload: unknown
+): Promise<void> {
+  const entry = makeOutboxEntry(tableName, recordId, operation, payload);
+  // Compaction: only the latest state per record is ever kept.
+  await database.runAsync(
+    'DELETE FROM sync_outbox WHERE tableName = ? AND recordId = ?',
+    [tableName, recordId]
+  );
+  await database.runAsync(
+    `INSERT INTO sync_outbox (id, tableName, recordId, operation, payloadJson, createdAt, attempts)
+     VALUES (?, ?, ?, ?, ?, ?, 0)`,
+    [entry.id, entry.tableName, entry.recordId, entry.operation, entry.payloadJson, entry.createdAt]
+  );
+}
+
+/** Append an outbox entry carrying the row exactly as stored. */
+async function appendOutboxForRow(
+  database: SQLite.SQLiteDatabase,
+  tableName: SyncTableName,
+  recordId: string,
+  operation: OutboxOperation
+): Promise<void> {
+  const pk = PRIMARY_KEY[tableName] ?? 'id';
+  const row = await database.getFirstAsync<any>(
+    `SELECT * FROM ${tableName} WHERE ${pk} = ?`, [recordId]
+  );
+  await appendOutbox(database, tableName, recordId, operation, row ?? { id: recordId });
+}
+
+/**
+ * Soft-delete every live row matching `where`, appending a tombstone entry
+ * per record. Returns the ids that were deleted.
+ */
+async function softDeleteWhere(
+  database: SQLite.SQLiteDatabase,
+  tableName: SyncTableName,
+  where: string,
+  params: (string | number | null)[],
+  deletedAt: string
+): Promise<string[]> {
+  const pk = PRIMARY_KEY[tableName] ?? 'id';
+  const rows = await database.getAllAsync<any>(
+    `SELECT ${pk} AS pk FROM ${tableName} WHERE (${where}) AND deletedAt IS NULL`, params
+  );
+  if (rows.length === 0) return [];
+  await database.runAsync(
+    `UPDATE ${tableName} SET deletedAt = ?, updatedAt = ? WHERE (${where}) AND deletedAt IS NULL`,
+    [deletedAt, deletedAt, ...params]
+  );
+  const ids: string[] = [];
+  for (const row of rows) {
+    const recordId = String(row.pk);
+    ids.push(recordId);
+    await appendOutbox(database, tableName, recordId, 'delete', {
+      id: recordId, deletedAt, updatedAt: deletedAt,
+    });
+  }
+  return ids;
+}
+
+/**
+ * Seed the outbox with a snapshot entry per existing record, so an account
+ * created later receives the tailor's full history, not just new edits.
+ * Runs once after the Phase A update, and again after a restore.
+ */
+export async function reseedOutbox(database: SQLite.SQLiteDatabase): Promise<void> {
+  await database.runAsync('DELETE FROM sync_outbox');
+  const tables: SyncTableName[] = [
+    'customers', 'measurements', 'jobs', 'job_reminders', 'scratch_notes',
+    'job_images', 'studio_concepts', 'studio_chat_messages', 'studio_chat_threads',
+  ];
+  for (const tableName of tables) {
+    const pk = PRIMARY_KEY[tableName] ?? 'id';
+    const rows = await database.getAllAsync<any>(`SELECT * FROM ${tableName}`);
+    for (const row of rows) {
+      await appendOutbox(
+        database, tableName, String(row[pk]),
+        row.deletedAt ? 'delete' : 'create', row
+      );
+    }
+  }
+  const settingsRows = await database.getAllAsync<{ key: string; value: string }>(
+    'SELECT key, value FROM settings'
+  );
+  const all: Record<string, string> = {};
+  settingsRows.forEach((r) => { all[r.key] = r.value; });
+  const { profile } = splitSettings(all);
+  if (Object.keys(profile).length > 0) {
+    await appendOutbox(database, 'settings', 'profile', 'update', { id: 'profile', ...profile });
+  }
+  await database.runAsync(
+    'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [SYNC_SEEDED_KEY, '1']
+  );
+}
+
+// ─── Outbox access (account save-online drain) ────────────────────────────────
+
+export async function getOutboxEntries(limit = 200): Promise<OutboxEntry[]> {
+  const database = await getDatabase();
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit) || 200));
+  return database.getAllAsync<OutboxEntry>(
+    'SELECT * FROM sync_outbox ORDER BY createdAt ASC LIMIT ?', [safeLimit]
+  );
+}
+
+export async function countOutboxEntries(): Promise<number> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM sync_outbox'
+  );
+  return row?.count ?? 0;
+}
+
+/** Remove entries the account service confirmed. Ids only — an entry that
+ *  was compacted into a newer one mid-save keeps its new id and survives. */
+export async function removeOutboxEntries(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const database = await getDatabase();
+  await database.withTransactionAsync(async () => {
+    for (const id of ids) {
+      await database.runAsync('DELETE FROM sync_outbox WHERE id = ?', [id]);
+    }
+  });
+}
+
+export async function markOutboxAttempts(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const database = await getDatabase();
+  await database.withTransactionAsync(async () => {
+    for (const id of ids) {
+      await database.runAsync(
+        'UPDATE sync_outbox SET attempts = attempts + 1 WHERE id = ?', [id]
+      );
+    }
+  });
 }
 
 // ─── Schema Initialization ────────────────────────────────────────────────────
@@ -27,8 +198,10 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       whatsappPhone TEXT,
       notes TEXT,
       avatar TEXT,
+      remoteKey TEXT,
       createdAt TEXT NOT NULL,
-      updatedAt TEXT NOT NULL
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT
     );
 
     CREATE TABLE IF NOT EXISTS measurements (
@@ -39,6 +212,7 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       label TEXT,
       createdAt TEXT NOT NULL,
       updatedAt TEXT NOT NULL,
+      deletedAt TEXT,
       FOREIGN KEY (customerId) REFERENCES customers(id) ON DELETE CASCADE
     );
 
@@ -60,9 +234,11 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       measurementId TEXT,
       samplePhotoUri TEXT,
       photoUris TEXT,
+      photoRemoteKeys TEXT,
       notes TEXT,
       createdAt TEXT NOT NULL,
       updatedAt TEXT NOT NULL,
+      deletedAt TEXT,
       FOREIGN KEY (customerId) REFERENCES customers(id) ON DELETE CASCADE
     );
 
@@ -97,6 +273,8 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       repeatEvery INTEGER NOT NULL DEFAULT 0,
       notifIdentifier TEXT,
       createdAt TEXT NOT NULL,
+      updatedAt TEXT,
+      deletedAt TEXT,
       FOREIGN KEY (jobId) REFERENCES jobs(id) ON DELETE CASCADE
     );
 
@@ -113,7 +291,8 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       notifIdentifier TEXT,
       isDone INTEGER NOT NULL DEFAULT 0,
       createdAt TEXT NOT NULL,
-      updatedAt TEXT NOT NULL
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT
     );
 
     CREATE TABLE IF NOT EXISTS job_images (
@@ -121,9 +300,12 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       jobId TEXT NOT NULL,
       category TEXT NOT NULL,
       uri TEXT NOT NULL,
+      remoteKey TEXT,
       caption TEXT,
       sourceConceptId TEXT,
       createdAt TEXT NOT NULL,
+      updatedAt TEXT,
+      deletedAt TEXT,
       FOREIGN KEY (jobId) REFERENCES jobs(id) ON DELETE CASCADE
     );
 
@@ -147,7 +329,9 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       colour TEXT,
       occasion TEXT,
       briefJson TEXT,
-      selectedImageId TEXT
+      selectedImageId TEXT,
+      updatedAt TEXT,
+      deletedAt TEXT
     );
 
     CREATE INDEX IF NOT EXISTS idx_studio_concepts_jobId ON studio_concepts(jobId);
@@ -162,7 +346,10 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       conceptId TEXT,
       imageUri TEXT,
       payloadJson TEXT,
-      createdAt TEXT NOT NULL
+      remoteKey TEXT,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT,
+      deletedAt TEXT
     );
 
     CREATE INDEX IF NOT EXISTS idx_studio_chat_thread ON studio_chat_messages(threadKey, createdAt);
@@ -172,8 +359,22 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       title TEXT NOT NULL,
       saved INTEGER NOT NULL DEFAULT 0,
       createdAt TEXT NOT NULL,
-      updatedAt TEXT NOT NULL
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS sync_outbox (
+      id TEXT PRIMARY KEY,
+      tableName TEXT NOT NULL,
+      recordId TEXT NOT NULL,
+      operation TEXT NOT NULL,
+      payloadJson TEXT NOT NULL,
+      createdAt TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(tableName, recordId)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sync_outbox_createdAt ON sync_outbox(createdAt);
   `);
 
   await runMigrations(database);
@@ -200,9 +401,52 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE scratch_notes ADD COLUMN payload TEXT`,
     `CREATE TABLE IF NOT EXISTS studio_chat_messages (id TEXT PRIMARY KEY, threadKey TEXT NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, conceptId TEXT, imageUri TEXT, payloadJson TEXT, createdAt TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS studio_chat_threads (threadKey TEXT PRIMARY KEY, title TEXT NOT NULL, saved INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)`,
+    // Phase A cloud groundwork: tombstones, missing updatedAt, media keys.
+    // Additive only — existing records and ids are never rewritten.
+    `ALTER TABLE customers ADD COLUMN remoteKey TEXT`,
+    `ALTER TABLE customers ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE measurements ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE jobs ADD COLUMN photoRemoteKeys TEXT`,
+    `ALTER TABLE jobs ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE job_reminders ADD COLUMN updatedAt TEXT`,
+    `ALTER TABLE job_reminders ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE scratch_notes ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE job_images ADD COLUMN remoteKey TEXT`,
+    `ALTER TABLE job_images ADD COLUMN updatedAt TEXT`,
+    `ALTER TABLE job_images ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE studio_concepts ADD COLUMN updatedAt TEXT`,
+    `ALTER TABLE studio_concepts ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE studio_chat_messages ADD COLUMN remoteKey TEXT`,
+    `ALTER TABLE studio_chat_messages ADD COLUMN updatedAt TEXT`,
+    `ALTER TABLE studio_chat_messages ADD COLUMN deletedAt TEXT`,
+    `ALTER TABLE studio_chat_threads ADD COLUMN deletedAt TEXT`,
+    `CREATE TABLE IF NOT EXISTS sync_outbox (id TEXT PRIMARY KEY, tableName TEXT NOT NULL, recordId TEXT NOT NULL, operation TEXT NOT NULL, payloadJson TEXT NOT NULL, createdAt TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, UNIQUE(tableName, recordId))`,
+    `CREATE INDEX IF NOT EXISTS idx_sync_outbox_createdAt ON sync_outbox(createdAt)`,
   ];
   for (const sql of migrations) {
     try { await database.execAsync(sql); } catch (_) {}
+  }
+  // Backfill updatedAt where the column is new, then seed the outbox once
+  // with the tailor's existing history (see reseedOutbox).
+  for (const table of ['job_reminders', 'job_images', 'studio_concepts', 'studio_chat_messages']) {
+    try {
+      await database.execAsync(
+        `UPDATE ${table} SET updatedAt = createdAt WHERE updatedAt IS NULL`
+      );
+    } catch (_) {}
+  }
+  try {
+    const seeded = await database.getFirstAsync<{ value: string }>(
+      'SELECT value FROM settings WHERE key = ?', [SYNC_SEEDED_KEY]
+    );
+    if (!seeded) {
+      await database.withTransactionAsync(async () => {
+        await reseedOutbox(database);
+      });
+    }
+  } catch (_) {
+    // Seeding is groundwork, never a reason the app fails to open; it
+    // retries on next launch because the flag was not written.
   }
 }
 
@@ -215,11 +459,32 @@ function parseJobRow(row: any): Job {
   } else if (row.samplePhotoUri) {
     photoUris = [row.samplePhotoUri];
   }
-  const { samplePhotoUri: _ignored, ...rest } = row;
-  return { ...rest, photoUris };
+  let photoRemoteKeys: (string | null)[] | undefined;
+  if (row.photoRemoteKeys) {
+    try {
+      const parsed = JSON.parse(row.photoRemoteKeys);
+      if (Array.isArray(parsed)) photoRemoteKeys = parsed;
+    } catch (_) {}
+  }
+  if (!photoRemoteKeys && photoUris.length) {
+    photoRemoteKeys = photoUris.map((uri) => remoteKeyFromUri(uri));
+  }
+  const rest = { ...row };
+  delete rest.samplePhotoUri;
+  delete rest.photoRemoteKeys;
+  return { ...rest, photoUris, photoRemoteKeys };
+}
+
+function photoRemoteKeysJson(job: Job): string | null {
+  const uris = job.photoUris ?? [];
+  if (!uris.length) return null;
+  const keys = uris.map((uri, i) => job.photoRemoteKeys?.[i] ?? remoteKeyFromUri(uri));
+  return JSON.stringify(keys);
 }
 
 // ─── Settings Operations ──────────────────────────────────────────────────────
+// Profile keys (shop identity) queue for the account; device keys (theme,
+// reminder switches, onboarding) stay on this phone. See splitSettings.
 
 const DEFAULT_SETTINGS: TailorSettings = {
   tailorName: '',
@@ -246,68 +511,107 @@ export async function getSettings(): Promise<TailorSettings> {
   return { ...DEFAULT_SETTINGS, ...map } as TailorSettings;
 }
 
-export async function saveSettings(settings: TailorSettings): Promise<void> {
+export async function saveSettings(settings: Partial<TailorSettings>): Promise<void> {
   const database = await getDatabase();
-  for (const [key, value] of Object.entries(settings)) {
-    if (value === undefined) continue; // never persist the string "undefined"
-    await database.runAsync(
-      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
-      [key, String(value)]
-    );
-  }
+  await database.withTransactionAsync(async () => {
+    for (const [key, value] of Object.entries(settings)) {
+      if (value === undefined) continue; // never persist the string "undefined"
+      await database.runAsync(
+        'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+        [key, String(value)]
+      );
+    }
+    if (touchesProfileSettings(settings as Record<string, unknown>)) {
+      const rows = await database.getAllAsync<{ key: string; value: string }>(
+        'SELECT key, value FROM settings'
+      );
+      const all: Record<string, string> = {};
+      rows.forEach((r) => { all[r.key] = r.value; });
+      const { profile } = splitSettings(all);
+      await appendOutbox(database, 'settings', 'profile', 'update', {
+        id: 'profile', ...profile,
+      });
+    }
+  });
 }
 
 // ─── Customer Operations ──────────────────────────────────────────────────────
 
 export async function getAllCustomers(): Promise<Customer[]> {
   const database = await getDatabase();
-  return database.getAllAsync<Customer>('SELECT * FROM customers ORDER BY name ASC');
+  return database.getAllAsync<Customer>(
+    'SELECT * FROM customers WHERE deletedAt IS NULL ORDER BY name ASC'
+  );
 }
 
 export async function getCustomerById(id: string): Promise<Customer | null> {
   const database = await getDatabase();
   const result = await database.getFirstAsync<Customer>(
-    'SELECT * FROM customers WHERE id = ?', [id]
+    'SELECT * FROM customers WHERE id = ? AND deletedAt IS NULL', [id]
   );
   return result || null;
 }
 
 export async function createCustomer(customer: Customer): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO customers (id, name, phone, whatsappPhone, notes, avatar, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      customer.id, customer.name, customer.phone,
-      customer.whatsappPhone || null, customer.notes || null,
-      customer.avatar || null, customer.createdAt, customer.updatedAt,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO customers (id, name, phone, whatsappPhone, notes, avatar, remoteKey, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        customer.id, customer.name, customer.phone,
+        customer.whatsappPhone || null, customer.notes || null,
+        customer.avatar || null,
+        customer.remoteKey ?? remoteKeyFromUri(customer.avatar),
+        customer.createdAt, customer.updatedAt,
+      ]
+    );
+    await appendOutboxForRow(database, 'customers', customer.id, 'create');
+  });
 }
 
 export async function updateCustomer(customer: Customer): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `UPDATE customers SET name=?, phone=?, whatsappPhone=?, notes=?, avatar=?, updatedAt=?
-     WHERE id=?`,
-    [
-      customer.name, customer.phone, customer.whatsappPhone || null,
-      customer.notes || null, customer.avatar || null,
-      customer.updatedAt, customer.id,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `UPDATE customers SET name=?, phone=?, whatsappPhone=?, notes=?, avatar=?, remoteKey=?, updatedAt=?
+       WHERE id=? AND deletedAt IS NULL`,
+      [
+        customer.name, customer.phone, customer.whatsappPhone || null,
+        customer.notes || null, customer.avatar || null,
+        customer.remoteKey ?? remoteKeyFromUri(customer.avatar),
+        customer.updatedAt, customer.id,
+      ]
+    );
+    await appendOutboxForRow(database, 'customers', customer.id, 'update');
+  });
 }
 
 export async function deleteCustomer(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM customers WHERE id = ?', [id]);
+  const deletedAt = nowIso();
+  await database.withTransactionAsync(async () => {
+    // Same cascade the foreign keys used to do, now as tombstones:
+    // measurements, jobs, and those jobs' reminders and photos.
+    const jobRows = await database.getAllAsync<{ id: string }>(
+      'SELECT id FROM jobs WHERE customerId = ? AND deletedAt IS NULL', [id]
+    );
+    for (const job of jobRows) {
+      await softDeleteWhere(database, 'job_reminders', 'jobId = ?', [job.id], deletedAt);
+      await softDeleteWhere(database, 'job_images', 'jobId = ?', [job.id], deletedAt);
+    }
+    await softDeleteWhere(database, 'jobs', 'customerId = ?', [id], deletedAt);
+    await softDeleteWhere(database, 'measurements', 'customerId = ?', [id], deletedAt);
+    await softDeleteWhere(database, 'customers', 'id = ?', [id], deletedAt);
+  });
 }
 
 export async function searchCustomers(query: string): Promise<Customer[]> {
   const database = await getDatabase();
   const pattern = `%${query}%`;
   return database.getAllAsync<Customer>(
-    'SELECT * FROM customers WHERE name LIKE ? OR phone LIKE ? ORDER BY name ASC',
+    `SELECT * FROM customers
+     WHERE deletedAt IS NULL AND (name LIKE ? OR phone LIKE ?) ORDER BY name ASC`,
     [pattern, pattern]
   );
 }
@@ -316,80 +620,102 @@ export async function searchCustomers(query: string): Promise<Customer[]> {
 
 export async function getAllJobs(): Promise<Job[]> {
   const database = await getDatabase();
-  const rows = await database.getAllAsync<any>('SELECT * FROM jobs ORDER BY deliveryDate ASC');
+  const rows = await database.getAllAsync<any>(
+    'SELECT * FROM jobs WHERE deletedAt IS NULL ORDER BY deliveryDate ASC'
+  );
   return rows.map(parseJobRow);
 }
 
 export async function getJobsByCustomer(customerId: string): Promise<Job[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM jobs WHERE customerId = ? ORDER BY createdAt DESC', [customerId]
+    `SELECT * FROM jobs WHERE customerId = ? AND deletedAt IS NULL
+     ORDER BY createdAt DESC`, [customerId]
   );
   return rows.map(parseJobRow);
 }
 
 export async function getJobById(id: string): Promise<Job | null> {
   const database = await getDatabase();
-  const row = await database.getFirstAsync<any>('SELECT * FROM jobs WHERE id = ?', [id]);
+  const row = await database.getFirstAsync<any>(
+    'SELECT * FROM jobs WHERE id = ? AND deletedAt IS NULL', [id]
+  );
   return row ? parseJobRow(row) : null;
 }
 
 export async function createJob(job: Job): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO jobs (id, customerId, customerName, customerPhone, outfitType, style, fabric,
-      deliveryDate, deliveryType, deliveryAddress, price, deposit, balance, status,
-      measurementId, photoUris, notes, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      job.id, job.customerId, job.customerName, job.customerPhone || null,
-      job.outfitType, job.style || null, job.fabric || null,
-      job.deliveryDate, job.deliveryType || 'pickup', job.deliveryAddress || null,
-      job.price, job.deposit, job.balance, job.status,
-      job.measurementId || null,
-      job.photoUris?.length ? JSON.stringify(job.photoUris) : null,
-      job.notes || null, job.createdAt, job.updatedAt,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO jobs (id, customerId, customerName, customerPhone, outfitType, style, fabric,
+        deliveryDate, deliveryType, deliveryAddress, price, deposit, balance, status,
+        measurementId, photoUris, photoRemoteKeys, notes, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        job.id, job.customerId, job.customerName, job.customerPhone || null,
+        job.outfitType, job.style || null, job.fabric || null,
+        job.deliveryDate, job.deliveryType || 'pickup', job.deliveryAddress || null,
+        job.price, job.deposit, job.balance, job.status,
+        job.measurementId || null,
+        job.photoUris?.length ? JSON.stringify(job.photoUris) : null,
+        photoRemoteKeysJson(job),
+        job.notes || null, job.createdAt, job.updatedAt,
+      ]
+    );
+    await appendOutboxForRow(database, 'jobs', job.id, 'create');
+  });
 }
 
 export async function updateJob(job: Job): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `UPDATE jobs SET customerId=?, customerName=?, customerPhone=?, outfitType=?, style=?,
-      fabric=?, deliveryDate=?, deliveryType=?, deliveryAddress=?, price=?, deposit=?,
-      balance=?, status=?, measurementId=?, photoUris=?, notes=?, updatedAt=?
-     WHERE id=?`,
-    [
-      job.customerId, job.customerName, job.customerPhone || null,
-      job.outfitType, job.style || null, job.fabric || null,
-      job.deliveryDate, job.deliveryType || 'pickup', job.deliveryAddress || null,
-      job.price, job.deposit, job.balance, job.status,
-      job.measurementId || null,
-      job.photoUris?.length ? JSON.stringify(job.photoUris) : null,
-      job.notes || null, job.updatedAt, job.id,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `UPDATE jobs SET customerId=?, customerName=?, customerPhone=?, outfitType=?, style=?,
+        fabric=?, deliveryDate=?, deliveryType=?, deliveryAddress=?, price=?, deposit=?,
+        balance=?, status=?, measurementId=?, photoUris=?, photoRemoteKeys=?, notes=?, updatedAt=?
+       WHERE id=? AND deletedAt IS NULL`,
+      [
+        job.customerId, job.customerName, job.customerPhone || null,
+        job.outfitType, job.style || null, job.fabric || null,
+        job.deliveryDate, job.deliveryType || 'pickup', job.deliveryAddress || null,
+        job.price, job.deposit, job.balance, job.status,
+        job.measurementId || null,
+        job.photoUris?.length ? JSON.stringify(job.photoUris) : null,
+        photoRemoteKeysJson(job),
+        job.notes || null, job.updatedAt, job.id,
+      ]
+    );
+    await appendOutboxForRow(database, 'jobs', job.id, 'update');
+  });
 }
 
 export async function updateJobStatus(id: string, status: string, updatedAt: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    'UPDATE jobs SET status = ?, updatedAt = ? WHERE id = ?', [status, updatedAt, id]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      'UPDATE jobs SET status = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL',
+      [status, updatedAt, id]
+    );
+    await appendOutboxForRow(database, 'jobs', id, 'update');
+  });
 }
 
 export async function deleteJob(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM jobs WHERE id = ?', [id]);
+  const deletedAt = nowIso();
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(database, 'job_reminders', 'jobId = ?', [id], deletedAt);
+    await softDeleteWhere(database, 'job_images', 'jobId = ?', [id], deletedAt);
+    await softDeleteWhere(database, 'jobs', 'id = ?', [id], deletedAt);
+  });
 }
 
 export async function getJobsDueToday(): Promise<Job[]> {
   const database = await getDatabase();
   const today = getTodayLocal();
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE DATE(deliveryDate) = ? AND status NOT IN ('Delivered')
-     ORDER BY deliveryDate ASC`,
+    `SELECT * FROM jobs WHERE deletedAt IS NULL AND DATE(deliveryDate) = ?
+     AND status NOT IN ('Delivered') ORDER BY deliveryDate ASC`,
     [today]
   );
   return rows.map(parseJobRow);
@@ -399,8 +725,8 @@ export async function getOverdueJobs(): Promise<Job[]> {
   const database = await getDatabase();
   const today = getTodayLocal();
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE DATE(deliveryDate) < ? AND status NOT IN ('Delivered', 'Ready')
-     ORDER BY deliveryDate ASC`,
+    `SELECT * FROM jobs WHERE deletedAt IS NULL AND DATE(deliveryDate) < ?
+     AND status NOT IN ('Delivered', 'Ready') ORDER BY deliveryDate ASC`,
     [today]
   );
   return rows.map(parseJobRow);
@@ -410,8 +736,8 @@ export async function getPendingJobs(): Promise<Job[]> {
   const database = await getDatabase();
   const today = getTodayLocal();
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE status NOT IN ('Delivered') AND DATE(deliveryDate) >= ?
-     ORDER BY deliveryDate ASC`,
+    `SELECT * FROM jobs WHERE deletedAt IS NULL AND status NOT IN ('Delivered')
+     AND DATE(deliveryDate) >= ? ORDER BY deliveryDate ASC`,
     [today]
   );
   return rows.map(parseJobRow);
@@ -420,7 +746,8 @@ export async function getPendingJobs(): Promise<Job[]> {
 export async function getReadyJobs(): Promise<Job[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE status = 'Ready' ORDER BY deliveryDate ASC`
+    `SELECT * FROM jobs WHERE deletedAt IS NULL AND status = 'Ready'
+     ORDER BY deliveryDate ASC`
   );
   return rows.map(parseJobRow);
 }
@@ -428,7 +755,7 @@ export async function getReadyJobs(): Promise<Job[]> {
 export async function getRecentJobs(limit = 10): Promise<Job[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM jobs ORDER BY updatedAt DESC LIMIT ?', [limit]
+    'SELECT * FROM jobs WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT ?', [limit]
   );
   return rows.map(parseJobRow);
 }
@@ -436,8 +763,8 @@ export async function getRecentJobs(limit = 10): Promise<Job[]> {
 export async function getPendingWaybills(): Promise<Job[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE deliveryType = 'waybill' AND status = 'Ready'
-     ORDER BY deliveryDate ASC`
+    `SELECT * FROM jobs WHERE deletedAt IS NULL AND deliveryType = 'waybill'
+     AND status = 'Ready' ORDER BY deliveryDate ASC`
   );
   return rows.map(parseJobRow);
 }
@@ -445,7 +772,7 @@ export async function getPendingWaybills(): Promise<Job[]> {
 export async function getOutstandingBalances(): Promise<Job[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE status = 'Delivered' AND balance > 0
+    `SELECT * FROM jobs WHERE deletedAt IS NULL AND status = 'Delivered' AND balance > 0
      ORDER BY updatedAt DESC`
   );
   return rows.map(parseJobRow);
@@ -455,7 +782,8 @@ export async function searchJobs(query: string): Promise<Job[]> {
   const database = await getDatabase();
   const pattern = `%${query}%`;
   const rows = await database.getAllAsync<any>(
-    `SELECT * FROM jobs WHERE customerName LIKE ? OR outfitType LIKE ? OR status LIKE ?
+    `SELECT * FROM jobs WHERE deletedAt IS NULL
+     AND (customerName LIKE ? OR outfitType LIKE ? OR status LIKE ?)
      ORDER BY deliveryDate ASC`,
     [pattern, pattern, pattern]
   );
@@ -467,7 +795,8 @@ export async function searchJobs(query: string): Promise<Job[]> {
 export async function getMeasurementsByCustomer(customerId: string): Promise<Measurements[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM measurements WHERE customerId = ? ORDER BY createdAt DESC', [customerId]
+    `SELECT * FROM measurements WHERE customerId = ? AND deletedAt IS NULL
+     ORDER BY createdAt DESC`, [customerId]
   );
   return rows.map((row) => ({
     ...row,
@@ -478,7 +807,7 @@ export async function getMeasurementsByCustomer(customerId: string): Promise<Mea
 export async function getMeasurementById(id: string): Promise<Measurements | null> {
   const database = await getDatabase();
   const row = await database.getFirstAsync<any>(
-    'SELECT * FROM measurements WHERE id = ?', [id]
+    'SELECT * FROM measurements WHERE id = ? AND deletedAt IS NULL', [id]
   );
   if (!row) return null;
   return { ...row, data: (() => { try { return JSON.parse(row.data); } catch { return {}; } })() };
@@ -486,29 +815,43 @@ export async function getMeasurementById(id: string): Promise<Measurements | nul
 
 export async function createMeasurement(measurement: Measurements): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO measurements (id, customerId, template, data, label, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [
-      measurement.id, measurement.customerId, measurement.template,
-      JSON.stringify(measurement.data), measurement.label || null,
-      measurement.createdAt, measurement.updatedAt,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO measurements (id, customerId, template, data, label, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        measurement.id, measurement.customerId, measurement.template,
+        JSON.stringify(measurement.data), measurement.label || null,
+        measurement.createdAt, measurement.updatedAt,
+      ]
+    );
+    await appendOutboxForRow(database, 'measurements', measurement.id, 'create');
+  });
 }
 
 export async function updateMeasurement(measurement: Measurements): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `UPDATE measurements SET template=?, data=?, label=?, updatedAt=? WHERE id=?`,
-    [
-      measurement.template, JSON.stringify(measurement.data),
-      measurement.label || null, measurement.updatedAt, measurement.id,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `UPDATE measurements SET template=?, data=?, label=?, updatedAt=?
+       WHERE id=? AND deletedAt IS NULL`,
+      [
+        measurement.template, JSON.stringify(measurement.data),
+        measurement.label || null, measurement.updatedAt, measurement.id,
+      ]
+    );
+    await appendOutboxForRow(database, 'measurements', measurement.id, 'update');
+  });
 }
 
-// ─── Notification Operations ──────────────────────────────────────────────────
+export async function deleteMeasurement(id: string): Promise<void> {
+  const database = await getDatabase();
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(database, 'measurements', 'id = ?', [id], nowIso());
+  });
+}
+
+// ─── Notification Operations (device-local, never queued) ────────────────────
 
 export async function getAllNotifications(): Promise<AppNotification[]> {
   const database = await getDatabase();
@@ -558,73 +901,96 @@ export async function deleteNotificationsByJobId(jobId: string): Promise<void> {
 }
 
 // ─── Job Reminder Operations ──────────────────────────────────────────────────
+// The reminder definition queues for the account; notifIdentifier is this
+// phone's scheduling handle and is cleared on restore / other phones.
 
 export async function getAllJobReminders(): Promise<JobReminder[]> {
   const database = await getDatabase();
-  return database.getAllAsync<JobReminder>('SELECT * FROM job_reminders ORDER BY scheduledAt ASC');
+  return database.getAllAsync<JobReminder>(
+    'SELECT * FROM job_reminders WHERE deletedAt IS NULL ORDER BY scheduledAt ASC'
+  );
 }
 
 export async function getJobRemindersByJob(jobId: string): Promise<JobReminder[]> {
   const database = await getDatabase();
   return database.getAllAsync<JobReminder>(
-    'SELECT * FROM job_reminders WHERE jobId = ? ORDER BY scheduledAt ASC', [jobId]
+    `SELECT * FROM job_reminders WHERE jobId = ? AND deletedAt IS NULL
+     ORDER BY scheduledAt ASC`, [jobId]
   );
 }
 
 export async function addJobReminderRecord(reminder: JobReminder): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO job_reminders (id, jobId, scheduledAt, label, daysBefore, repeatEvery, notifIdentifier, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      reminder.id, reminder.jobId, reminder.scheduledAt,
-      reminder.label || '', reminder.daysBefore ?? null,
-      reminder.repeatEvery ?? 0, reminder.notifIdentifier || null,
-      reminder.createdAt,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO job_reminders (id, jobId, scheduledAt, label, daysBefore, repeatEvery, notifIdentifier, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        reminder.id, reminder.jobId, reminder.scheduledAt,
+        reminder.label || '', reminder.daysBefore ?? null,
+        reminder.repeatEvery ?? 0, reminder.notifIdentifier || null,
+        reminder.createdAt, reminder.updatedAt ?? reminder.createdAt,
+      ]
+    );
+    await appendOutboxForRow(database, 'job_reminders', reminder.id, 'create');
+  });
 }
 
 export async function deleteJobReminderRecord(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM job_reminders WHERE id = ?', [id]);
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(database, 'job_reminders', 'id = ?', [id], nowIso());
+  });
 }
 
 export async function deleteAllJobRemindersForJob(jobId: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM job_reminders WHERE jobId = ?', [jobId]);
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(database, 'job_reminders', 'jobId = ?', [jobId], nowIso());
+  });
 }
 
 // ─── Scratch Note Operations ──────────────────────────────────────────────────
 
 export async function getAllScratchNotes(): Promise<ScratchNote[]> {
   const database = await getDatabase();
-  const rows = await database.getAllAsync<any>('SELECT * FROM scratch_notes ORDER BY updatedAt DESC');
+  const rows = await database.getAllAsync<any>(
+    'SELECT * FROM scratch_notes WHERE deletedAt IS NULL ORDER BY updatedAt DESC'
+  );
   return rows.map((r) => ({ ...r, isDone: r.isDone === 1 }));
 }
 
 export async function createScratchNote(note: ScratchNote): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO scratch_notes (id, text, title, content, noteType, payload, reminderAt, notifIdentifier, isDone, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [note.id, note.text, note.title ?? null, note.content ?? null, note.noteType ?? null, note.payload ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
-     note.isDone ? 1 : 0, note.createdAt, note.updatedAt]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO scratch_notes (id, text, title, content, noteType, payload, reminderAt, notifIdentifier, isDone, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [note.id, note.text, note.title ?? null, note.content ?? null, note.noteType ?? null, note.payload ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
+       note.isDone ? 1 : 0, note.createdAt, note.updatedAt]
+    );
+    await appendOutboxForRow(database, 'scratch_notes', note.id, 'create');
+  });
 }
 
 export async function updateScratchNote(note: ScratchNote): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `UPDATE scratch_notes SET text=?, title=?, content=?, noteType=?, payload=?, reminderAt=?, notifIdentifier=?, isDone=?, updatedAt=? WHERE id=?`,
-    [note.text, note.title ?? null, note.content ?? null, note.noteType ?? null, note.payload ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
-     note.isDone ? 1 : 0, note.updatedAt, note.id]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `UPDATE scratch_notes SET text=?, title=?, content=?, noteType=?, payload=?, reminderAt=?, notifIdentifier=?, isDone=?, updatedAt=?
+       WHERE id=? AND deletedAt IS NULL`,
+      [note.text, note.title ?? null, note.content ?? null, note.noteType ?? null, note.payload ?? null, note.reminderAt ?? null, note.notifIdentifier ?? null,
+       note.isDone ? 1 : 0, note.updatedAt, note.id]
+    );
+    await appendOutboxForRow(database, 'scratch_notes', note.id, 'update');
+  });
 }
 
 export async function deleteScratchNote(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM scratch_notes WHERE id = ?', [id]);
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(database, 'scratch_notes', 'id = ?', [id], nowIso());
+  });
 }
 
 // ─── Job Image Gallery Operations ─────────────────────────────────────────────
@@ -635,23 +1001,49 @@ export async function deleteScratchNote(id: string): Promise<void> {
 export async function getJobImages(jobId: string): Promise<JobImage[]> {
   const database = await getDatabase();
   return database.getAllAsync<JobImage>(
-    'SELECT * FROM job_images WHERE jobId = ? ORDER BY createdAt DESC',
+    `SELECT * FROM job_images WHERE jobId = ? AND deletedAt IS NULL
+     ORDER BY createdAt DESC`,
     [jobId]
   );
 }
 
+/** Content-hash key for a photo file, hashing the bytes when the file name
+ *  does not already carry the hash. Null when the file cannot be read. */
+async function hashPhotoFile(uri: string): Promise<string | null> {
+  const fromName = remoteKeyFromUri(uri);
+  if (fromName) return fromName;
+  if (!uri.startsWith('file://')) return null;
+  try {
+    const base64 = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    const ext = uri.split('?')[0].split('.').pop() || 'jpg';
+    return remoteKeyForBase64(base64, ext);
+  } catch {
+    return null;
+  }
+}
+
 export async function addJobImage(image: JobImage): Promise<void> {
+  const remoteKey = image.remoteKey ?? (await hashPhotoFile(image.uri));
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO job_images (id, jobId, category, uri, caption, sourceConceptId, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [image.id, image.jobId, image.category, image.uri, image.caption ?? null, image.sourceConceptId ?? null, image.createdAt]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO job_images (id, jobId, category, uri, remoteKey, caption, sourceConceptId, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [image.id, image.jobId, image.category, image.uri, remoteKey,
+       image.caption ?? null, image.sourceConceptId ?? null,
+       image.createdAt, image.updatedAt ?? image.createdAt]
+    );
+    await appendOutboxForRow(database, 'job_images', image.id, 'create');
+  });
 }
 
 export async function deleteJobImage(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM job_images WHERE id = ?', [id]);
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(database, 'job_images', 'id = ?', [id], nowIso());
+  });
 }
 
 // ─── Studio Concept Operations ────────────────────────────────────────────────
@@ -661,7 +1053,8 @@ export async function deleteJobImage(id: string): Promise<void> {
 export async function getStudioConceptsByJob(jobId: string): Promise<StudioConcept[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM studio_concepts WHERE jobId = ? ORDER BY createdAt DESC',
+    `SELECT * FROM studio_concepts WHERE jobId = ? AND deletedAt IS NULL
+     ORDER BY createdAt DESC`,
     [jobId]
   );
   return rows.map(parseConceptRow);
@@ -670,7 +1063,8 @@ export async function getStudioConceptsByJob(jobId: string): Promise<StudioConce
 export async function getStudioConceptsByCustomer(customerId: string): Promise<StudioConcept[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM studio_concepts WHERE customerId = ? ORDER BY createdAt DESC',
+    `SELECT * FROM studio_concepts WHERE customerId = ? AND deletedAt IS NULL
+     ORDER BY createdAt DESC`,
     [customerId]
   );
   return rows.map(parseConceptRow);
@@ -678,7 +1072,9 @@ export async function getStudioConceptsByCustomer(customerId: string): Promise<S
 
 export async function getStudioConceptById(id: string): Promise<StudioConcept | null> {
   const database = await getDatabase();
-  const row = await database.getFirstAsync<any>('SELECT * FROM studio_concepts WHERE id = ?', [id]);
+  const row = await database.getFirstAsync<any>(
+    'SELECT * FROM studio_concepts WHERE id = ? AND deletedAt IS NULL', [id]
+  );
   return row ? parseConceptRow(row) : null;
 }
 
@@ -687,30 +1083,46 @@ export async function getAllStudioConcepts(limit = 100): Promise<StudioConcept[]
   const database = await getDatabase();
   const safeLimit = Math.max(1, Math.min(500, Math.floor(limit) || 100));
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM studio_concepts ORDER BY createdAt DESC LIMIT ?',
+    `SELECT * FROM studio_concepts WHERE deletedAt IS NULL
+     ORDER BY createdAt DESC LIMIT ?`,
     [safeLimit]
   );
   return rows.map(parseConceptRow);
 }
 
-export async function createStudioConcept(concept: StudioConcept): Promise<void> {
+function withImageRemoteKeys(concept: StudioConcept): StudioConcept {
+  return {
+    ...concept,
+    images: (concept.images ?? []).map((image) => ({
+      ...image,
+      remoteKey: image.remoteKey ?? remoteKeyFromUri(image.uri) ?? undefined,
+    })),
+  };
+}
+
+export async function createStudioConcept(conceptInput: StudioConcept): Promise<void> {
+  const concept = withImageRemoteKeys(conceptInput);
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO studio_concepts
-      (id, jobId, customerId, parentConceptId, prompt, images, outfitType, colorNotes,
-       embroideryNotes, fabricNotes, styleMode, createdAt,
-       status, favourite, colour, occasion, briefJson, selectedImageId)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      concept.id, concept.jobId ?? null, concept.customerId ?? null, concept.parentConceptId ?? null,
-      concept.prompt, JSON.stringify(concept.images),
-      concept.outfitType ?? null, concept.colorNotes ?? null, concept.embroideryNotes ?? null,
-      concept.fabricNotes ?? null, concept.styleMode ?? null, concept.createdAt,
-      concept.status ?? 'draft', concept.favourite ? 1 : 0,
-      concept.colour ?? null, concept.occasion ?? null,
-      concept.briefJson ?? null, concept.selectedImageId ?? null,
-    ]
-  );
+  await database.withTransactionAsync(async () => {
+    await database.runAsync(
+      `INSERT INTO studio_concepts
+        (id, jobId, customerId, parentConceptId, prompt, images, outfitType, colorNotes,
+         embroideryNotes, fabricNotes, styleMode, createdAt,
+         status, favourite, colour, occasion, briefJson, selectedImageId, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        concept.id, concept.jobId ?? null, concept.customerId ?? null, concept.parentConceptId ?? null,
+        concept.prompt, JSON.stringify(concept.images),
+        concept.outfitType ?? null, concept.colorNotes ?? null, concept.embroideryNotes ?? null,
+        concept.fabricNotes ?? null, concept.styleMode ?? null, concept.createdAt,
+        concept.status ?? 'draft', concept.favourite ? 1 : 0,
+        concept.colour ?? null, concept.occasion ?? null,
+        concept.briefJson ?? null, concept.selectedImageId ?? null,
+        concept.updatedAt ?? concept.createdAt,
+      ]
+    );
+    await appendOutboxForRow(database, 'studio_concepts', concept.id, 'create');
+  });
 }
 
 /**
@@ -727,7 +1139,7 @@ export async function updateStudioConcept(
     customerId: (c) => c.customerId ?? null,
     parentConceptId: (c) => c.parentConceptId ?? null,
     prompt: (c) => c.prompt,
-    images: (c) => JSON.stringify(c.images ?? []),
+    images: (c) => JSON.stringify(withImageRemoteKeys(c).images ?? []),
     outfitType: (c) => c.outfitType ?? null,
     colorNotes: (c) => c.colorNotes ?? null,
     embroideryNotes: (c) => c.embroideryNotes ?? null,
@@ -741,7 +1153,7 @@ export async function updateStudioConcept(
     selectedImageId: (c) => c.selectedImageId ?? null,
   };
   const sets: string[] = [];
-  const values: Array<string | number | null> = [];
+  const values: (string | number | null)[] = [];
   for (const [field, toValue] of Object.entries(columns)) {
     if (field in patch) {
       sets.push(`${field} = ?`);
@@ -749,19 +1161,30 @@ export async function updateStudioConcept(
     }
   }
   if (sets.length === 0) return false;
+  sets.push('updatedAt = ?');
+  values.push(nowIso());
   const database = await getDatabase();
-  const result = await database.runAsync(
-    `UPDATE studio_concepts SET ${sets.join(', ')} WHERE id = ?`,
-    [...values, id]
-  );
-  return result.changes > 0;
+  let changed = false;
+  await database.withTransactionAsync(async () => {
+    const result = await database.runAsync(
+      `UPDATE studio_concepts SET ${sets.join(', ')} WHERE id = ? AND deletedAt IS NULL`,
+      [...values, id]
+    );
+    changed = result.changes > 0;
+    if (changed) await appendOutboxForRow(database, 'studio_concepts', id, 'update');
+  });
+  return changed;
 }
 
 /** Delete a concept row. Image files on disk are the caller's to clean up. */
 export async function deleteStudioConcept(id: string): Promise<boolean> {
   const database = await getDatabase();
-  const result = await database.runAsync('DELETE FROM studio_concepts WHERE id = ?', [id]);
-  return result.changes > 0;
+  let changed = false;
+  await database.withTransactionAsync(async () => {
+    const ids = await softDeleteWhere(database, 'studio_concepts', 'id = ?', [id], nowIso());
+    changed = ids.length > 0;
+  });
+  return changed;
 }
 
 const CONCEPT_STATUSES = ['draft', 'sent', 'approved', 'changes_requested'] as const;
@@ -791,6 +1214,8 @@ function parseConceptRow(row: any): StudioConcept {
     occasion: row.occasion ?? undefined,
     briefJson: row.briefJson ?? undefined,
     selectedImageId: row.selectedImageId ?? undefined,
+    updatedAt: row.updatedAt ?? row.createdAt,
+    deletedAt: row.deletedAt ?? null,
   };
 }
 
@@ -811,7 +1236,8 @@ function getTodayLocal(): string {
 export async function getStudioChatMessages(threadKey: string): Promise<StudioChatMessageRecord[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
-    'SELECT * FROM studio_chat_messages WHERE threadKey = ? ORDER BY createdAt ASC, rowid ASC',
+    `SELECT * FROM studio_chat_messages
+     WHERE threadKey = ? AND deletedAt IS NULL ORDER BY createdAt ASC, rowid ASC`,
     [threadKey]
   );
   return rows.map((row: any) => ({
@@ -823,24 +1249,41 @@ export async function getStudioChatMessages(threadKey: string): Promise<StudioCh
     conceptId: row.conceptId ?? undefined,
     imageUri: row.imageUri ?? undefined,
     payloadJson: row.payloadJson ?? undefined,
+    remoteKey: row.remoteKey ?? undefined,
     createdAt: row.createdAt,
+    updatedAt: row.updatedAt ?? row.createdAt,
+    deletedAt: row.deletedAt ?? null,
   }));
 }
 
 export async function addStudioChatMessage(message: StudioChatMessageRecord): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT OR REPLACE INTO studio_chat_messages
-      (id, threadKey, role, kind, text, conceptId, imageUri, payloadJson, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [message.id, message.threadKey, message.role, message.kind, message.text,
-     message.conceptId ?? null, message.imageUri ?? null, message.payloadJson ?? null, message.createdAt]
-  );
+  await database.withTransactionAsync(async () => {
+    const existing = await database.getFirstAsync<{ id: string }>(
+      'SELECT id FROM studio_chat_messages WHERE id = ?', [message.id]
+    );
+    await database.runAsync(
+      `INSERT OR REPLACE INTO studio_chat_messages
+        (id, threadKey, role, kind, text, conceptId, imageUri, payloadJson, remoteKey, createdAt, updatedAt, deletedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      [message.id, message.threadKey, message.role, message.kind, message.text,
+       message.conceptId ?? null, message.imageUri ?? null, message.payloadJson ?? null,
+       message.remoteKey ?? remoteKeyFromUri(message.imageUri),
+       message.createdAt, message.updatedAt ?? message.createdAt]
+    );
+    await appendOutboxForRow(
+      database, 'studio_chat_messages', message.id, existing ? 'update' : 'create'
+    );
+  });
 }
 
 export async function clearStudioChatThread(threadKey: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM studio_chat_messages WHERE threadKey = ?', [threadKey]);
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(
+      database, 'studio_chat_messages', 'threadKey = ?', [threadKey], nowIso()
+    );
+  });
 }
 
 /** Latest free-tinkering thread key, so drawer Studio resumes it. */
@@ -848,26 +1291,35 @@ export async function getLatestFreeStudioThread(): Promise<string | null> {
   const database = await getDatabase();
   const row = await database.getFirstAsync<any>(
     `SELECT threadKey FROM studio_chat_messages
-     WHERE threadKey LIKE 'free%' ORDER BY createdAt DESC, rowid DESC LIMIT 1`
+     WHERE threadKey LIKE 'free%' AND deletedAt IS NULL
+     ORDER BY createdAt DESC, rowid DESC LIMIT 1`
   );
   return row?.threadKey ?? null;
 }
 
 export async function upsertStudioChatThread(thread: StudioChatThreadRecord): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync(
-    `INSERT INTO studio_chat_threads (threadKey, title, saved, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(threadKey) DO UPDATE SET title = excluded.title,
-       saved = excluded.saved, updatedAt = excluded.updatedAt`,
-    [thread.threadKey, thread.title, thread.saved ? 1 : 0, thread.createdAt, thread.updatedAt]
-  );
+  await database.withTransactionAsync(async () => {
+    const existing = await database.getFirstAsync<{ threadKey: string }>(
+      'SELECT threadKey FROM studio_chat_threads WHERE threadKey = ?', [thread.threadKey]
+    );
+    await database.runAsync(
+      `INSERT INTO studio_chat_threads (threadKey, title, saved, createdAt, updatedAt, deletedAt)
+       VALUES (?, ?, ?, ?, ?, NULL)
+       ON CONFLICT(threadKey) DO UPDATE SET title = excluded.title,
+         saved = excluded.saved, updatedAt = excluded.updatedAt, deletedAt = NULL`,
+      [thread.threadKey, thread.title, thread.saved ? 1 : 0, thread.createdAt, thread.updatedAt]
+    );
+    await appendOutboxForRow(
+      database, 'studio_chat_threads', thread.threadKey, existing ? 'update' : 'create'
+    );
+  });
 }
 
 export async function getStudioChatThread(threadKey: string): Promise<StudioChatThreadRecord | null> {
   const database = await getDatabase();
   const row = await database.getFirstAsync<any>(
-    'SELECT * FROM studio_chat_threads WHERE threadKey = ?', [threadKey]
+    'SELECT * FROM studio_chat_threads WHERE threadKey = ? AND deletedAt IS NULL', [threadKey]
   );
   return row ? { ...row, saved: row.saved === 1 || row.saved === true } : null;
 }
@@ -877,13 +1329,21 @@ export async function listSavedStudioChats(): Promise<StudioChatThreadRecord[]> 
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
     `SELECT * FROM studio_chat_threads
-     WHERE saved = 1 AND threadKey LIKE 'free%' ORDER BY updatedAt DESC`
+     WHERE saved = 1 AND threadKey LIKE 'free%' AND deletedAt IS NULL
+     ORDER BY updatedAt DESC`
   );
   return rows.map((row: any) => ({ ...row, saved: true }));
 }
 
 export async function deleteStudioChatThread(threadKey: string): Promise<void> {
   const database = await getDatabase();
-  await database.runAsync('DELETE FROM studio_chat_messages WHERE threadKey = ?', [threadKey]);
-  await database.runAsync('DELETE FROM studio_chat_threads WHERE threadKey = ?', [threadKey]);
+  const deletedAt = nowIso();
+  await database.withTransactionAsync(async () => {
+    await softDeleteWhere(
+      database, 'studio_chat_messages', 'threadKey = ?', [threadKey], deletedAt
+    );
+    await softDeleteWhere(
+      database, 'studio_chat_threads', 'threadKey = ?', [threadKey], deletedAt
+    );
+  });
 }

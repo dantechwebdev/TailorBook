@@ -1,84 +1,144 @@
 /**
- * animations.ts — TailorBook animation hooks
+ * animations.ts — TailorBook motion system
  *
- * Philosophy: every animation here earns its place.
- * If removing it makes no difference, it doesn't belong.
+ * UI/UX Pro Max rules applied here:
+ * - Motion conveys meaning: entrances decelerate (ease-out), exits
+ *   accelerate (ease-in), nothing bounces, nothing loops for decoration
+ *   except loading states.
+ * - 220-300ms for screens/cards, faster for press feedback, transform +
+ *   opacity only so everything stays at 60fps on the native driver.
+ * - Reduced motion is respected everywhere: entrances become instant,
+ *   loops stop, count-ups land on the final number.
+ * - Stagger is capped — a long list never queues animation forever.
  *
- * All hooks use useNativeDriver: true where possible (opacity, transform).
- * Falls back to JS driver only for layout-affecting props (height, width).
- *
- * Zero third-party dependencies — uses React Native's built-in Animated API only.
+ * Built on the Animated API (Reanimated is installed but deliberately not
+ * registered in babel — see babel.config.js; Animated covers every motion
+ * here without the build cost).
  */
 
-import { useRef, useEffect, useCallback } from 'react';
-import { Animated, Easing } from 'react-native';
+import { useRef, useEffect, useCallback, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 import { Motion } from '../constants/theme';
 
-// ─── 1. useEntrance ───────────────────────────────────────────────────────────
-// Fade + slide up on mount. The most common entrance pattern.
-// Use on: greeting blocks, section headers, cards entering screen.
-//
-// delay: stagger multiple calls to create cascade (0, 60, 120 …)
+export const enterEasing = Easing.bezier(...Motion.easing.enter);
+export const exitEasing = Easing.bezier(...Motion.easing.exit);
+export const standardEasing = Easing.bezier(...Motion.easing.standard);
 
-export function useEntrance(delay = 0, distance = 10) {
-  const opacity   = useRef(new Animated.Value(0)).current;
-  const translateY= useRef(new Animated.Value(distance)).current;
+/** Delay for the nth staggered item, capped. */
+export function staggerDelay(index: number): number {
+  return Math.min(Math.max(index, 0), Motion.stagger.maxItems) * Motion.stagger.step;
+}
+
+/** True when the tailor asked the phone for reduced motion. */
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (Platform.OS === 'web') {
+      try {
+        const query = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+        if (query) {
+          setReduced(query.matches);
+          const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+          query.addEventListener?.('change', onChange);
+          return () => query.removeEventListener?.('change', onChange);
+        }
+      } catch {
+        // fall through to AccessibilityInfo
+      }
+    }
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (!cancelled) setReduced(value);
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      (value) => setReduced(value)
+    );
+    return () => {
+      cancelled = true;
+      sub.remove();
+    };
+  }, []);
+  return reduced;
+}
+
+// ─── Entrance: fade + slide ───────────────────────────────────────────────────
+
+export function useEntrance(delay = 0, distance: number = Motion.entranceDistance) {
+  const reduced = useReducedMotion();
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(distance)).current;
 
   useEffect(() => {
-    Animated.parallel([
+    if (reduced) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return;
+    }
+    const cappedDelay = Math.min(delay, Motion.stagger.capMs);
+    const anim = Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 380,
-        delay,
-        easing: Easing.out(Easing.quad),
+        duration: Motion.duration.base,
+        delay: cappedDelay,
+        easing: enterEasing,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: 0,
-        duration: 380,
-        delay,
-        easing: Easing.out(Easing.quad),
+        duration: Motion.duration.base,
+        delay: cappedDelay,
+        easing: enterEasing,
         useNativeDriver: true,
       }),
-    ]).start();
-  }, []);
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [reduced, delay, distance, opacity, translateY]);
 
-  return {
-    style: { opacity, transform: [{ translateY }] },
-  };
+  return { style: { opacity, transform: [{ translateY }] } };
 }
 
-// ─── 2. useStaggeredEntrance ──────────────────────────────────────────────────
-// Returns an array of entrance styles, each delayed by `staggerMs` from the last.
-// Use on: task card lists, customer list items, notification cards.
-
-export function useStaggeredEntrance(count: number, staggerMs = 50, baseDelay = 0) {
+export function useStaggeredEntrance(
+  count: number,
+  staggerMs: number = Motion.stagger.step,
+  baseDelay = 0
+) {
+  const reduced = useReducedMotion();
   const values = useRef(
     Array.from({ length: count }, () => ({
-      opacity:    new Animated.Value(0),
-      translateY: new Animated.Value(12),
+      opacity: new Animated.Value(0),
+      translateY: new Animated.Value(Motion.entranceDistance),
     }))
   ).current;
 
   useEffect(() => {
-    const animations = values.flatMap(({ opacity, translateY }, i) => [
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 320,
-        delay: baseDelay + i * staggerMs,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 320,
-        delay: baseDelay + i * staggerMs,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]);
-    Animated.parallel(animations).start();
-  }, [count]);
+    if (reduced) {
+      values.forEach(({ opacity, translateY }) => {
+        opacity.setValue(1);
+        translateY.setValue(0);
+      });
+      return;
+    }
+    const animations = values.flatMap(({ opacity, translateY }, i) => {
+      const delay = baseDelay + Math.min(i, Motion.stagger.maxItems) * staggerMs;
+      return [
+        Animated.timing(opacity, {
+          toValue: 1, duration: Motion.duration.screen, delay,
+          easing: enterEasing, useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: 0, duration: Motion.duration.screen, delay,
+          easing: enterEasing, useNativeDriver: true,
+        }),
+      ];
+    });
+    const anim = Animated.parallel(animations);
+    anim.start();
+    return () => anim.stop();
+  }, [count, reduced, staggerMs, baseDelay, values]);
 
   return values.map(({ opacity, translateY }) => ({
     opacity,
@@ -86,244 +146,72 @@ export function useStaggeredEntrance(count: number, staggerMs = 50, baseDelay = 
   }));
 }
 
-// ─── 3. useCountUp ────────────────────────────────────────────────────────────
-// Animates a number from 0 to `target` over `duration` ms.
-// Use on: revenue figures, job counts, outstanding balances.
-// Returns the current display value as a string.
+// ─── Count-up (home numbers) ──────────────────────────────────────────────────
 
-export function useCountUp(target: number, duration = 500, delay = 0): string {
+export function useCountUp(
+  target: number,
+  duration: number = Motion.duration.countUp,
+  delay = 0
+): string {
+  const reduced = useReducedMotion();
   const animValue = useRef(new Animated.Value(0)).current;
-  const displayRef = useRef('0');
+  const [display, setDisplay] = useState('0');
+  const previousRef = useRef(0);
 
-  // Update the display ref on every frame
   useEffect(() => {
     const id = animValue.addListener(({ value }) => {
-      displayRef.current = Math.round(value).toLocaleString('en-NG');
+      setDisplay(Math.round(value).toLocaleString('en-NG'));
     });
     return () => animValue.removeListener(id);
-  }, []);
+  }, [animValue]);
 
   useEffect(() => {
-    if (target === 0) {
-      displayRef.current = '0';
+    if (reduced) {
+      animValue.setValue(target);
+      setDisplay(Math.round(target).toLocaleString('en-NG'));
+      previousRef.current = target;
       return;
     }
-    animValue.setValue(0);
-    Animated.timing(animValue, {
+    animValue.setValue(previousRef.current);
+    const anim = Animated.timing(animValue, {
       toValue: target,
       duration,
       delay,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false, // must be false — value drives text
-    }).start();
-  }, [target]);
+      easing: enterEasing,
+      useNativeDriver: false, // drives text
+    });
+    anim.start(({ finished }) => {
+      if (finished) previousRef.current = target;
+    });
+    return () => anim.stop();
+  }, [target, duration, delay, reduced, animValue]);
 
-  return displayRef.current;
+  return display;
 }
 
-// ─── 4. useFloatLoop ─────────────────────────────────────────────────────────
-// Gentle perpetual float: translateY oscillates between 0 and -distance.
-// Use on: empty state icons so they feel alive, not forgotten.
+// ─── Press feedback: scale 0.98, spring back, no bounce ──────────────────────
 
-export function useFloatLoop(distance = 5, duration = 2400) {
-  const translateY = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(translateY, {
-          toValue: -distance,
-          duration: duration / 2,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: duration / 2,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [distance, duration]);
-
-  return { style: { transform: [{ translateY }] } };
-}
-
-// ─── 5. useSpringScale ────────────────────────────────────────────────────────
-// Spring-based press feedback or entrance scale.
-// Use on: FAB mount (0.82 → 1.0), milestone badge pulse (1.0 → 1.14 → 1.0).
-
-export function useSpringScale(
-  from = 0.85,
-  to = 1,
-  delay = 0
-): { style: { transform: { scale: Animated.Value }[] }; pulse: () => void } {
-  const scale = useRef(new Animated.Value(from)).current;
-
-  useEffect(() => {
-    Animated.spring(scale, {
-      toValue: to,
-      delay,
-      useNativeDriver: true,
-      tension: 80,
-      friction: 8,
-    }).start();
-  }, []);
-
-  const pulse = useCallback(() => {
-    Animated.sequence([
-      Animated.spring(scale, {
-        toValue: 1.14,
-        useNativeDriver: true,
-        tension: 120,
-        friction: 5,
-      }),
-      Animated.spring(scale, {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 80,
-        friction: 8,
-      }),
-    ]).start();
-  }, []);
-
-  return {
-    style: { transform: [{ scale }] },
-    pulse,
-  };
-}
-
-// ─── 6. useStatusFill ────────────────────────────────────────────────────────
-// Animates the progress line between two status rail dots filling left→right.
-// Use on: StatusRail when user taps a new status stage.
-// Returns: { width: Animated.Value } — connect to the connector line's width.
-
-export function useStatusFill(totalStages: number) {
-  const progress = useRef(new Animated.Value(0)).current;
-
-  const fillTo = useCallback((stageIndex: number) => {
-    Animated.timing(progress, {
-      toValue: stageIndex / (totalStages - 1),
-      duration: 340,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false, // drives width %
-    }).start();
-  }, [totalStages]);
-
-  return { progress, fillTo };
-}
-
-// ─── 7. useBellShake ─────────────────────────────────────────────────────────
-// Single oscillation on the notification bell when unread > 0.
-// Runs once per mount, not in a loop — avoids becoming annoying.
-
-export function useBellShake(hasUnread: boolean) {
-  const rotate = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!hasUnread) return;
-    // Small delay so it doesn't fight the screen entrance
-    const timeout = setTimeout(() => {
-      Animated.sequence([
-        Animated.timing(rotate, { toValue:  6, duration: 60, useNativeDriver: true }),
-        Animated.timing(rotate, { toValue: -6, duration: 80, useNativeDriver: true }),
-        Animated.timing(rotate, { toValue:  4, duration: 70, useNativeDriver: true }),
-        Animated.timing(rotate, { toValue: -4, duration: 70, useNativeDriver: true }),
-        Animated.timing(rotate, { toValue:  0, duration: 60, useNativeDriver: true }),
-      ]).start();
-    }, 900);
-    return () => clearTimeout(timeout);
-  }, [hasUnread]);
-
-  const rotateInterp = rotate.interpolate({
-    inputRange: [-10, 0, 10],
-    outputRange: ['-10deg', '0deg', '10deg'],
-  });
-
-  return { style: { transform: [{ rotate: rotateInterp }] } };
-}
-
-// ─── 8. useSpinLoop ──────────────────────────────────────────────────────────
-// Continuous 360° rotation. Use on: cloud sync icon when syncing.
-
-export function useSpinLoop(active: boolean, duration = 1200) {
-  const spin = useRef(new Animated.Value(0)).current;
-  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
-
-  useEffect(() => {
-    if (active) {
-      spin.setValue(0);
-      loopRef.current = Animated.loop(
-        Animated.timing(spin, {
-          toValue: 1,
-          duration,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        })
-      );
-      loopRef.current.start();
-    } else {
-      loopRef.current?.stop();
-      spin.setValue(0);
-    }
-    return () => loopRef.current?.stop();
-  }, [active]);
-
-  const spinInterp = spin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-
-  return { style: { transform: [{ rotate: spinInterp }] } };
-}
-
-// ─── 9. useFadeIn ────────────────────────────────────────────────────────────
-// Simple opacity 0→1. Lighter than useEntrance when no slide is needed.
-
-export function useFadeIn(delay = 0, duration = 300) {
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration,
-      delay,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-  }, []);
-
-  return { style: { opacity } };
-}
-
-// ─── 10. useShimmerPress ──────────────────────────────────────────────────────
-// Press-in scale: 1.0 → 0.96 on press, spring back on release.
-// Returns handlers to attach to TouchableOpacity / Pressable.
-// More physical than activeOpacity alone.
-
-export function useShimmerPress() {
+export function usePressScale() {
+  const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
 
   const onPressIn = useCallback(() => {
+    if (reduced) return;
     Animated.spring(scale, {
-      toValue: 0.96,
+      toValue: Motion.pressScale,
       useNativeDriver: true,
-      tension: 200,
-      friction: 10,
+      ...Motion.pressSpring,
     }).start();
-  }, []);
+  }, [reduced, scale]);
 
   const onPressOut = useCallback(() => {
+    if (reduced) return;
     Animated.spring(scale, {
       toValue: 1,
       useNativeDriver: true,
-      tension: 80,
-      friction: 8,
+      ...Motion.pressSpring,
     }).start();
-  }, []);
+  }, [reduced, scale]);
 
   return {
     style: { transform: [{ scale }] },
@@ -331,30 +219,190 @@ export function useShimmerPress() {
   };
 }
 
-// ─── 11. usePulseLoop ─────────────────────────────────────────────────────────
-// Continuous opacity breathing (1 → 0.4 → 1). Use on: skeleton loading
-// placeholders, so a loading list reads as "actively working" rather than a
-// dead gray box.
+/** Legacy name kept for existing call sites; now the 0.98 press scale. */
+export const useShimmerPress = usePressScale;
 
-export function usePulseLoop(active = true) {
-  const opacity = useRef(new Animated.Value(1)).current;
-  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+// ─── Loops (loading / alive states only) ──────────────────────────────────────
+
+export function useFloatLoop(distance = 5, duration = 2400) {
+  const reduced = useReducedMotion();
+  const translateY = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!active) {
-      loopRef.current?.stop();
+    if (reduced) {
+      translateY.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(translateY, {
+          toValue: -distance, duration: duration / 2,
+          easing: Easing.inOut(Easing.sin), useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: 0, duration: duration / 2,
+          easing: Easing.inOut(Easing.sin), useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [distance, duration, reduced, translateY]);
+
+  return { style: { transform: [{ translateY }] } };
+}
+
+/** Skeleton shimmer: opacity breathing, still under reduced motion. */
+export function usePulseLoop(active = true) {
+  const reduced = useReducedMotion();
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!active || reduced) {
+      opacity.setValue(reduced ? 0.7 : 1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.4, duration: Motion.duration.slow,
+          easing: Easing.inOut(Easing.ease), useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 1, duration: Motion.duration.slow,
+          easing: Easing.inOut(Easing.ease), useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, reduced, opacity]);
+
+  return { style: { opacity } };
+}
+
+export function useSpinLoop(active: boolean, duration = 1200) {
+  const reduced = useReducedMotion();
+  const spin = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!active || reduced) {
+      spin.setValue(0);
+      return;
+    }
+    spin.setValue(0);
+    const loop = Animated.loop(
+      Animated.timing(spin, {
+        toValue: 1, duration, easing: Easing.linear, useNativeDriver: true,
+      })
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, duration, reduced, spin]);
+
+  const rotate = spin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+  return { style: { transform: [{ rotate }] } };
+}
+
+// ─── One-shot accents ─────────────────────────────────────────────────────────
+
+export function useSpringScale(from = 0.92, to = 1, delay = 0) {
+  const reduced = useReducedMotion();
+  const scale = useRef(new Animated.Value(from)).current;
+
+  useEffect(() => {
+    if (reduced) {
+      scale.setValue(to);
+      return;
+    }
+    const anim = Animated.spring(scale, {
+      toValue: to,
+      delay,
+      useNativeDriver: true,
+      ...Motion.spring,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [from, to, delay, reduced, scale]);
+
+  const pulse = useCallback(() => {
+    if (reduced) return;
+    Animated.sequence([
+      Animated.spring(scale, {
+        toValue: 1.06, useNativeDriver: true, ...Motion.pressSpring,
+      }),
+      Animated.spring(scale, {
+        toValue: 1, useNativeDriver: true, ...Motion.spring,
+      }),
+    ]).start();
+  }, [reduced, scale]);
+
+  return { style: { transform: [{ scale }] }, pulse };
+}
+
+export function useBellShake(hasUnread: boolean) {
+  const reduced = useReducedMotion();
+  const rotate = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!hasUnread || reduced) return;
+    const timeout = setTimeout(() => {
+      Animated.sequence([
+        Animated.timing(rotate, { toValue: 5, duration: 60, useNativeDriver: true }),
+        Animated.timing(rotate, { toValue: -5, duration: 80, useNativeDriver: true }),
+        Animated.timing(rotate, { toValue: 3, duration: 70, useNativeDriver: true }),
+        Animated.timing(rotate, { toValue: -3, duration: 70, useNativeDriver: true }),
+        Animated.timing(rotate, { toValue: 0, duration: 60, useNativeDriver: true }),
+      ]).start();
+    }, 900);
+    return () => clearTimeout(timeout);
+  }, [hasUnread, reduced, rotate]);
+
+  const rotateInterp = rotate.interpolate({
+    inputRange: [-10, 0, 10],
+    outputRange: ['-10deg', '0deg', '10deg'],
+  });
+  return { style: { transform: [{ rotate: rotateInterp }] } };
+}
+
+export function useStatusFill(totalStages: number) {
+  const progress = useRef(new Animated.Value(0)).current;
+  const fillTo = useCallback(
+    (stageIndex: number) => {
+      Animated.timing(progress, {
+        toValue: totalStages > 1 ? stageIndex / (totalStages - 1) : 1,
+        duration: Motion.duration.base,
+        easing: enterEasing,
+        useNativeDriver: false, // drives width %
+      }).start();
+    },
+    [progress, totalStages]
+  );
+  return { progress, fillTo };
+}
+
+export function useFadeIn(delay = 0, duration: number = Motion.duration.screen) {
+  const reduced = useReducedMotion();
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reduced) {
       opacity.setValue(1);
       return;
     }
-    loopRef.current = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.4, duration: Motion.duration.slow, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: Motion.duration.slow, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    );
-    loopRef.current.start();
-    return () => loopRef.current?.stop();
-  }, [active]);
+    const anim = Animated.timing(opacity, {
+      toValue: 1,
+      duration,
+      delay: Math.min(delay, Motion.stagger.capMs),
+      easing: enterEasing,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [delay, duration, reduced, opacity]);
 
   return { style: { opacity } };
 }

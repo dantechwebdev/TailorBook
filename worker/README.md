@@ -340,3 +340,13 @@ uncomment the `[[r2_buckets]]` block in `wrangler.toml`.
   Response carries `referenceUsed` id only, never a URL.
 - Seeding: `node scripts/seed-gallery.mjs (native) / node scripts/seed-gallery-modern.mjs (modern + own ankara-suit hybrids)` (own samples + licensed Pexels,
   derivative <512px; see gallery-seed manifest for rights per image).
+
+## Cloud accounts, sync, owner console
+
+Email+password (verification code) and Google sign-in, sessions, record
+sync, account export/delete, Studio device linking, announcements,
+app-update prompt control, and the unified owner console at `/admin`
+(gallery admin embedded, also at `/admin/gallery`). Setup, exact dashboard
+clicks, API summary, privacy boundary and known gaps:
+[docs/cloud-setup.md](docs/cloud-setup.md). Schema:
+[migrations/0002_cloud.sql](migrations/0002_cloud.sql).

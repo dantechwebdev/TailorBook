@@ -7,12 +7,14 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
-import { Typography, Spacing, Radius, MEASUREMENT_FIELDS, TEMPLATE_LABELS, ScreenLayout } from '../../../constants/theme';
+import { Typography, Spacing, Radius, MEASUREMENT_FIELDS, TEMPLATE_LABELS, KEY_MEASUREMENT_FIELDS, ALL_MEASUREMENT_TEMPLATES, ScreenLayout } from '../../../constants/theme';
+import { templateForGarment, mergeMeasurementData } from '../../../utils/garmentLogic';
+import { OptionsSheet } from '../../../components/common/OptionsMenu';
+import { BottomSheet } from '../../../components/common/BottomSheet';
 import { useTheme } from '../../../context/ThemeContext';
 import { MeasurementTemplate, Measurements } from '../../../types';
 import { useStore } from '../../../context/store';
 import { OrderDraft } from './index';
-import { Chip } from '../../../components/common/UI';
 import { CheckIcon, MeasurementsIcon } from '../../../components/common/Icons';
 
 interface Props {
@@ -21,14 +23,17 @@ interface Props {
   onNext: () => void;
 }
 
-const TEMPLATES: MeasurementTemplate[] = [
-  'mens_senator',
-  'agbada',
-  'suit',
-  'womens_gown',
-  'shirt',
-  'trouser',
-];
+type Field = { key: string; label: string; unit: string };
+
+const ALL_FIELDS: Field[] = (() => {
+  const seen = new Map<string, Field>();
+  for (const t of ALL_MEASUREMENT_TEMPLATES) {
+    for (const f of MEASUREMENT_FIELDS[t] as Field[]) {
+      if (!seen.has(f.key)) seen.set(f.key, f);
+    }
+  }
+  return [...seen.values()];
+})();
 
 type Mode = 'select' | 'inline';
 
@@ -38,17 +43,31 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
 
   const customerId = draft.customer?.id || '';
   const existingMeasurements = customerId ? getMeasurementsByCustomer(customerId) : [];
-  const isNewCustomer = draft.isNewCustomer;
 
-  const [mode, setMode] = useState<Mode>(
-    existingMeasurements.length === 0 ? 'inline' : 'select'
+  // The garment already chosen decides the template — never re-ask.
+  const derivedTemplate = templateForGarment(draft.outfitType) as MeasurementTemplate;
+  const matchingSaved = existingMeasurements.filter((m) => m.template === derivedTemplate);
+  const otherSaved = existingMeasurements.filter((m) => m.template !== derivedTemplate);
+  const customerName = draft.customer?.name || draft.newCustomerName || '';
+
+  const [mode, setMode] = useState<Mode>(draft.measurementId ? 'select' : 'inline');
+  const [inlineTemplate, setInlineTemplate] = useState<MeasurementTemplate>(
+    draft.draftMeasurement?.template || derivedTemplate
   );
-
-  const [inlineTemplate, setInlineTemplate] = useState<MeasurementTemplate>('mens_senator');
+  // Prefill from the customer's saved set for this garment — re-tape only
+  // what changed. A draft already typed in this flow always wins.
   const [inlineData, setInlineData] = useState<Record<string, string>>(
-    draft.draftMeasurement?.data || {}
+    draft.draftMeasurement?.data ||
+      (matchingSaved[0] ? { ...matchingSaved[0].data } : {})
   );
-  const [inlineLabel, setInlineLabel] = useState(draft.draftMeasurement?.label || '');
+  const [inlineLabel] = useState(draft.draftMeasurement?.label || '');
+  const [extraKeys, setExtraKeys] = useState<string[]>(() => {
+    const base = new Set((MEASUREMENT_FIELDS[inlineTemplate] as Field[]).map((f) => f.key));
+    return Object.keys(inlineData).filter((k) => !base.has(k));
+  });
+  const [extraSheetOpen, setExtraSheetOpen] = useState(false);
+  const [templateSheetOpen, setTemplateSheetOpen] = useState(false);
+  const prefilledFromSaved = !draft.draftMeasurement && matchingSaved.length > 0;
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
@@ -138,7 +157,21 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       justifyContent: 'center',
     },
 
-    chipWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+    quietRow: { flexDirection: 'row', gap: Spacing.lg, marginTop: Spacing.sm },
+    quietAction: { minHeight: 44, justifyContent: 'center' },
+    quietActionText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.primary },
+    sheetTitle: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.textPrimary, marginBottom: Spacing.sm },
+    sheetRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      minHeight: 52, paddingVertical: Spacing.sm,
+      borderBottomWidth: 1, borderBottomColor: Colors.borderLight,
+    },
+    sheetRowText: { fontSize: Typography.base, color: Colors.textPrimary },
+    sheetDone: {
+      marginTop: Spacing.md, backgroundColor: Colors.primary, borderRadius: Radius.lg,
+      minHeight: ScreenLayout.primaryMinHeight, alignItems: 'center', justifyContent: 'center',
+    },
+    sheetDoneText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.onPrimary },
     fieldsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, alignItems: 'stretch' },
     fieldItem: { flexGrow: 1, flexBasis: '45%' },
     fieldLabel: {
@@ -208,7 +241,30 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
   }), [Colors, shadow]);
 
   const selectedId = draft.measurementId;
-  const fields = MEASUREMENT_FIELDS[inlineTemplate] || [];
+  const baseFields = (MEASUREMENT_FIELDS[inlineTemplate] || []) as Field[];
+  const extraFields = ALL_FIELDS.filter((f) => extraKeys.includes(f.key));
+  const keyKeys = KEY_MEASUREMENT_FIELDS[inlineTemplate] || baseFields.map((f) => f.key);
+  const keyFields = baseFields.filter((f) => keyKeys.includes(f.key));
+  const moreFields = [...baseFields.filter((f) => !keyKeys.includes(f.key)), ...extraFields];
+  const availableExtra = ALL_FIELDS.filter(
+    (f) => !baseFields.some((b) => b.key === f.key) && !extraKeys.includes(f.key)
+  );
+
+  const switchTemplate = (t: MeasurementTemplate) => {
+    // Merge, never wipe: typed values survive a template change.
+    setInlineData((prev) => mergeMeasurementData(prev, {}));
+    setInlineTemplate(t);
+    const base = new Set((MEASUREMENT_FIELDS[t] as Field[]).map((f) => f.key));
+    setExtraKeys((prev) => prev.filter((k) => !base.has(k)));
+  };
+
+  const openSaved = () => {
+    setMode('select');
+    // Exactly one matching set: preselect it, the tailor just confirms.
+    if (!draft.measurementId && matchingSaved.length === 1) {
+      onChange({ measurementId: matchingSaved[0].id, draftMeasurement: null });
+    }
+  };
 
   const handleSelectExisting = (m: Measurements) => {
     onChange({ measurementId: m.id, draftMeasurement: null });
@@ -246,13 +302,14 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.promptBlock}>
-        <Text style={styles.question}>Measurements</Text>
+        <Text style={styles.question}>
+          {draft.outfitType ? `${draft.outfitType} measurements` : 'Measurements'}
+        </Text>
         <Text style={styles.subtitle}>
-          {isNewCustomer
-            ? 'Record measurements now or skip to add later'
-            : existingMeasurements.length > 0
-            ? 'Select from saved or record new measurements'
-            : 'Record measurements now or skip to add later'}
+          {customerName ? `For ${customerName} · ` : ''}in inches
+          {prefilledFromSaved && mode === 'inline'
+            ? ' · filled from the saved set, change only what moved'
+            : ''}
         </Text>
       </View>
 
@@ -260,7 +317,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       {existingMeasurements.length > 0 && (
         <View style={styles.modeRow}>
           <TouchableOpacity
-            onPress={() => setMode('select')}
+            onPress={openSaved}
             style={[styles.modeBtn, mode === 'select' && styles.modeBtnActive]}
             activeOpacity={0.8}
           >
@@ -283,7 +340,7 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       {/* ─── SELECT MODE: Existing Measurements ─── */}
       {mode === 'select' && existingMeasurements.length > 0 && (
         <View style={styles.section}>
-          {existingMeasurements.map((m) => {
+          {[...matchingSaved, ...otherSaved].map((m) => {
             const isSelected = selectedId === m.id;
             return (
               <TouchableOpacity
@@ -300,7 +357,9 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
                     {m.label || TEMPLATE_LABELS[m.template] || m.template}
                   </Text>
                   <Text style={styles.measureCardSub}>
-                    {Object.keys(m.data).length} measurements recorded
+                    {m.template === derivedTemplate
+                      ? `Matches this garment · ${Object.keys(m.data).length} recorded`
+                      : `${TEMPLATE_LABELS[m.template] || m.template} set — different garment · ${Object.keys(m.data).length} recorded`}
                   </Text>
                 </View>
                 {isSelected && (
@@ -317,26 +376,9 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
       {/* ─── INLINE MODE: Quick Measurements ─── */}
       {mode === 'inline' && (
         <View style={styles.section}>
-          <Text style={styles.subSectionTitle}>Template</Text>
-          <View style={styles.chipWrap}>
-            {TEMPLATES.map((t) => (
-              <Chip
-                key={t}
-                label={TEMPLATE_LABELS[t]}
-                selected={inlineTemplate === t}
-                onPress={() => {
-                  setInlineTemplate(t);
-                  setInlineData({});
-                }}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.subSectionTitle, { marginTop: Spacing.lg }]}>
-            Key measurements (inches)
-          </Text>
+          <Text style={styles.subSectionTitle}>Key measurements (inches)</Text>
           <View style={styles.fieldsGrid}>
-            {fields.slice(0, 6).map((field) => (
+            {keyFields.map((field) => (
               <View key={field.key} style={styles.fieldItem}>
                 <Text style={styles.fieldLabel}>{field.label}</Text>
                 <View style={styles.fieldInputWrap}>
@@ -359,13 +401,13 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
             ))}
           </View>
 
-          {fields.length > 6 && (
+          {moreFields.length > 0 && (
             <>
               <Text style={[styles.subSectionTitle, { marginTop: Spacing.md }]}>
                 More measurements
               </Text>
               <View style={styles.fieldsGrid}>
-                {fields.slice(6).map((field) => (
+                {moreFields.map((field) => (
                   <View key={field.key} style={styles.fieldItem}>
                     <Text style={styles.fieldLabel}>{field.label}</Text>
                     <View style={styles.fieldInputWrap}>
@@ -396,8 +438,68 @@ const StepMeasurements: React.FC<Props> = ({ draft, onChange, onNext }) => {
               <Text style={styles.savedInlineText}>Measurements recorded — will be saved with the job</Text>
             </View>
           )}
+
+          <View style={styles.quietRow}>
+            <TouchableOpacity
+              style={styles.quietAction}
+              onPress={() => setExtraSheetOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Add extra measurements"
+            >
+              <Text style={styles.quietActionText}>+ Add extra measurements</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.quietAction}
+              onPress={() => setTemplateSheetOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Use a different template"
+            >
+              <Text style={styles.quietActionText}>Different template</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
+
+      <BottomSheet visible={extraSheetOpen} onClose={() => setExtraSheetOpen(false)}>
+        <Text style={styles.sheetTitle}>Add extra measurements</Text>
+        <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
+          {availableExtra.map((f) => (
+            <TouchableOpacity
+              key={f.key}
+              style={styles.sheetRow}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${f.label}`}
+              onPress={() => setExtraKeys((prev) => [...prev, f.key])}
+            >
+              <Text style={styles.sheetRowText}>{f.label}</Text>
+              <Text style={styles.quietActionText}>Add</Text>
+            </TouchableOpacity>
+          ))}
+          {availableExtra.length === 0 && (
+            <Text style={styles.subtitle}>Every measurement is already on this screen.</Text>
+          )}
+        </ScrollView>
+        <TouchableOpacity
+          style={styles.sheetDone}
+          onPress={() => setExtraSheetOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Done adding measurements"
+        >
+          <Text style={styles.sheetDoneText}>Done</Text>
+        </TouchableOpacity>
+      </BottomSheet>
+
+      <OptionsSheet
+        visible={templateSheetOpen}
+        onClose={() => setTemplateSheetOpen(false)}
+        title="Use a different template"
+        actions={(ALL_MEASUREMENT_TEMPLATES as readonly MeasurementTemplate[]).map((t) => ({
+          label: TEMPLATE_LABELS[t],
+          hint: t === derivedTemplate ? 'Matches the garment chosen' : undefined,
+          selected: inlineTemplate === t,
+          onPress: () => switchTemplate(t),
+        }))}
+      />
 
       {/* ─── Footer ─── */}
       <View style={styles.footer}>

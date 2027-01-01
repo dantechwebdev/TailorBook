@@ -288,7 +288,7 @@ const JobListScreen: React.FC = () => {
             action={
               !search && filterStatus === 'All'
                 ? {
-                    label: 'New order',
+                    label: 'New job',
                     onPress: () => navigation.navigate('NewOrderFlow', {}),
                   }
                 : undefined
@@ -297,7 +297,7 @@ const JobListScreen: React.FC = () => {
         }
       />
 
-      <FloatingPrimary label="New order" onPress={() => navigation.navigate('NewOrderFlow', {})} />
+      <FloatingPrimary label="New job" onPress={() => navigation.navigate('NewOrderFlow', {})} />
     </SafeAreaView>
   );
 };

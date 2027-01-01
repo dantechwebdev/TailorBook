@@ -344,7 +344,7 @@ const CustomerDetailScreen: React.FC = () => {
             title="No jobs yet"
             subtitle={`Start ${customer.name.split(' ')[0]}'s first order when you're ready.`}
             action={{
-              label: 'New order',
+              label: 'New job',
               onPress: () => navigation.navigate('JobsStack', {
                 screen: 'NewOrderFlow',
                 params: { customerId },
@@ -356,7 +356,7 @@ const CustomerDetailScreen: React.FC = () => {
         <View style={{ height: Spacing.xl }} />
       </ScrollView>
       <PrimaryBar
-        label={`New order for ${customer.name.split(' ')[0]}`}
+        label={`New job for ${customer.name.split(' ')[0]}`}
         icon="add-outline"
         onPress={() => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: { customerId } })}
       />

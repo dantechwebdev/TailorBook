@@ -19,7 +19,9 @@ test('shared CardLayout tokens exist', () => {
 test('chat sample tiles: equal size, harmonized grid', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.match(studio, /sampleTile: \{[^}]*aspectRatio: CardLayout\.mediaAspectRatio/);
-  assert.match(studio, /sampleTile: \{[^}]*flexBasis: '48%'/);
+  // flexBasis lives on the reveal wrapper; tile fills it (same 2-col grid)
+  assert.match(studio, /FadeSlideIn[^>]*flexBasis: '48%'/);
+  assert.match(studio, /sampleTile: \{[^}]*flex: 1/);
   assert.match(studio, /sampleGrid: \{[^}]*gap: CardLayout\.gap/);
 });
 

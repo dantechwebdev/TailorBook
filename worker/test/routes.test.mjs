@@ -91,11 +91,16 @@ test('design still generates when refiner model fails (fallback)', async () => {
   assert.match(json.prompt, /senator/i);
 });
 
-test('admin page loads; admin API setup-required without ADMIN_TOKEN', async () => {
+test('admin console loads; admin API setup-required without ADMIN_TOKEN', async () => {
   const env = makeEnv();
   const page = await worker.fetch(req('/admin'), env);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Reference Gallery/);
+  const html = await page.text();
+  assert.match(html, /Owner Console/);
+  assert.match(html, /AI Studio content/);
+  const gallery = await worker.fetch(req('/admin/gallery'), env);
+  assert.equal(gallery.status, 200);
+  assert.match(await gallery.text(), /Reference Gallery/);
   const api = await worker.fetch(req('/admin/api/designs'), env);
   assert.equal(api.status, 503);
   assert.equal((await api.json()).error, 'setup_required');
@@ -111,9 +116,9 @@ test('admin API rejects wrong token, accepts right token', async () => {
   assert.ok(json.style.includes('agbada'));
 });
 
-test('admin page persists token, auto-loads, renders image grid + upload tab', async () => {
+test('gallery admin page persists token, auto-loads, renders image grid + upload tab', async () => {
   const env = makeEnv({ ADMIN_TOKEN: 'admin-secret' });
-  const page = await worker.fetch(req('/admin'), env);
+  const page = await worker.fetch(req('/admin/gallery'), env);
   const html = await page.text();
   assert.match(html, /localStorage\.setItem\(LS_KEY/);
   assert.match(html, /Remember on this device/);

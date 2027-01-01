@@ -270,7 +270,9 @@ export const useStore = create<TailorBookState>((set, get) => ({
     const wasEnabled = get().settings.notificationsEnabled !== '0';
     const settings = mergeSettings(get().settings as unknown as Record<string, unknown>, patch as Record<string, unknown>) as unknown as TailorSettings;
     set({ settings });
-    await db.saveSettings(settings);
+    // Persist only the changed keys: profile keys queue for the account,
+    // device keys (theme, reminder switches) stay on this phone.
+    await db.saveSettings(patch);
     const isEnabled = settings.notificationsEnabled !== '0';
     if (wasEnabled && !isEnabled) {
       await cancelAllTailorBookNotifications();

@@ -1,6 +1,15 @@
 // ─── TailorBook Design Tokens ─────────────────────────────────────────────────
 // Warm, practical, modern — feels like a premium notebook, not a dashboard.
 
+// Google brand colours for the sign-in mark — fixed by Google's brand
+// rules in both themes, like the fixed splash.
+export const GoogleBrandColors = {
+  blue: '#4285F4',
+  green: '#34A853',
+  yellow: '#FBBC05',
+  red: '#EA4335',
+} as const;
+
 export const LightColors = {
   // Primary — deep indigo-purple, confident and premium
   primary: '#4B3FA0',
@@ -233,8 +242,11 @@ export const Motion = {
     instant: 100,   // press feedback, toggle flips
     fast: 180,      // small state changes, chip selection
     base: 280,      // default — card entrance, fade, most UI motion
+    screen: 260,    // screen fade + slide (220-300ms band)
+    bubble: 220,    // chat bubble entrance
     slow: 420,      // sheet/modal presentation, larger surface changes
     deliberate: 700, // celebratory moments (job delivered), used sparingly
+    countUp: 600,   // home numbers settling into place
   },
   // Named curves — pair with Easing.bezier(...) or Easing.out(Easing.quad) etc.
   // at the call site; centralized here as the *decision*, not the RN API surface.
@@ -243,6 +255,21 @@ export const Motion = {
     accelerate: 'easeIn',  // exits — accelerate away
     smooth: 'easeInOut',   // loops, continuous motion (spin, float)
   },
+  // Cubic-bezier control points (UI/UX Pro Max: ease-out entrances,
+  // ease-in exits, never linear for UI, never bounce).
+  easing: {
+    enter: [0.22, 1, 0.36, 1] as const,     // strong ease-out, settles softly
+    exit: [0.55, 0, 1, 0.45] as const,      // ease-in, leaves quickly
+    standard: [0.4, 0, 0.2, 1] as const,    // material standard
+  },
+  // Sheet spring: firm and critically damped — arrives, never bounces.
+  spring: { tension: 65, friction: 14 },
+  pressSpring: { tension: 220, friction: 16 },
+  pressScale: 0.98,          // card/button press feedback
+  entranceDistance: 12,      // px rise on fade+slide entrances
+  bubbleDistance: 8,         // px rise on chat bubbles
+  // List stagger: 40ms steps, capped so long lists never queue forever.
+  stagger: { step: 40, maxItems: 6, capMs: 240 },
 } as const;
 
 // ─── Opacity ────────────────────────────────────────────────────────────────────
@@ -399,6 +426,7 @@ export const MEASUREMENT_FIELDS = {
     { key: 'chest', label: 'Chest', unit: '"' },
     { key: 'shoulder', label: 'Shoulder', unit: '"' },
     { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
     { key: 'topLength', label: 'Top Length', unit: '"' },
     { key: 'trouserWaist', label: 'Trouser Waist', unit: '"' },
     { key: 'hip', label: 'Hip', unit: '"' },
@@ -423,6 +451,7 @@ export const MEASUREMENT_FIELDS = {
     { key: 'chest', label: 'Chest', unit: '"' },
     { key: 'shoulder', label: 'Shoulder', unit: '"' },
     { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
     { key: 'jacketLength', label: 'Jacket Length', unit: '"' },
     { key: 'trouserWaist', label: 'Trouser Waist', unit: '"' },
     { key: 'hip', label: 'Hip', unit: '"' },
@@ -436,6 +465,7 @@ export const MEASUREMENT_FIELDS = {
     { key: 'hip', label: 'Hip', unit: '"' },
     { key: 'shoulderWidth', label: 'Shoulder Width', unit: '"' },
     { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
     { key: 'gownLength', label: 'Gown Length', unit: '"' },
     { key: 'neckSize', label: 'Neck Size', unit: '"' },
     { key: 'armhole', label: 'Arm Hole', unit: '"' },
@@ -444,6 +474,7 @@ export const MEASUREMENT_FIELDS = {
     { key: 'chest', label: 'Chest', unit: '"' },
     { key: 'shoulder', label: 'Shoulder', unit: '"' },
     { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
     { key: 'shirtLength', label: 'Shirt Length', unit: '"' },
     { key: 'collar', label: 'Collar', unit: '"' },
   ],
@@ -455,7 +486,46 @@ export const MEASUREMENT_FIELDS = {
     { key: 'knee', label: 'Knee', unit: '"' },
     { key: 'ankle', label: 'Ankle', unit: '"' },
   ],
-  custom: [],
+  kaftan: [
+    { key: 'chest', label: 'Chest', unit: '"' },
+    { key: 'shoulder', label: 'Shoulder', unit: '"' },
+    { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
+    { key: 'kaftanLength', label: 'Kaftan Length', unit: '"' },
+    { key: 'neck', label: 'Neck', unit: '"' },
+    { key: 'trouserWaist', label: 'Trouser Waist', unit: '"' },
+    { key: 'hip', label: 'Hip', unit: '"' },
+    { key: 'trouserLength', label: 'Trouser Length', unit: '"' },
+    { key: 'thigh', label: 'Thigh', unit: '"' },
+    { key: 'ankle', label: 'Ankle', unit: '"' },
+  ],
+  blouse: [
+    { key: 'bust', label: 'Bust', unit: '"' },
+    { key: 'waist', label: 'Waist', unit: '"' },
+    { key: 'shoulderWidth', label: 'Shoulder Width', unit: '"' },
+    { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
+    { key: 'blouseLength', label: 'Blouse Length', unit: '"' },
+    { key: 'neckSize', label: 'Neck Size', unit: '"' },
+    { key: 'armhole', label: 'Arm Hole', unit: '"' },
+  ],
+  skirt: [
+    { key: 'waist', label: 'Waist', unit: '"' },
+    { key: 'hip', label: 'Hip', unit: '"' },
+    { key: 'skirtLength', label: 'Skirt Length', unit: '"' },
+    { key: 'thigh', label: 'Thigh', unit: '"' },
+    { key: 'knee', label: 'Knee', unit: '"' },
+  ],
+  custom: [
+    { key: 'chest', label: 'Chest / Bust', unit: '"' },
+    { key: 'waist', label: 'Waist', unit: '"' },
+    { key: 'hip', label: 'Hip', unit: '"' },
+    { key: 'shoulder', label: 'Shoulder', unit: '"' },
+    { key: 'sleeveLength', label: 'Sleeve Length', unit: '"' },
+    { key: 'biceps', label: 'Biceps', unit: '"' },
+    { key: 'garmentLength', label: 'Garment Length', unit: '"' },
+    { key: 'trouserLength', label: 'Trouser Length', unit: '"' },
+  ],
 };
 
 export const TEMPLATE_LABELS: Record<string, string> = {
@@ -465,7 +535,46 @@ export const TEMPLATE_LABELS: Record<string, string> = {
   womens_gown: "Women's Gown",
   shirt: 'Shirt',
   trouser: 'Trouser',
+  kaftan: 'Kaftan',
+  blouse: 'Blouse',
+  skirt: 'Skirt',
   custom: 'Custom',
+};
+
+// One garment, one measurement template. The garment chosen at job creation
+// decides the measurements screen — the tailor is never asked to re-pick.
+export const GARMENT_TEMPLATE = {
+  Senator: 'mens_senator',
+  Suit: 'suit',
+  Kaftan: 'kaftan',
+  Gown: 'womens_gown',
+  Shirt: 'shirt',
+  Trouser: 'trouser',
+  Blouse: 'blouse',
+  Skirt: 'skirt',
+  Agbada: 'agbada',
+  Other: 'custom',
+} as const;
+
+export const ALL_MEASUREMENT_TEMPLATES = [
+  'mens_senator', 'agbada', 'suit', 'womens_gown', 'shirt',
+  'trouser', 'kaftan', 'blouse', 'skirt', 'custom',
+] as const;
+
+// Deliberate "key" fields per template (shown first); the rest are "more".
+// Biceps is key on every top wear so it sits right after Sleeve Length,
+// in the order the tape moves around the arm.
+export const KEY_MEASUREMENT_FIELDS: Record<string, string[]> = {
+  mens_senator: ['chest', 'shoulder', 'sleeveLength', 'biceps', 'topLength', 'trouserWaist'],
+  agbada: ['chest', 'shoulder', 'agbadaLength', 'agbadaSleeve', 'innerwearLength', 'trouserWaist'],
+  suit: ['chest', 'shoulder', 'sleeveLength', 'biceps', 'jacketLength', 'trouserWaist'],
+  womens_gown: ['bust', 'waist', 'hip', 'shoulderWidth', 'sleeveLength', 'biceps', 'gownLength'],
+  shirt: ['chest', 'shoulder', 'sleeveLength', 'biceps', 'shirtLength', 'collar'],
+  trouser: ['trouserWaist', 'hip', 'trouserLength', 'thigh'],
+  kaftan: ['chest', 'shoulder', 'sleeveLength', 'biceps', 'kaftanLength', 'trouserWaist'],
+  blouse: ['bust', 'waist', 'shoulderWidth', 'sleeveLength', 'biceps', 'blouseLength'],
+  skirt: ['waist', 'hip', 'skirtLength'],
+  custom: ['chest', 'waist', 'hip', 'shoulder', 'sleeveLength', 'biceps', 'garmentLength'],
 };
 
 // ─── Avatar Colors ─────────────────────────────────────────────────────────────

@@ -27,6 +27,7 @@
 // changelog; "@cf/openai/gpt-oss-20b" appears in the Agents /
 // Workers AI provider docs.
 
+import { incrementCounter } from './cloud.js';
 import {
   detectNigerianTerms,
   nigerianPromptHardening,
@@ -156,6 +157,10 @@ export async function bumpMetric(env, name, now = new Date()) {
     const key = `metrics:${day}:${name}`;
     const current = Number.parseInt(await kv.get(key), 10);
     await kv.put(key, String((Number.isFinite(current) ? current : 0) + 1));
+    // Exact D1 counter of record alongside the KV guardrail.
+    await incrementCounter(env, {
+      subjectType: 'global', subjectId: 'global', kind: name, now: date,
+    });
   } catch {
     // Metrics must never break a refinement.
   }

@@ -25,6 +25,7 @@ import { useBackupActions } from '../../components/backup/useBackupActions';
 import { getLastBackupAt } from '../../services/backup/BackupService';
 import { persistPhoto } from '../../utils/photoStorage';
 import NotificationSettingsCard from '../../components/notifications/NotificationSettingsCard';
+import { AccountSection } from '../../components/account/AccountSection';
 import { AppearanceSelector } from '../../components/common/AppearanceSelector';
 import { ActivityIndicator } from 'react-native';
 
@@ -300,6 +301,9 @@ const AccountScreen: React.FC = () => {
             <StatItem label="Delivered" value={String(jobs.filter((j) => j.status === 'Delivered').length)} Colors={Colors} />
           </View>
         </View>
+
+        {/* ─── Account: testing card, honest locks, free list ─── */}
+        <AccountSection />
 
         {/* ─── Grouped settings: one quiet row each, detail on tap ─── */}
         <CollapsibleSection

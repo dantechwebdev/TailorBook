@@ -10,7 +10,10 @@
 import { isJobStatus } from '../../utils/jobStatus';
 
 export const BACKUP_FORMAT = 'tailorbook-backup';
-export const BACKUP_VERSION = 1;
+// v2 adds sync groundwork columns (updatedAt / deletedAt tombstones /
+// media remote keys). v1 backups still restore: missing columns read as
+// null and updatedAt backfills from createdAt.
+export const BACKUP_VERSION = 2;
 
 export type BackupRow = Record<string, string | number | null>;
 
@@ -33,18 +36,19 @@ export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** Column whitelist per table — must match src/utils/database.ts schema. */
 export const TABLE_COLUMNS: Record<BackupTable, string[]> = {
-  customers: ['id', 'name', 'phone', 'whatsappPhone', 'notes', 'avatar', 'createdAt', 'updatedAt'],
-  measurements: ['id', 'customerId', 'template', 'data', 'label', 'createdAt', 'updatedAt'],
+  customers: ['id', 'name', 'phone', 'whatsappPhone', 'notes', 'avatar', 'remoteKey', 'createdAt', 'updatedAt', 'deletedAt'],
+  measurements: ['id', 'customerId', 'template', 'data', 'label', 'createdAt', 'updatedAt', 'deletedAt'],
   jobs: [
     'id', 'customerId', 'customerName', 'customerPhone', 'outfitType', 'style', 'fabric',
     'deliveryDate', 'deliveryType', 'deliveryAddress', 'price', 'deposit', 'balance',
-    'status', 'measurementId', 'samplePhotoUri', 'photoUris', 'notes', 'createdAt', 'updatedAt',
+    'status', 'measurementId', 'samplePhotoUri', 'photoUris', 'photoRemoteKeys', 'notes',
+    'createdAt', 'updatedAt', 'deletedAt',
   ],
   notifications: ['id', 'type', 'title', 'message', 'jobId', 'customerId', 'read', 'createdAt'],
   settings: ['key', 'value'],
-  job_reminders: ['id', 'jobId', 'scheduledAt', 'label', 'daysBefore', 'repeatEvery', 'notifIdentifier', 'createdAt'],
-  scratch_notes: ['id', 'text', 'title', 'content', 'noteType', 'payload', 'reminderAt', 'notifIdentifier', 'isDone', 'createdAt', 'updatedAt'],
-  job_images: ['id', 'jobId', 'category', 'uri', 'caption', 'sourceConceptId', 'createdAt'],
+  job_reminders: ['id', 'jobId', 'scheduledAt', 'label', 'daysBefore', 'repeatEvery', 'notifIdentifier', 'createdAt', 'updatedAt', 'deletedAt'],
+  scratch_notes: ['id', 'text', 'title', 'content', 'noteType', 'payload', 'reminderAt', 'notifIdentifier', 'isDone', 'createdAt', 'updatedAt', 'deletedAt'],
+  job_images: ['id', 'jobId', 'category', 'uri', 'remoteKey', 'caption', 'sourceConceptId', 'createdAt', 'updatedAt', 'deletedAt'],
   studio_concepts: [
     'id', 'jobId', 'customerId', 'parentConceptId', 'prompt', 'images', 'outfitType',
     'colorNotes', 'embroideryNotes', 'fabricNotes', 'styleMode', 'createdAt',
@@ -52,13 +56,15 @@ export const TABLE_COLUMNS: Record<BackupTable, string[]> = {
     // lack them and still validate (whitelist allows missing columns;
     // restore inserts null, which reads back as draft / not favourite).
     'status', 'favourite', 'colour', 'occasion', 'briefJson', 'selectedImageId',
+    'updatedAt', 'deletedAt',
   ],
   // Studio chat threads. Backups made before chat existed lack this table
   // and still validate (missing table reads as empty).
   studio_chat_messages: [
-    'id', 'threadKey', 'role', 'kind', 'text', 'conceptId', 'imageUri', 'payloadJson', 'createdAt',
+    'id', 'threadKey', 'role', 'kind', 'text', 'conceptId', 'imageUri', 'payloadJson',
+    'remoteKey', 'createdAt', 'updatedAt', 'deletedAt',
   ],
-  studio_chat_threads: ['threadKey', 'title', 'saved', 'createdAt', 'updatedAt'],
+  studio_chat_threads: ['threadKey', 'title', 'saved', 'createdAt', 'updatedAt', 'deletedAt'],
 };
 
 /** Fields that must be present and non-empty for a row to be valid. */
@@ -177,9 +183,21 @@ export function parseAndValidateBackup(text: string): TailorBookBackup {
     tables[table] = rows.map((r, i) => validateRow(table, r, i));
   }
 
+  // Older backups lack updatedAt on some tables — backfill from createdAt
+  // so restored records carry the same shape as new ones.
+  for (const table of BACKUP_TABLES) {
+    if (!TABLE_COLUMNS[table].includes('updatedAt')) continue;
+    for (const row of tables[table]) {
+      if (!row.updatedAt && typeof row.createdAt === 'string') {
+        row.updatedAt = row.createdAt;
+      }
+    }
+  }
+
   // Duplicate primary keys would corrupt the restore — reject up front.
   for (const table of BACKUP_TABLES) {
-    const keyField = table === 'settings' ? 'key' : 'id';
+    const keyField =
+      table === 'settings' ? 'key' : table === 'studio_chat_threads' ? 'threadKey' : 'id';
     const seen = new Set<string>();
     for (const row of tables[table]) {
       const k = String(row[keyField]);
@@ -258,12 +276,13 @@ export function parseAndValidateBackup(text: string): TailorBookBackup {
 }
 
 export function summarizeBackup(backup: TailorBookBackup): BackupSummary {
+  const live = (rows: BackupRow[]) => rows.filter((r) => !r.deletedAt).length;
   return {
     exportedAt: backup.exportedAt,
-    customers: backup.tables.customers.length,
-    jobs: backup.tables.jobs.length,
-    measurements: backup.tables.measurements.length,
-    scratchNotes: backup.tables.scratch_notes.length,
+    customers: live(backup.tables.customers),
+    jobs: live(backup.tables.jobs),
+    measurements: live(backup.tables.measurements),
+    scratchNotes: live(backup.tables.scratch_notes),
     photos: backup.photos.length,
     missingPhotos: backup.missingPhotos.length,
   };
@@ -289,8 +308,11 @@ export function collectPhotoUris(tables: Record<BackupTable, BackupRow[]>): stri
   const add = (v: unknown) => {
     if (typeof v === 'string' && v.startsWith('file://')) uris.add(v);
   };
-  for (const c of tables.customers) add(c.avatar);
+  // Tombstoned records keep their row for sync but their photos are not
+  // embedded — nothing will ever display them again.
+  for (const c of tables.customers) if (!c.deletedAt) add(c.avatar);
   for (const j of tables.jobs) {
+    if (j.deletedAt) continue;
     add(j.samplePhotoUri);
     if (typeof j.photoUris === 'string' && j.photoUris) {
       try {
@@ -299,12 +321,13 @@ export function collectPhotoUris(tables: Record<BackupTable, BackupRow[]>): stri
       } catch { /* validated elsewhere */ }
     }
   }
-  for (const img of tables.job_images) add(img.uri);
+  for (const img of tables.job_images) if (!img.deletedAt) add(img.uri);
   // Studio concept images live inside a JSON blob: [{ id, uri, prompt, … }].
   for (const concept of tables.studio_concepts) {
+    if (concept.deletedAt) continue;
     for (const image of parseConceptImages(concept.images)) add(image?.uri);
   }
-  for (const m of tables.studio_chat_messages ?? []) add(m.imageUri);
+  for (const m of tables.studio_chat_messages ?? []) if (!m.deletedAt) add(m.imageUri);
   for (const s of tables.settings) {
     if (s.key === 'profilePhotoUri') add(s.value);
   }

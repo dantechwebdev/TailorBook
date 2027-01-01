@@ -47,6 +47,7 @@ import {
 } from '../../utils/whatsapp';
 import { REMINDER_PRESETS, computeReminderDate } from '../../utils/notifications/presets';
 import { useAIContext } from '../../services/ai/context/ContextEngine';
+import { showSuccessMoment } from '../../components/success/SuccessMoment';
 
 // ─── Improvement #15 — haptic feedback (graceful no-op if expo-haptics not installed) ─────
 let Haptics: any = null;
@@ -281,6 +282,49 @@ const JobDetailScreen: React.FC = () => {
       pulseBadge();   // badge scale animation on milestone
     }
     setStatusLoading(false);
+    const stageKind = {
+      Cutting: 'cutting_started',
+      Sewing: 'sewing_started',
+      Finishing: 'finishing_started',
+      Ready: 'ready_pickup',
+      Delivered: 'job_delivered',
+    } as const;
+    const kind = stageKind[newStatus as keyof typeof stageKind];
+    if (kind) {
+      showSuccessMoment({
+        kind,
+        seed: `${job.id}:${newStatus}`,
+        context: {
+          customerName: job.customerName,
+          garment: job.outfitType,
+          deliveryLabel: formatDeliveryDate(job.deliveryDate),
+          balanceLabel: job.balance > 0 ? formatNaira(job.balance) : undefined,
+        },
+        actions: [
+          ...(newStatus === 'Ready' && job.customerPhone
+            ? [{
+                label: 'WhatsApp customer',
+                icon: 'logo-whatsapp',
+                primary: true,
+                onPress: () =>
+                  Linking.openURL(
+                    buildWhatsAppUrl(
+                      job.customerPhone!,
+                      job.deliveryType === 'waybill' ? 'ready_waybill' : 'ready_pickup',
+                      job
+                    )
+                  ).catch(() => {}),
+              }]
+            : []),
+          {
+            label: 'Back to job',
+            icon: 'briefcase-outline',
+            primary: newStatus !== 'Ready' || !job.customerPhone,
+            onPress: () => {},
+          },
+        ],
+      });
+    }
   };
 
   const handleNextStep = () => {
@@ -427,7 +471,7 @@ const JobDetailScreen: React.FC = () => {
           { label: job.deliveryType === 'waybill' ? 'WhatsApp: ready to dispatch' : 'WhatsApp: ready for pickup', icon: 'logo-whatsapp', onPress: () => handleWhatsApp(primaryWaType) },
           ...(job.balance > 0 ? [{ label: 'WhatsApp: payment reminder', hint: `Balance ${formatNaira(job.balance)}`, icon: 'logo-whatsapp', onPress: () => handleWhatsApp('payment_reminder') }] : []),
           { label: 'WhatsApp: delivery complete', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('delivery_complete') },
-          { label: `New order for ${getFirstName(job.customerName)}`, icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', { customerId: job.customerId }) },
+          { label: `New job for ${getFirstName(job.customerName)}`, icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', { customerId: job.customerId }) },
           { label: 'Go home', icon: 'list-outline', onPress: () => navigation.navigate('HomeTab') },
           { label: 'Delete job', hint: 'This cannot be undone', icon: 'trash-outline', destructive: true, onPress: handleDelete },
         ]}
@@ -725,7 +769,7 @@ const JobDetailScreen: React.FC = () => {
             style={styles.nextStepBtn}
           >
             <SvgIcon name="add-outline" size={20} color={Colors.onPrimary} />
-            <Text style={styles.nextStepText}>New order for {getFirstName(job.customerName)}</Text>
+            <Text style={styles.nextStepText}>New job for {getFirstName(job.customerName)}</Text>
           </TouchableOpacity>
         )}
       </View>

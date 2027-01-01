@@ -10,16 +10,17 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
+import {
+  base64ToBytes,
+  contentHashFileName,
+  sha256Hex,
+} from '../sync/syncLogic';
 
 export const STUDIO_DIR = `${FileSystem.documentDirectory ?? ''}studio/`;
 
 /** Reference photos are capped at this many pixels on the longest side. */
 export const REFERENCE_MAX_DIMENSION = 500;
 export const REFERENCE_JPEG_QUALITY = 0.8;
-
-function localId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 11);
-}
 
 export function extensionForMimeType(mimeType: string): string {
   switch (mimeType.toLowerCase()) {
@@ -63,10 +64,16 @@ export async function saveGeneratedImage(base64: string, mimeType: string): Prom
   }
   const dir = await ensureStudioDir();
   if (!cleanBase64) throw new Error('The generated image was empty and could not be saved.');
-  const uri = `${dir}${localId()}.${extensionForMimeType(mimeType)}`;
-  await FileSystem.writeAsStringAsync(uri, cleanBase64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  // Content-hash name, same as job photos: identical samples dedupe and the
+  // online key (media/<hash>.<ext>) is known before any upload.
+  const hash = sha256Hex(base64ToBytes(cleanBase64));
+  const uri = `${dir}${contentHashFileName(hash, extensionForMimeType(mimeType))}`;
+  const existing = await FileSystem.getInfoAsync(uri);
+  if (!existing.exists) {
+    await FileSystem.writeAsStringAsync(uri, cleanBase64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  }
   return uri;
 }
 

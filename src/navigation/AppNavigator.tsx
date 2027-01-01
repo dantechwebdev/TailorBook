@@ -1,12 +1,13 @@
-import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, View, Text, Pressable, StyleSheet } from 'react-native';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { useStore } from '../context/store';
-import { Typography, Spacing, Radius } from '../constants/theme';
+import { Typography, Spacing, Radius, Motion } from '../constants/theme';
+import { useReducedMotion } from '../utils/animations';
 
 // ─── Screens ──────────────────────────────────────────────────────────────────
 import HomeScreen from '../screens/home/HomeScreen';
@@ -42,16 +43,71 @@ const CustomerStack = createStackNavigator();
 const JobStack = createStackNavigator();
 const ScheduleStack = createStackNavigator();
 
+// Screen transition: fade + short slide, 260ms ease-out (motion tokens).
+// Transform + opacity only; the previous screen dims a touch for depth.
+const fadeSlideInterpolator = ({ current, next, layouts }: any) => {
+  const progress = Animated.add(
+    current.progress,
+    next ? next.progress : 0
+  );
+  return {
+    cardStyle: {
+      opacity: current.progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 1],
+      }),
+      transform: [
+        {
+          translateX: current.progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [Math.min(32, layouts.screen.width * 0.08), 0],
+          }),
+        },
+      ],
+    },
+    overlayStyle: {
+      opacity: progress.interpolate({
+        inputRange: [0, 1, 2],
+        outputRange: [0, 0.08, 0.08],
+      }),
+    },
+  };
+};
+
+const stackScreenOptions = {
+  headerShown: false,
+  cardStyle: { backgroundColor: 'transparent' },
+  gestureEnabled: true,
+  animationEnabled: true,
+  cardStyleInterpolator: fadeSlideInterpolator,
+  transitionSpec: {
+    open: {
+      animation: 'timing' as const,
+      config: {
+        duration: Motion.duration.screen,
+        easing: Easing.bezier(...Motion.easing.enter),
+      },
+    },
+    close: {
+      animation: 'timing' as const,
+      config: {
+        duration: Motion.duration.fast,
+        easing: Easing.bezier(...Motion.easing.exit),
+      },
+    },
+  },
+};
+
 // ─── Stack Navigators ──────────────────────────────────────────────────────────
 
 const HomeStackNav = () => (
-  <HomeStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
+  <HomeStack.Navigator screenOptions={stackScreenOptions}>
     <HomeStack.Screen name="Home" component={HomeScreen} />
   </HomeStack.Navigator>
 );
 
 const CustomerStackNav = () => (
-  <CustomerStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
+  <CustomerStack.Navigator screenOptions={stackScreenOptions}>
     <CustomerStack.Screen name="CustomerList" component={CustomerListScreen} />
     <CustomerStack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
     <CustomerStack.Screen name="CustomerCreate" component={CustomerCreateScreen} />
@@ -65,7 +121,7 @@ const CustomerStackNav = () => (
 );
 
 const JobStackNav = () => (
-  <JobStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
+  <JobStack.Navigator screenOptions={stackScreenOptions}>
     <JobStack.Screen name="JobList" component={JobListScreen} />
     <JobStack.Screen name="JobDetail" component={JobDetailScreen} />
     <JobStack.Screen name="NewOrderFlow" component={NewOrderFlow} />
@@ -78,12 +134,57 @@ const JobStackNav = () => (
 );
 
 const ScheduleStackNav = () => (
-  <ScheduleStack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: 'transparent' }, gestureEnabled: true, animationEnabled: true }}>
+  <ScheduleStack.Navigator screenOptions={stackScreenOptions}>
     <ScheduleStack.Screen name="Schedule" component={ScheduleScreen} />
     <ScheduleStack.Screen name="JobDetail" component={JobDetailScreen} />
     <ScheduleStack.Screen name="TailorStudioScreen" component={TailorStudioScreen} />
   </ScheduleStack.Navigator>
 );
+
+// Tab micro-interaction: icon settles at 1.08 with a growing indicator
+// pill when focused — spring, no bounce, still under reduced motion.
+const TabMicro: React.FC<{ focused: boolean; children: React.ReactNode }> = ({
+  focused,
+  children,
+}) => {
+  const { colors: C } = useTheme();
+  const reduced = useReducedMotion();
+  const scale = useRef(new Animated.Value(focused ? 1.08 : 1)).current;
+  const pill = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduced) {
+      scale.setValue(focused ? 1.08 : 1);
+      pill.setValue(focused ? 1 : 0);
+      return;
+    }
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: focused ? 1.08 : 1, useNativeDriver: true, ...Motion.spring,
+      }),
+      Animated.timing(pill, {
+        toValue: focused ? 1 : 0,
+        duration: Motion.duration.fast,
+        easing: Easing.bezier(...Motion.easing.enter),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [focused, reduced, scale, pill]);
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Animated.View
+        style={[
+          tabStyles.activePill,
+          {
+            backgroundColor: C.primaryFaint,
+            opacity: pill,
+            transform: [{ scaleX: pill }],
+          },
+        ]}
+      />
+      <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>
+    </View>
+  );
+};
 
 // ─── Custom Tab Bar ────────────────────────────────────────────────────────────
 // Built from scratch so it matches TailorBook's design system exactly.
@@ -134,15 +235,13 @@ const TabBar: React.FC<any> = ({ state, descriptors, navigation }) => {
         return (
           <View key={tab.name} style={tabStyles.tabItem}>
             <View style={tabStyles.tabTouch}>
-              {/* Active indicator pill */}
-              {isFocused && (
-                <View style={[tabStyles.activePill, { backgroundColor: C.primaryFaint }]} />
-              )}
-              <Icon
-                size={22}
-                color={isFocused ? C.primary : C.textTertiary}
-                strokeWidth={isFocused ? 2.2 : 1.6}
-              />
+              <TabMicro focused={isFocused}>
+                <Icon
+                  size={22}
+                  color={isFocused ? C.primary : C.textTertiary}
+                  strokeWidth={isFocused ? 2.2 : 1.6}
+                />
+              </TabMicro>
               <Text style={[tabStyles.tabLabel, { color: isFocused ? C.primary : C.textTertiary }]}>
                 {tab.label}
               </Text>

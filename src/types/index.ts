@@ -7,8 +7,12 @@ export interface Customer {
   whatsappPhone?: string;
   notes?: string;
   avatar?: string;
+  /** Content-hash key for the avatar photo once saved online. */
+  remoteKey?: string;
   createdAt: string;
   updatedAt: string;
+  /** Tombstone: set when deleted; queries hide the record. */
+  deletedAt?: string | null;
 }
 
 // ─── Measurement Types ────────────────────────────────────────────────────────
@@ -20,6 +24,9 @@ export type MeasurementTemplate =
   | 'womens_gown'
   | 'shirt'
   | 'trouser'
+  | 'kaftan'
+  | 'blouse'
+  | 'skirt'
   | 'custom';
 
 export interface Measurements {
@@ -30,6 +37,7 @@ export interface Measurements {
   createdAt: string;
   updatedAt: string;
   label?: string;
+  deletedAt?: string | null;
 }
 
 // ─── Job Types ────────────────────────────────────────────────────────────────
@@ -73,9 +81,12 @@ export interface Job {
   status: JobStatus;
   measurementId?: string;
   photoUris?: string[];
+  /** Content-hash keys parallel to photoUris (null where unknown yet). */
+  photoRemoteKeys?: (string | null)[];
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 // ─── Notification Types ───────────────────────────────────────────────────────
@@ -111,6 +122,7 @@ export interface TailorSettings {
   defaultApparel: string;
   onboardingComplete: string;
   profilePhotoUri?: string;
+  profilePhotoRemoteKey?: string;
   appearance?: string;
   notificationsEnabled?: string;
   // Cloud sync settings (stored as strings for SQLite key-value compatibility)
@@ -153,6 +165,8 @@ export interface JobReminder {
   isRecurringOverdue?: boolean;
   notifIdentifier?: string;
   createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 export interface ReminderPreset {
@@ -177,6 +191,7 @@ export interface ScratchNote {
   isDone: boolean;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 // ─── Navigation Types ─────────────────────────────────────────────────────────
@@ -393,9 +408,13 @@ export interface JobImage {
   jobId: string;
   category: JobImageCategory;
   uri: string;
+  /** Content-hash key for this photo once saved online. */
+  remoteKey?: string;
   caption?: string;
   sourceConceptId?: string; // If saved from a Studio concept, links back to it
   createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 // ─── AI Context Engine Types ──────────────────────────────────────────────────
@@ -497,6 +516,8 @@ export interface ImageGenerationRequest {
 export interface GeneratedImage {
   id: string;
   uri: string;
+  /** Content-hash key for this sample once saved online. */
+  remoteKey?: string;
   prompt: string;
   provider: ImageProviderName;
   createdAt: string;
@@ -554,6 +575,8 @@ export interface StudioConcept {
   briefJson?: string;
   /** GeneratedImage.id the tailor/customer picked as the chosen sample. */
   selectedImageId?: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 
@@ -567,7 +590,11 @@ export interface StudioChatMessageRecord {
   conceptId?: string;
   imageUri?: string;
   payloadJson?: string;
+  /** Content-hash key for an attached photo once saved online. */
+  remoteKey?: string;
   createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 /** Saved tinkering chat metadata. Job chats are bound to their job and
@@ -578,4 +605,5 @@ export interface StudioChatThreadRecord {
   saved: boolean;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }

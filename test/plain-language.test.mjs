@@ -45,6 +45,8 @@ function visibleStrings(source) {
     // Skip import paths, style values, route names and other code strings.
     if (/^[a-z0-9/_.\-]+$/i.test(value) && !value.includes(' ')) continue;
     if (value.includes('://') || value.startsWith('#')) continue;
+    // SVG paint references (gradient fills) are code, not copy.
+    if (/^url\(#[a-zA-Z0-9_-]+\)$/.test(value)) continue;
     strings.push(value);
   }
   for (const match of noComments.matchAll(/>([^<>{}]{2,})</g)) {

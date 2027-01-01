@@ -1,10 +1,14 @@
 import { format, isToday, isPast, isTomorrow, differenceInDays, parseISO } from 'date-fns';
 import { AVATAR_COLORS } from '../constants/theme';
+import { uuidv7 } from '../services/sync/syncLogic';
 
 // ─── ID Generation ─────────────────────────────────────────────────────────────
+// UUIDv7: time-ordered and globally unique, so records created on this phone
+// can later live in an account without renumbering. Older ids stay as they
+// are; nothing rewrites them.
 
 export function generateId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+  return uuidv7();
 }
 
 // ─── Date Helpers ─────────────────────────────────────────────────────────────

@@ -25,9 +25,18 @@ import {
   recordFeedback, applyReferencePriority, getImage,
 } from './gallery.js';
 import { ADMIN_HTML } from './adminPage.js';
+import { CONSOLE_HTML } from './consolePage.js';
+import { ConsoleError, handleConsoleApi } from './console.js';
+import {
+  handleAnnouncementRoutes, isAnnouncementPath,
+} from './announcements.js';
 import {
   DeviceAuthError, authenticateDevice, clientIpFromRequest, registerDevice,
 } from './deviceAuth.js';
+import {
+  CloudError, cloudDb, handleCloud, incrementCounter, isCloudPath,
+  linkDeviceToAccount, listFlags, optionalAccountId,
+} from './cloud.js';
 
 export {
   parseRevokedDevices, isDeviceRevoked, revokeDevice, validateDeviceId,
@@ -87,7 +96,7 @@ const PII_FIELDS = new Set([
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Max-Age': '86400',
 };
@@ -117,7 +126,7 @@ function jsonResponse(status, payload) {
 }
 
 function errorResponse(err) {
-  if (err instanceof HttpError || err instanceof DeviceAuthError) {
+  if (err instanceof HttpError || err instanceof DeviceAuthError || err instanceof CloudError || err instanceof ConsoleError) {
     return jsonResponse(err.status, {
       error: err.error,
       message: err.message,
@@ -768,8 +777,18 @@ async function generateOne(env, { prompt, dimensions, inputImages, seed }) {
 // Handlers
 // ---------------------------------------------------------------------------
 
-export function handleHealth() {
-  return jsonResponse(200, { ok: true, service: SERVICE_NAME, model: MODEL_ID });
+export function handleHealth(env = {}) {
+  // Presence booleans only — never secret values.
+  return jsonResponse(200, {
+    ok: true, service: SERVICE_NAME, model: MODEL_ID,
+    cloud: {
+      dbBound: Boolean(cloudDb(env)),
+      authConfigured: typeof env?.AUTH_SECRET === 'string'
+        && env.AUTH_SECRET.length >= 32,
+      googleConfigured: Boolean(env?.GOOGLE_CLIENT_ID),
+      emailConfigured: Boolean(env?.RESEND_API_KEY),
+    },
+  });
 }
 
 export async function handleCredits(request, env, now = new Date()) {
@@ -786,12 +805,25 @@ export async function handleCredits(request, env, now = new Date()) {
 // stored. Re-registering the same deviceId rotates the pass.
 export async function handleRegister(request, env, now = new Date()) {
   const body = await readJsonBody(request);
+  // If the app is signed in, it sends the account access token here and
+  // the Studio device pass is linked to that account (devices.account_id
+  // + KV mirror). Anonymous registration is unchanged.
+  const accountId = await optionalAccountId(request, env, now);
   const registered = await registerDevice({
     env,
     body,
     ip: clientIpFromRequest(request),
     now,
+    accountId,
   });
+  if (registered.accountId) {
+    await linkDeviceToAccount(env, {
+      deviceId: registered.deviceId,
+      accountId: registered.accountId,
+      appVersion: typeof body.appVersion === 'string' ? body.appVersion : null,
+      now,
+    }).catch(() => {}); // link is best effort; the pass must still issue
+  }
   const { usedToday, globalUsedToday } = await readUsage(
     env,
     registered.tailorId,
@@ -801,6 +833,7 @@ export async function handleRegister(request, env, now = new Date()) {
     pass: registered.pass,
     deviceId: registered.deviceId,
     tailorId: registered.tailorId,
+    accountId: registered.accountId,
     credits: creditsObject({
       tailorId: registered.tailorId,
       usedToday,
@@ -927,6 +960,18 @@ export async function handleDesign(request, env, now = new Date()) {
   } catch {
     // Intentionally ignored; see note above.
   }
+  // Exact D1 counters of record alongside the KV guardrails (best effort;
+  // KV can undercount under rapid-fire requests, D1 increments are atomic).
+  await Promise.all([
+    incrementCounter(env, {
+      subjectType: 'global', subjectId: 'global', kind: 'samples',
+      amount: images.length, now,
+    }),
+    incrementCounter(env, {
+      subjectType: 'tailor', subjectId: tailorId, kind: 'samples',
+      amount: images.length, now,
+    }),
+  ]).catch(() => {});
 
   const credits = creditsObject({
     tailorId,
@@ -1028,11 +1073,25 @@ export function requireAdmin(request, env) {
 }
 
 export async function handleAdmin(request, env, pathname, now = new Date()) {
+  // Unified owner console shell; the reference-gallery admin is embedded
+  // as its AI Studio content section and also reachable directly.
   if (pathname === '/admin' || pathname === '/admin/') {
+    return new Response(CONSOLE_HTML, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  if (pathname === '/admin/gallery' || pathname === '/admin/gallery/') {
     return new Response(ADMIN_HTML, {
       status: 200,
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
     });
+  }
+  if (pathname.startsWith('/admin/api/console')) {
+    const result = await handleConsoleApi(request, env, pathname, now, {
+      requireAdmin,
+    });
+    return jsonResponse(result.status, result.payload);
   }
   requireAdmin(request, env);
   await ensureSchema(env).catch(() => {});
@@ -1105,7 +1164,7 @@ export async function handleRequest(request, env, now = new Date()) {
       if (request.method !== 'GET') {
         throw new HttpError(405, 'method_not_allowed', 'Use GET for /health.');
       }
-      return handleHealth();
+      return handleHealth(env);
     }
 
     if (pathname === '/v1/register') {
@@ -1152,6 +1211,31 @@ export async function handleRequest(request, env, now = new Date()) {
     if (pathname === '/v1/references/match') {
       if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST for /v1/references/match.');
       return await handleReferenceMatch(request, env);
+    }
+    if (pathname === '/v1/flags') {
+      if (request.method !== 'GET') {
+        throw new HttpError(405, 'method_not_allowed', 'Use GET for /v1/flags.');
+      }
+      const flags = await listFlags(env).catch(() => null);
+      return jsonResponse(200, {
+        flags: flags
+          ? Object.fromEntries(flags.map((f) => [f.key, f.enabled]))
+          : {},
+      });
+    }
+    if (isAnnouncementPath(pathname)) {
+      const result = await handleAnnouncementRoutes(request, env, now);
+      return jsonResponse(result.status, result.payload);
+    }
+    if (isCloudPath(pathname)) {
+      const result = await handleCloud(request, env, now);
+      return jsonResponse(result.status, result.payload);
+    }
+    if (pathname === '/console' || pathname === '/console/') {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: '/admin', 'Cache-Control': 'no-store' },
+      });
     }
     if (pathname === '/admin' || pathname.startsWith('/admin/')) {
       return await handleAdmin(request, env, pathname, now);

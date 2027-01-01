@@ -1,6 +1,10 @@
 import * as FileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
-import { generateId } from './helpers';
+import {
+  base64ToBytes,
+  contentHashFileName,
+  sha256Hex,
+} from '../services/sync/syncLogic';
 
 // Picked/captured photos come back as cache URIs that Android may purge.
 // Copy every photo into the app's permanent document storage before its URI
@@ -38,8 +42,17 @@ export async function persistPhoto(uri: string): Promise<string> {
   if (isPermanentPhotoUri(uri) || !uri.startsWith('file://')) return uri;
   try {
     await ensurePhotosDir();
-    const dest = `${PHOTOS_DIR}${Date.now()}-${generateId()}.${extensionOf(uri)}`;
-    await FileSystem.copyAsync({ from: uri, to: dest });
+    // Content-hash name: the same photo picked twice is one file, and its
+    // online key (media/<hash>.<ext>) is known before any upload.
+    const base64 = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    const hash = sha256Hex(base64ToBytes(base64));
+    const dest = `${PHOTOS_DIR}${contentHashFileName(hash, extensionOf(uri))}`;
+    const existing = await FileSystem.getInfoAsync(dest);
+    if (!existing.exists) {
+      await FileSystem.copyAsync({ from: uri, to: dest });
+    }
     return dest;
   } catch {
     return uri;

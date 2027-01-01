@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { Platform } from 'react-native';
-import { getDatabase } from '../../utils/database';
+import { getDatabase, reseedOutbox } from '../../utils/database';
 import { ensurePhotosDir } from '../../utils/photoStorage';
 import { generateId } from '../../utils/helpers';
 import {
@@ -24,7 +24,7 @@ import {
 // (photos embedded), restore it on any phone. No account, no cloud — the
 // tailor keeps the file wherever they trust (WhatsApp to self, Drive...).
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.5';
 export const LAST_BACKUP_KEY = 'lastBackupAt';
 
 function assertNative() {
@@ -202,6 +202,7 @@ export async function restoreBackup(backup: TailorBookBackup): Promise<BackupSum
     }
   }
   await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM sync_outbox');
     for (const table of [...BACKUP_TABLES].reverse()) {
       await db.runAsync(`DELETE FROM ${table}`);
     }
@@ -220,6 +221,9 @@ export async function restoreBackup(backup: TailorBookBackup): Promise<BackupSum
         pref.key, pref.value,
       ]);
     }
+    // Restored history queues for the account exactly like existing
+    // history did after the Phase A update.
+    await reseedOutbox(db);
   });
 
   return summarizeBackup(backup);

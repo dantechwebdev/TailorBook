@@ -13,12 +13,14 @@ import { computeBalance } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { useStore } from '../../../context/store';
 import { OrderDraft } from './index';
+import { Job } from '../../../types';
 import { format } from 'date-fns';
 
 interface Props {
   draft: OrderDraft;
   onChange: (patch: Partial<OrderDraft>) => void;
-  onDone: (jobId: string) => void;
+  onDone: (job: Job) => void;
+  onEditStep?: (step: number) => void;
 }
 
 function formatNaira(n: number): string {
@@ -30,7 +32,7 @@ function formatDate(iso: string): string {
   try { return format(new Date(iso), 'EEE, d MMM yyyy'); } catch { return iso; }
 }
 
-const StepReview: React.FC<Props> = ({ draft, onDone }) => {
+const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
   const { addCustomer, addJob, addMeasurement } = useStore();
   const { colors: Colors, shadow} = useTheme();
   const [isCreating, setIsCreating] = useState(false);
@@ -89,23 +91,6 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
     newBadgeText: { fontSize: Typography.xs, color: Colors.primary, fontWeight: Typography.medium },
     divider: { height: 1, backgroundColor: Colors.borderLight, marginVertical: Spacing.md },
     notesText: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
-    aiCard: {
-      marginHorizontal: ScreenLayout.gutter,
-      marginTop: Spacing.xl,
-    },
-    aiLabel: {
-      fontSize: Typography.sm,
-      fontWeight: Typography.bold,
-      color: Colors.primary,
-      marginBottom: 4,
-    },
-    aiText: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20 },
-    aiDisclaimer: {
-      fontSize: Typography.xs,
-      color: Colors.textTertiary,
-      marginTop: 6,
-      fontStyle: 'italic',
-    },
     footer: {
       paddingHorizontal: ScreenLayout.gutter,
       paddingTop: Spacing.xl,
@@ -199,18 +184,27 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
         notes: draft.notes || undefined,
       });
 
-      onDone(job.id);
+      onDone(job);
     } catch (err) {
-      Alert.alert('Error', 'Failed to create order. Please try again.');
+      Alert.alert('Error', 'Failed to create job. Please try again.');
       setIsCreating(false);
     }
   };
 
   // ─── Sub-components ───────────────────────────────────────────────────────────
 
-  const ReviewSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  const ReviewSection: React.FC<{ title: string; step: number; children: React.ReactNode }> = ({ title, step, children }) => (
     <View style={styles.reviewSection}>
-      <Text style={styles.reviewSectionTitle}>{title}</Text>
+      <TouchableOpacity
+        onPress={() => onEditStep?.(step)}
+        disabled={!onEditStep}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${title}`}
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}
+      >
+        <Text style={styles.reviewSectionTitle}>{title}</Text>
+        {onEditStep ? <Text style={{ fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.primary }}>Edit</Text> : null}
+      </TouchableOpacity>
       {children}
     </View>
   );
@@ -242,13 +236,13 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.promptBlock}>
-        <Text style={styles.question}>Check the order</Text>
-        <Text style={styles.subtitle}>One last look before it becomes a job.</Text>
+        <Text style={styles.question}>Check the job</Text>
+        <Text style={styles.subtitle}>Tap Edit on anything that needs changing.</Text>
       </View>
 
       {/* ─── Summary Card ─── */}
       <View style={styles.card}>
-        <ReviewSection title="Customer">
+        <ReviewSection title="Customer" step={0}>
           <ReviewRow label="Name" value={customerName} />
           {customerPhone ? <ReviewRow label="Phone" value={customerPhone} /> : null}
           {draft.isNewCustomer && (
@@ -260,7 +254,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
 
         <View style={styles.divider} />
 
-        <ReviewSection title="Garment">
+        <ReviewSection title="Garment" step={1}>
           <ReviewRow label="Type" value={draft.outfitType || '—'} />
           {draft.style ? <ReviewRow label="Style" value={draft.style} /> : null}
           {draft.fabric ? <ReviewRow label="Fabric" value={draft.fabric} /> : null}
@@ -273,7 +267,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
 
         <View style={styles.divider} />
 
-        <ReviewSection title="Measurements">
+        <ReviewSection title="Measurements" step={2}>
           {hasMeasurements ? (
             <ReviewRow
               label="Status"
@@ -287,7 +281,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
 
         <View style={styles.divider} />
 
-        <ReviewSection title="Delivery">
+        <ReviewSection title="Delivery" step={4}>
           <ReviewRow label="Due date" value={formatDate(draft.deliveryDate)} />
           <ReviewRow
             label="Method"
@@ -300,7 +294,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
 
         <View style={styles.divider} />
 
-        <ReviewSection title="Payment">
+        <ReviewSection title="Payment" step={5}>
           <ReviewRow label="Total price" value={formatNaira(price)} />
           <ReviewRow label="Deposit" value={formatNaira(deposit)} valueColor={Colors.ready} />
           <View style={styles.divider} />
@@ -315,22 +309,11 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
         {draft.notes ? (
           <>
             <View style={styles.divider} />
-            <ReviewSection title="Notes">
+            <ReviewSection title="Notes" step={1}>
               <Text style={styles.notesText}>{draft.notes}</Text>
             </ReviewSection>
           </>
         ) : null}
-      </View>
-
-      {/* ─── AI Suggestion ─── */}
-      <View style={styles.aiCard}>
-        <Text style={styles.aiLabel}>AI Suggestion</Text>
-        <Text style={styles.aiText}>
-          Based on {draft.outfitType || 'this garment'} orders of similar value, typical completion time is{' '}
-          <Text style={{ fontWeight: Typography.bold }}>10–14 days</Text>. Delivery looks
-          achievable on schedule.
-        </Text>
-        <Text style={styles.aiDisclaimer}>AI insights · Simulated — full AI coming in next update</Text>
       </View>
 
       {/* ─── Create Button ─── */}
@@ -339,7 +322,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
           onPress={handleCreate}
           disabled={isCreating}
           accessibilityRole="button"
-          accessibilityLabel="Create order"
+          accessibilityLabel="Create job"
           accessibilityState={{ disabled: isCreating, busy: isCreating }}
           activeOpacity={0.88}
           style={[styles.createBtn, isCreating && styles.createBtnLoading]}
@@ -347,7 +330,7 @@ const StepReview: React.FC<Props> = ({ draft, onDone }) => {
           {isCreating ? (
             <ActivityIndicator color={Colors.onPrimary} />
           ) : (
-            <Text style={styles.createBtnText}>Create order</Text>
+            <Text style={styles.createBtnText}>Create job</Text>
           )}
         </TouchableOpacity>
         <Text style={styles.footerHint}>The job will appear in your Jobs list straight away.</Text>

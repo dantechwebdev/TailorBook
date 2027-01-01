@@ -100,7 +100,7 @@ const CustomerListScreen: React.FC = () => {
           accessibilityLabel="More options for Customers"
           style={{ marginRight: -Spacing.sm, marginTop: 2 }}
           actions={[
-            { label: 'New order', hint: 'Start a job for someone', icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', {}) },
+            { label: 'New job', hint: 'Start a job for someone', icon: 'briefcase-outline', onPress: () => navigation.navigate('NewOrderFlow', {}) },
             ...(search ? [{ label: 'Show everyone', hint: 'Clear the search', icon: 'people-outline', onPress: () => handleSearch('') }] : []),
           ]}
         />
@@ -124,7 +124,7 @@ const CustomerListScreen: React.FC = () => {
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         initialNumToRender={12} maxToRenderPerBatch={8} windowSize={5}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} colors={[C.primary]} progressBackgroundColor={C.surface} />}
         
         ListEmptyComponent={
           <EmptyState

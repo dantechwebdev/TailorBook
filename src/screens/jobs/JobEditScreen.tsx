@@ -20,7 +20,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../../context/store';
 import { persistPhoto } from '../../utils/photoStorage';
 import { computeBalance } from '../../utils/money';
-import { Typography, Spacing, Radius, OUTFIT_TYPES, ScreenLayout } from '../../constants/theme';
+import { Typography, Spacing, Radius, OUTFIT_TYPES, TEMPLATE_LABELS, ScreenLayout } from '../../constants/theme';
+import { templateForGarment } from '../../utils/garmentLogic';
 import {
   BackIcon,
   CameraIcon,
@@ -30,6 +31,7 @@ import {
   CheckIcon,
 } from '../../components/common/Icons';
 import { InputField, Chip, Avatar } from '../../components/common/UI';
+import { showSuccessMoment } from '../../components/success/SuccessMoment';
 import { ScreenHeader, CollapsibleSection, PrimaryBar, OptionsSheet } from '../../components/common/OptionsMenu';
 import {
   addDaysISO,
@@ -143,6 +145,11 @@ const JobEditScreen: React.FC = () => {
   const [photoOptionsOpen, setPhotoOptionsOpen] = useState(false);
 
   const customerMeasurements = job ? getMeasurementsByCustomer(job.customerId) : [];
+  const jobTemplate = job ? templateForGarment(job.outfitType) : '';
+  const orderedMeasurements = [
+    ...customerMeasurements.filter((m) => m.template === jobTemplate),
+    ...customerMeasurements.filter((m) => m.template !== jobTemplate),
+  ];
 
   const balance = useMemo(() => {
     const p = parseNaira(price);
@@ -215,6 +222,26 @@ const JobEditScreen: React.FC = () => {
 
       allowLeave();
       navigation.goBack();
+      const paidNow = depositNum - (job.deposit || 0);
+      if (paidNow > 0) {
+        showSuccessMoment({
+          kind: 'payment_recorded',
+          seed: `${job.id}:${depositNum}`,
+          context: {
+            customerName: job.customerName,
+            amountLabel: formatNaira(paidNow),
+            balanceLabel: formatNaira(computeBalance(priceNum, depositNum)),
+          },
+          actions: [
+            {
+              label: 'View job',
+              icon: 'briefcase-outline',
+              primary: true,
+              onPress: () => navigation.navigate('JobDetail', { jobId: job.id }),
+            },
+          ],
+        });
+      }
     } catch (error) {
       Alert.alert('Error', 'Could not update job. Please try again.');
     } finally {
@@ -353,7 +380,7 @@ const JobEditScreen: React.FC = () => {
               icon="ruler-outline"
               style={styles.formSection}
             >
-              {customerMeasurements.map((m) => (
+              {orderedMeasurements.map((m) => (
                 <TouchableOpacity
                   key={m.id}
                   onPress={() => setSelectedMeasurementId(selectedMeasurementId === m.id ? undefined : m.id)}
@@ -365,7 +392,8 @@ const JobEditScreen: React.FC = () => {
                 >
                   <MeasurementsIcon size={16} color={selectedMeasurementId === m.id ? Colors.primary : Colors.textTertiary} />
                   <Text style={[styles.measureLabel, selectedMeasurementId === m.id && { color: Colors.primary }]}>
-                    {m.label || m.template}
+                    {m.label || TEMPLATE_LABELS[m.template] || m.template}
+                    {m.template !== jobTemplate ? ' · different garment' : ''}
                   </Text>
                   {selectedMeasurementId === m.id && <CheckIcon size={16} color={Colors.primary} />}
                 </TouchableOpacity>

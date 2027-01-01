@@ -43,7 +43,7 @@ function sampleBackup() {
         { key: 'profilePhotoUri', value: '' },
       ],
       job_reminders: [
-        { id: 'r1', jobId: 'j1', scheduledAt: NOW, label: '', daysBefore: 1, repeatEvery: 0, notifIdentifier: 'old-phone-id', createdAt: NOW },
+        { id: 'r1', jobId: 'j1', scheduledAt: NOW, label: '', daysBefore: 1, repeatEvery: 0, notifIdentifier: 'old-phone-id', createdAt: NOW, updatedAt: NOW },
       ],
       scratch_notes: [
         { id: 's1', text: 'Buy thread', reminderAt: null, notifIdentifier: null, isDone: 0, createdAt: NOW, updatedAt: NOW },

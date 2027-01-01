@@ -21,6 +21,12 @@
     "src/services/studio/studioLogic.ts",
     "src/services/studio/studioChat.ts",
     "src/services/scratch/richText.ts",
-    "src/services/scratch/templates.ts"
+    "src/services/scratch/templates.ts",
+    "src/utils/garmentLogic.ts",
+    "src/services/sync/syncLogic.ts",
+    "src/services/account/accountLogic.ts",
+    "src/services/appupdate/appUpdateLogic.ts",
+    "src/services/flags/flagsLogic.ts",
+    "src/services/success/successLogic.ts"
   ]
 }

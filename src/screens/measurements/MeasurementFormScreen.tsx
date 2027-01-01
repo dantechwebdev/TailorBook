@@ -15,28 +15,23 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useUnsavedGuard } from '../../navigation/useUnsavedGuard';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, ScreenLayout } from '../../constants/theme';
-import { MEASUREMENT_FIELDS, TEMPLATE_LABELS } from '../../constants/theme';
+import { MEASUREMENT_FIELDS, TEMPLATE_LABELS, ALL_MEASUREMENT_TEMPLATES } from '../../constants/theme';
+import { templateForGarment, mergeMeasurementData } from '../../utils/garmentLogic';
 import { Chip } from '../../components/common/UI';
 import { ScreenHeader, CollapsibleSection, PrimaryBar } from '../../components/common/OptionsMenu';
 import { MeasurementTemplate } from '../../types';
 import { format } from 'date-fns';
 import { useTheme } from '../../context/ThemeContext';
+import { showSuccessMoment } from '../../components/success/SuccessMoment';
 
-const TEMPLATES: MeasurementTemplate[] = [
-  'mens_senator',
-  'agbada',
-  'suit',
-  'womens_gown',
-  'shirt',
-  'trouser',
-];
+const TEMPLATES = ALL_MEASUREMENT_TEMPLATES as unknown as MeasurementTemplate[];
 
 const MeasurementFormScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { customerId, jobId, existingMeasurementId } = route.params || {};
 
-  const { addMeasurement, updateMeasurement, getMeasurementsByCustomer, getCustomer } = useStore();
+  const { addMeasurement, updateMeasurement, getMeasurementsByCustomer, getCustomer, getJob } = useStore();
   const { colors: Colors, isDark } = useTheme();
   const customer = getCustomer(customerId);
   const existingMeasurements = getMeasurementsByCustomer(customerId);
@@ -46,8 +41,14 @@ const MeasurementFormScreen: React.FC = () => {
     ? existingMeasurements.find((m) => m.id === existingMeasurementId)
     : null;
 
+  // Opened from a job: the garment decides the template, no re-picking.
+  // Standalone from the customer profile: chips stay, selection is real.
+  const jobGarment = jobId ? getJob(jobId)?.outfitType : undefined;
+  const derivedTemplate = jobGarment
+    ? (templateForGarment(jobGarment) as MeasurementTemplate)
+    : null;
   const [template, setTemplate] = useState<MeasurementTemplate>(
-    (existingRecord?.template as MeasurementTemplate) || 'mens_senator'
+    (existingRecord?.template as MeasurementTemplate) || derivedTemplate || 'mens_senator'
   );
   const [data, setData] = useState<Record<string, string>>(
     existingRecord ? { ...existingRecord.data } : {}
@@ -169,9 +170,13 @@ const MeasurementFormScreen: React.FC = () => {
           label: autoLabel,
         });
         allowLeave();
-        Alert.alert('Saved', 'The measurements are updated.', [
-          { text: 'OK', onPress: () => navigation.goBack() },
-        ]);
+        navigation.goBack();
+        showSuccessMoment({
+          kind: 'measurements_saved',
+          seed: existingRecord.id,
+          context: { customerName: customer?.name },
+          actions: [{ label: 'Done', icon: 'checkmark', primary: true, onPress: () => {} }],
+        });
       } else {
         await addMeasurement({
           customerId,
@@ -180,9 +185,13 @@ const MeasurementFormScreen: React.FC = () => {
           label: autoLabel,
         });
         allowLeave();
-        Alert.alert('Saved', 'The measurements are saved.', [
-          { text: 'OK', onPress: () => navigation.goBack() },
-        ]);
+        navigation.goBack();
+        showSuccessMoment({
+          kind: 'measurements_saved',
+          seed: `${customerId}:${autoLabel}`,
+          context: { customerName: customer?.name },
+          actions: [{ label: 'Done', icon: 'checkmark', primary: true, onPress: () => {} }],
+        });
       }
     } catch (error) {
       Alert.alert('Error', 'Could not save measurements. Please try again.');
@@ -267,23 +276,32 @@ const MeasurementFormScreen: React.FC = () => {
             </CollapsibleSection>
           )}
 
-          {/* ─── Template Selector ─── */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>What are we measuring for?</Text>
-            <View style={styles.templateWrap}>
-              {TEMPLATES.map((t) => (
-                <Chip
-                  key={t}
-                  label={TEMPLATE_LABELS[t]}
-                  selected={template === t}
-                  onPress={() => {
-                    setTemplate(t);
-                    if (!isEditing) setData({});
-                  }}
-                />
-              ))}
+          {/* ─── Template: derived from the job garment, or chosen standalone ─── */}
+          {derivedTemplate && !isEditing ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>
+                {jobGarment} measurements — template loaded from the job
+              </Text>
             </View>
-          </View>
+          ) : (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>What are we measuring for?</Text>
+              <View style={styles.templateWrap}>
+                {TEMPLATES.map((t) => (
+                  <Chip
+                    key={t}
+                    label={TEMPLATE_LABELS[t]}
+                    selected={template === t}
+                    onPress={() => {
+                      setTemplate(t);
+                      // Merge, never wipe typed values.
+                      setData((prev) => mergeMeasurementData(prev, {}));
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
 
           {/* ─── Measurement Fields ─── */}
           <View style={styles.section}>

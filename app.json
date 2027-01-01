@@ -2,7 +2,7 @@
   "expo": {
     "name": "TailorBook",
     "slug": "tailorbook",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -21,7 +21,7 @@
         "backgroundColor": "#4B3FA0"
       },
       "package": "com.tailorbook.app",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -69,6 +69,7 @@
       "eas": {
         "projectId": "8c8e886b-e461-43e8-a4c8-83cae3e35eb8"
       }
-    }
+    },
+    "scheme": "tailorbook"
   }
 }

@@ -18,7 +18,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Image,
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
+  Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -31,6 +31,9 @@ import { useStore } from '../../context/store';
 import { SparkleIcon, SvgIcon, OutfitIcon } from '../../components/common/Icons';
 import { ScreenHeader, OptionsSheet, OptionAction } from '../../components/common/OptionsMenu';
 import { BottomSheet } from '../../components/common/BottomSheet';
+import { FadeSlideIn, PressableScale, TypingDots } from '../../components/common/motion';
+import { showSuccessMoment } from '../../components/success/SuccessMoment';
+import { Motion } from '../../constants/theme';
 import * as db from '../../utils/database';
 import { generateId } from '../../utils/helpers';
 import { persistPhoto } from '../../utils/photoStorage';
@@ -572,12 +575,36 @@ const TailorStudioScreen: React.FC = () => {
       } else {
         await appendMessage('ai', 'text', 'Approved. Use the options on the sample to save it to a job whenever you are ready.');
       }
+      showSuccessMoment({
+        kind: 'design_approved',
+        seed: activeConcept.id,
+        context: {
+          customerName: customer?.name ?? job?.customerName,
+          garment: activeConcept.outfitType ?? briefState.brief.outfitType,
+        },
+        actions: [
+          ...(jobId
+            ? [{
+                label: 'View job',
+                icon: 'briefcase-outline',
+                primary: true,
+                onPress: () => navigation.navigate('JobDetail', { jobId }),
+              }]
+            : []),
+          {
+            label: 'Keep designing',
+            icon: 'sparkles-outline',
+            primary: !jobId,
+            onPress: () => {},
+          },
+        ],
+      });
     } catch {
       Alert.alert('Could not approve', 'Something went wrong saving the approval. Please try again.');
     } finally {
       setActionBusy(null);
     }
-  }, [activeConcept, selectedImage, actionBusy, patchConcept, jobId, appendMessage]);
+  }, [activeConcept, selectedImage, actionBusy, patchConcept, jobId, appendMessage, briefState, customer, job, navigation]);
 
   const handleShare = useCallback(async () => {
     if (!activeConcept || !selectedImage || actionBusy) return;
@@ -896,11 +923,12 @@ const TailorStudioScreen: React.FC = () => {
         {concept ? (
           <>
             <View style={styles.sampleGrid}>
-              {concept.images.map((image) => {
+              {concept.images.map((image, imageIndex) => {
                 const isSelected = selected?.conceptId === concept.id && selected?.imageId === image.id;
+                const fresh = Date.now() - Date.parse(message.createdAt) < 4000;
                 return (
+                  <FadeSlideIn key={image.id} index={imageIndex} distance={10} animate={fresh} style={{ flexBasis: '48%', flexGrow: 1 }}>
                   <TouchableOpacity
-                    key={image.id}
                     style={[styles.sampleTile, isSelected && styles.sampleTileSelected]}
                     activeOpacity={Opacity.pressed}
                     accessibilityRole="button"
@@ -926,6 +954,7 @@ const TailorStudioScreen: React.FC = () => {
                       </View>
                     ) : null}
                   </TouchableOpacity>
+                  </FadeSlideIn>
                 );
               })}
             </View>
@@ -959,9 +988,10 @@ const TailorStudioScreen: React.FC = () => {
   };
 
   const renderMessage = (message: StudioChatMessageRecord) => {
+    const fresh = Date.now() - Date.parse(message.createdAt) < 4000;
     if (message.role === 'tailor') {
       return (
-        <View key={message.id} style={styles.tailorRow}>
+        <FadeSlideIn key={message.id} index={0} distance={Motion.bubbleDistance} animate={fresh} style={styles.tailorRow}>
           <View style={styles.tailorBubble}>
             {message.kind === 'photo' && message.imageUri ? (
               <Image source={{ uri: message.imageUri }} style={styles.photoThumb} resizeMode="cover" />
@@ -972,11 +1002,11 @@ const TailorStudioScreen: React.FC = () => {
             <Text style={styles.timeText}>{timeLabel(message.createdAt)}</Text>
             <SvgIcon name="checkmark-done" size={14} color={colors.primary} />
           </View>
-        </View>
+        </FadeSlideIn>
       );
     }
     return (
-      <View key={message.id} style={styles.aiRow}>
+      <FadeSlideIn key={message.id} index={0} distance={Motion.bubbleDistance} animate={fresh} style={styles.aiRow}>
         <View style={styles.aiAvatar}>
           <SparkleIcon size={18} color={colors.onPrimary} />
         </View>
@@ -1030,7 +1060,7 @@ const TailorStudioScreen: React.FC = () => {
           )}
           <Text style={styles.timeText}>AI Studio · {timeLabel(message.createdAt)}</Text>
         </View>
-      </View>
+      </FadeSlideIn>
     );
   };
 
@@ -1079,7 +1109,7 @@ const TailorStudioScreen: React.FC = () => {
                 <SparkleIcon size={18} color={colors.onPrimary} />
               </View>
               <View style={[styles.aiBubble, styles.typingBubble]}>
-                <ActivityIndicator size="small" color={colors.primary} />
+                <TypingDots />
                 <Text style={styles.typingText}>
                   {busy === 'generating' ? 'Making your samples…' : 'Studio is thinking…'}
                 </Text>
@@ -1132,13 +1162,11 @@ const TailorStudioScreen: React.FC = () => {
             {collageOptions.map((option) => {
               const isTapped = lastTapped === option.id;
               return (
-                <TouchableOpacity
+                <PressableScale
                   key={option.id}
                   style={[styles.optionPill, isTapped && styles.optionPillSelected]}
                   onPress={() => handleOptionTap(option)}
                   disabled={!!busy}
-                  activeOpacity={Opacity.pressed}
-                  accessibilityRole="button"
                   accessibilityLabel={option.label}
                   accessibilityState={{ selected: isTapped, disabled: !!busy }}
                 >
@@ -1152,7 +1180,7 @@ const TailorStudioScreen: React.FC = () => {
                   <Text style={[styles.optionPillText, isTapped && styles.optionPillTextSelected]}>
                     {option.label}
                   </Text>
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
           </ScrollView>
@@ -1405,7 +1433,7 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
       flexDirection: 'row', flexWrap: 'wrap', gap: CardLayout.gap, marginTop: Spacing.md,
     },
     sampleTile: {
-      flexBasis: '48%', flexGrow: 1, aspectRatio: CardLayout.mediaAspectRatio,
+      flex: 1, aspectRatio: CardLayout.mediaAspectRatio,
       borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: colors.primaryFaint,
       borderWidth: 2, borderColor: 'transparent',
     },

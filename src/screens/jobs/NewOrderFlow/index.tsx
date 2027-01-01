@@ -21,6 +21,10 @@ import StepMeasurements from './StepMeasurements';
 import StepDelivery from './StepDelivery';
 import StepPayment from './StepPayment';
 import StepReview from './StepReview';
+import { Linking } from 'react-native';
+import { showSuccessMoment } from '../../../components/success/SuccessMoment';
+import { buildWhatsAppUrl } from '../../../utils/whatsapp';
+import { formatDeliveryDate } from '../../../utils/helpers';
 
 // ─── Flow State ───────────────────────────────────────────────────────────────
 
@@ -49,22 +53,24 @@ export interface OrderDraft {
   draftMeasurement: DraftMeasurement | null;
 }
 
-const STEPS = ['Customer', 'Garment', 'Photos', 'Measurements', 'Delivery', 'Payment', 'Review'];
+const STEPS = ['Customer', 'Garment', 'Measurements', 'Photos', 'Delivery', 'Payment', 'Review'];
 
 // ─── NewOrderFlow ─────────────────────────────────────────────────────────────
 
 const NewOrderFlow: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { settings } = useStore();
+  const { settings, getCustomer } = useStore();
   const { colors: Colors } = useTheme();
 
-  const initialStep = route.params?.step ?? 0;
   const prefilledCustomerId = route.params?.customerId;
+  // Customer already known (opened from their profile): start at Garment.
+  const initialStep = route.params?.step ?? (prefilledCustomerId ? 1 : 0);
+  const [returnToReview, setReturnToReview] = useState(false);
 
   const [step, setStep] = useState(initialStep);
   const [draft, setDraft] = useState<OrderDraft>(() => ({
-    customer: null,
+    customer: prefilledCustomerId ? getCustomer(prefilledCustomerId) ?? null : null,
     isNewCustomer: false,
     newCustomerName: '',
     newCustomerPhone: '',
@@ -133,7 +139,17 @@ const NewOrderFlow: React.FC = () => {
   };
 
   const goNext = () => {
-    if (step < STEPS.length - 1) setStep((s: number) => s + 1);
+    if (returnToReview && step < STEPS.length - 1) {
+      setReturnToReview(false);
+      setStep(STEPS.length - 1);
+    } else if (step < STEPS.length - 1) {
+      setStep((s: number) => s + 1);
+    }
+  };
+
+  const editStep = (target: number) => {
+    setReturnToReview(true);
+    setStep(target);
   };
 
   const goBack = () => {
@@ -161,11 +177,11 @@ const NewOrderFlow: React.FC = () => {
         );
       case 2:
         return (
-          <StepPhotos draft={draft} onChange={updateDraft} onNext={goNext} />
+          <StepMeasurements draft={draft} onChange={updateDraft} onNext={goNext} />
         );
       case 3:
         return (
-          <StepMeasurements draft={draft} onChange={updateDraft} onNext={goNext} />
+          <StepPhotos draft={draft} onChange={updateDraft} onNext={goNext} />
         );
       case 4:
         return (
@@ -180,7 +196,8 @@ const NewOrderFlow: React.FC = () => {
           <StepReview
             draft={draft}
             onChange={updateDraft}
-            onDone={(jobId) => {
+            onEditStep={editStep}
+            onDone={(job) => {
               allowLeave();
               navigation.reset({
                 index: 0,
@@ -190,9 +207,55 @@ const NewOrderFlow: React.FC = () => {
                     state: {
                       routes: [
                         { name: 'JobList' },
-                        { name: 'JobDetail', params: { jobId } },
+                        { name: 'JobDetail', params: { jobId: job.id } },
                       ],
                     },
+                  },
+                ],
+              });
+              showSuccessMoment({
+                kind: 'job_created',
+                seed: job.id,
+                context: {
+                  customerName: job.customerName,
+                  garment: job.outfitType,
+                  deliveryLabel: formatDeliveryDate(job.deliveryDate),
+                },
+                actions: [
+                  {
+                    label: 'View job',
+                    icon: 'briefcase-outline',
+                    primary: true,
+                    onPress: () =>
+                      navigation.navigate('JobsStack', {
+                        screen: 'JobDetail',
+                        params: { jobId: job.id },
+                      }),
+                  },
+                  {
+                    label: 'AI Studio',
+                    icon: 'sparkles-outline',
+                    onPress: () =>
+                      navigation.navigate('JobsStack', {
+                        screen: 'TailorStudioScreen',
+                        params: { jobId: job.id },
+                      }),
+                  },
+                  ...(job.customerPhone
+                    ? [{
+                        label: 'WhatsApp',
+                        icon: 'logo-whatsapp',
+                        onPress: () =>
+                          Linking.openURL(
+                            buildWhatsAppUrl(job.customerPhone!, 'job_created', job)
+                          ).catch(() => {}),
+                      }]
+                    : []),
+                  {
+                    label: 'Create another',
+                    icon: 'add-outline',
+                    onPress: () =>
+                      navigation.navigate('JobsStack', { screen: 'NewOrderFlow' }),
                   },
                 ],
               });
@@ -210,7 +273,7 @@ const NewOrderFlow: React.FC = () => {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={goBack}
-          accessibilityLabel={step === 0 ? 'Leave new order' : 'Back to previous step'}
+          accessibilityLabel={step === 0 ? 'Leave new job' : 'Back to previous step'}
           style={styles.backBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
@@ -218,19 +281,19 @@ const NewOrderFlow: React.FC = () => {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle} accessibilityRole="header">New order</Text>
+          <Text style={styles.headerTitle} accessibilityRole="header">New job</Text>
           <Text style={styles.headerStep}>
             Step {step + 1} of {STEPS.length} · {STEPS[step]}
           </Text>
         </View>
 
         <OptionsMenu
-          title="New order"
-          accessibilityLabel="More options for new order"
+          title="New job"
+          accessibilityLabel="More options for new job"
           style={{ marginRight: -Spacing.sm, marginTop: 2 }}
           actions={[
             ...(step > 0 ? [{ label: 'Back to previous step', icon: 'chevron-back', onPress: goBack }] : []),
-            { label: 'Leave this order', hint: 'Anything typed will be checked before leaving', icon: 'close', destructive: true, onPress: () => navigation.goBack() },
+            { label: 'Leave this job', hint: 'Anything typed will be checked before leaving', icon: 'close', destructive: true, onPress: () => navigation.goBack() },
           ]}
         />
       </View>

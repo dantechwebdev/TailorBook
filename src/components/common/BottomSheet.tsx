@@ -21,6 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { Spacing, Radius, Motion } from '../../constants/theme';
+import { useReducedMotion } from '../../utils/animations';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -38,6 +39,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   maxHeightRatio = 0.85,
 }) => {
   const { colors, shadow } = useTheme();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
@@ -56,7 +58,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           onCloseRef.current();
         } else {
           Animated.spring(translateY, {
-            toValue: 0, useNativeDriver: true, tension: 65, friction: 11,
+            toValue: 0, useNativeDriver: true, ...Motion.spring,
           }).start();
         }
       },
@@ -69,9 +71,14 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   useEffect(() => {
     if (visible) {
       setMounted(true);
+      if (reducedMotion) {
+        translateY.setValue(0);
+        Animated.timing(overlayOpacity, { toValue: 1, duration: Motion.duration.fast, useNativeDriver: true }).start();
+        return;
+      }
       Animated.parallel([
         Animated.timing(overlayOpacity, { toValue: 1, duration: Motion.duration.fast, useNativeDriver: true }),
-        Animated.spring(translateY, { toValue: 0, useNativeDriver: true, tension: 65, friction: 11 }),
+        Animated.spring(translateY, { toValue: 0, useNativeDriver: true, ...Motion.spring }),
       ]).start();
     } else {
       Animated.parallel([
@@ -79,7 +86,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         Animated.timing(translateY, { toValue: SCREEN_HEIGHT, duration: Motion.duration.base, useNativeDriver: true }),
       ]).start(() => setMounted(false));
     }
-  }, [visible]);
+  }, [visible, reducedMotion]);
 
   if (!mounted) return null;
 

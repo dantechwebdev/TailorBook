@@ -18,6 +18,7 @@ import { BackIcon, CustomersIcon } from '../../components/common/Icons';
 import { InputField, Avatar } from '../../components/common/UI';
 import { ScreenHeader, PrimaryBar } from '../../components/common/OptionsMenu';
 import ContactPickerButton from '../../components/common/ContactPickerButton';
+import { showSuccessMoment } from '../../components/success/SuccessMoment';
 import { isValidName, isValidPhone, getAvatarColor } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -91,23 +92,27 @@ const CustomerCreateScreen: React.FC = () => {
       });
 
       allowLeave();
-      // Prompt to create a job for this customer
-      Alert.alert(
-        `${name.trim()} added!`,
-        'Start an order for them now?',
-        [
+      navigation.navigate('CustomerDetail', { customerId: customer.id });
+      showSuccessMoment({
+        kind: 'customer_added',
+        seed: customer.id,
+        context: { customerName: customer.name },
+        actions: [
           {
-            text: 'Not now',
-            style: 'cancel',
-            onPress: () => navigation.navigate('CustomerDetail', { customerId: customer.id }),
-          },
-          {
-            text: 'New order',
+            label: 'New job',
+            icon: 'briefcase-outline',
+            primary: true,
             onPress: () =>
               navigation.navigate('NewOrderFlow', { customerId: customer.id }),
           },
-        ]
-      );
+          {
+            label: 'View customer',
+            icon: 'person-outline',
+            onPress: () =>
+              navigation.navigate('CustomerDetail', { customerId: customer.id }),
+          },
+        ],
+      });
     } catch (error) {
       Alert.alert('Error', 'Could not save customer. Please try again.');
     } finally {

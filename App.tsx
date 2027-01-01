@@ -8,6 +8,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingFlow from './src/screens/onboarding/OnboardingFlow';
+import { AppUpdatePrompt } from './src/components/appupdate/AppUpdatePrompt';
+import { SuccessMomentHost } from './src/components/success/SuccessMoment';
 import { useStore } from './src/context/store';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { ToastProvider } from './src/components/common/Toast';
@@ -202,6 +204,7 @@ function AppContent() {
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {statusBar}
         <OnboardingFlow onComplete={() => {}} />
+        <AppUpdatePrompt allowOptional={false} />
       </View>
     );
   }
@@ -226,6 +229,8 @@ function AppContent() {
       <NavigationContainer ref={navigationRef} onReady={handleNavigationReady} theme={navigationTheme}>
         <AppNavigator />
       </NavigationContainer>
+      <AppUpdatePrompt allowOptional />
+      <SuccessMomentHost />
     </View>
   );
 }

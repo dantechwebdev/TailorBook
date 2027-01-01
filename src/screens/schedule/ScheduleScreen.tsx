@@ -184,7 +184,7 @@ const ScheduleScreen: React.FC = () => {
           style={{ marginRight: -Spacing.sm, marginTop: 2 }}
           actions={[
             ...(selectedDay ? [{ label: 'Show all days', icon: 'calendar-outline', onPress: () => setSelectedDay(null) }] : []),
-            { label: 'New order', icon: 'add-outline', onPress: () => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: {} }) },
+            { label: 'New job', icon: 'add-outline', onPress: () => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: {} }) },
             { label: 'AI Studio', icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen') },
           ]}
         />
@@ -214,8 +214,8 @@ const ScheduleScreen: React.FC = () => {
         <EmptyState
           icon={<ClockIcon size={32} color={C.primary} />}
           title="All clear"
-          subtitle="No active jobs scheduled. Create a new order to get started."
-          action={{ label: 'New order', onPress: () => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: {} }) }}
+          subtitle="No active jobs scheduled. Create a new job to get started."
+          action={{ label: 'New job', onPress: () => navigation.navigate('JobsStack', { screen: 'NewOrderFlow', params: {} }) }}
         />
       ) : (
         <SectionList

@@ -31,6 +31,7 @@ import {
   useEntrance, useSpringScale, useBellShake, useFloatLoop, useShimmerPress, useFadeIn,
 } from '../../utils/animations';
 import { businessInsightService } from '../../services/ai/BusinessInsightService';
+import { CountUpText } from '../../components/common/motion';
 
 const CARD_WIDTH = Dimensions.get('window').width * 0.68;
 const CARD_HEIGHT = CARD_WIDTH * 1.2;
@@ -576,6 +577,8 @@ const HomeScreen: React.FC = () => {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={Colors.primary}
+            colors={[Colors.primary]}
+            progressBackgroundColor={Colors.surface}
           />
         }
       >
@@ -630,23 +633,31 @@ const HomeScreen: React.FC = () => {
             accessibilityLabel={`This week: ${formatNaira(weekSnapshot.totalRevenue)} in revenue, ${overdueJobs.length} overdue, ${dueToday.length} due today`}
           >
             <View style={styles.snapshotStat}>
-              <Text style={styles.snapshotValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatNaira(weekSnapshot.totalRevenue)}
-              </Text>
+              <CountUpText
+                value={weekSnapshot.totalRevenue}
+                prefix="₦"
+                style={styles.snapshotValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              />
               <Text style={styles.snapshotLabel} numberOfLines={1}>This week</Text>
             </View>
             <View style={styles.snapshotDivider} />
             <View style={styles.snapshotStat}>
-              <Text style={[styles.snapshotValue, overdueJobs.length > 0 && { color: Colors.overdue }]} numberOfLines={1}>
-                {overdueJobs.length}
-              </Text>
+              <CountUpText
+                value={overdueJobs.length}
+                style={[styles.snapshotValue, overdueJobs.length > 0 && { color: Colors.overdue }]}
+                numberOfLines={1}
+              />
               <Text style={styles.snapshotLabel} numberOfLines={1}>Overdue</Text>
             </View>
             <View style={styles.snapshotDivider} />
             <View style={styles.snapshotStat}>
-              <Text style={[styles.snapshotValue, dueToday.length > 0 && { color: Colors.primary }]} numberOfLines={1}>
-                {dueToday.length}
-              </Text>
+              <CountUpText
+                value={dueToday.length}
+                style={[styles.snapshotValue, dueToday.length > 0 && { color: Colors.primary }]}
+                numberOfLines={1}
+              />
               <Text style={styles.snapshotLabel} numberOfLines={1}>Due today</Text>
             </View>
           </TouchableOpacity>
@@ -828,11 +839,11 @@ const HomeScreen: React.FC = () => {
           onPress={startNewOrder}
           activeOpacity={0.88}
           style={styles.fab}
-          accessibilityLabel="New order"
+          accessibilityLabel="New job"
           accessibilityRole="button"
         >
           <SvgIcon name="add-outline" size={22} color={Colors.onPrimary} />
-          <Text style={styles.fabLabel}>New order</Text>
+          <Text style={styles.fabLabel}>New job</Text>
         </TouchableOpacity>
       </Animated.View>
 
@@ -990,7 +1001,7 @@ const EmptyTaskCard: React.FC<{ Colors: any; styles: any; onNewOrder: () => void
       </Animated.View>
       <Text style={styles.emptyTaskTitle}>Nothing urgent today</Text>
       <Text style={styles.emptyTaskSubtext}>
-        All jobs are on track. Start a new order when ready.
+        All jobs are on track. Start a new job when ready.
       </Text>
     </View>
   );

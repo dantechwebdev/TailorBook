@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { SvgIcon } from '../../../components/common/Icons';
 import {
   View,
@@ -13,6 +13,7 @@ import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/th
 import { useTheme } from '../../../context/ThemeContext';
 import { DeliveryType } from '../../../types';
 import { OrderDraft } from './index';
+import { defaultDeliveryDays } from '../../../utils/garmentLogic';
 import { addDays, format, parse, isValid } from 'date-fns';
 
 interface Props {
@@ -235,6 +236,16 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
   }), [Colors, shadow]);
 
   const selectedDate = draft.deliveryDate;
+
+  // Garment-aware default: a Trouser and a full Agbada do not take the
+  // same time. Pre-select once; the tailor can tap another preset.
+  useEffect(() => {
+    if (!draft.deliveryDate) {
+      const days = defaultDeliveryDays(draft.outfitType);
+      onChange({ deliveryDate: format(addDays(new Date(), days), 'yyyy-MM-dd') });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const deliveryType = draft.deliveryType;
 
   const canProceed = !!selectedDate && (deliveryType === 'pickup' || address.trim().length > 2);
@@ -275,7 +286,11 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       {/* ─── Delivery Date ─────────────────────────────────────────────────── */}
       <View style={styles.promptBlock}>
         <Text style={styles.question}>When is it due?</Text>
-        <Text style={styles.subtitle}>Pick a preset or enter a custom date</Text>
+        <Text style={styles.subtitle}>
+          {draft.outfitType
+            ? `Usual time for ${draft.outfitType} is pre-selected — tap to change`
+            : 'Pick a preset or enter a custom date'}
+        </Text>
       </View>
 
       {/* Quick presets */}

@@ -254,7 +254,7 @@ function parseCounter(value) {
  * exactly once here and never stored. Throws DeviceAuthError with
  * 400 validation / 401 unauthorized (revoked) / 429 rate_limited.
  */
-export async function registerDevice({ env, body, ip, now = new Date() }) {
+export async function registerDevice({ env, body, ip, now = new Date(), accountId = null }) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw validationError('Request body must be a JSON object.');
   }
@@ -308,6 +308,10 @@ export async function registerDevice({ env, body, ip, now = new Date() }) {
     appVersion,
     revoked: false,
   };
+  // Cloud account link (nullable): set when registration carries a valid
+  // account access token, preserved across pass rotation otherwise.
+  const linkedAccountId = accountId || existing?.accountId || null;
+  if (linkedAccountId) record.accountId = linkedAccountId;
   // No TTL: the device record is the pass credential, kept until revoked
   // or rotated. Writing it replaces any previous hash, so the old pass
   // stops working.
@@ -319,6 +323,7 @@ export async function registerDevice({ env, body, ip, now = new Date() }) {
     tailorId: tailorIdForDevice(deviceId),
     rotated: Boolean(existing?.passHash),
     createdAt: record.createdAt,
+    accountId: linkedAccountId,
   };
 }
 
@@ -346,5 +351,28 @@ export async function authenticateDevice(request, env) {
     deviceId: parsed.deviceId,
     tailorId: tailorIdForDevice(parsed.deviceId),
     authType: 'device',
+    accountId: record.accountId || null,
+  };
+}
+
+/**
+ * Verify a device pass presented in a request body (account link flow),
+ * where the Authorization header already carries the account token.
+ * Returns { deviceId, tailorId, accountId } or null.
+ */
+export async function verifyDevicePass(env, pass) {
+  if (typeof pass !== 'string') return null;
+  const presented = pass.trim();
+  const parsed = parseDevicePass(presented);
+  if (!parsed) return null;
+  const record = await readDeviceRecord(env, parsed.deviceId);
+  if (!record?.passHash) return null;
+  if (isDeviceRevoked(env, parsed.deviceId, record)) return null;
+  const presentedHash = await hashPass(presented);
+  if (!timingSafeEqual(presentedHash, record.passHash)) return null;
+  return {
+    deviceId: parsed.deviceId,
+    tailorId: tailorIdForDevice(parsed.deviceId),
+    accountId: record.accountId || null,
   };
 }

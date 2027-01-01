@@ -37,3 +37,26 @@ database_id = "1eb9d99a-a6b3-4dc8-9b65-f29d9375870f"
 
 # Admin gallery token is a secret, not a var:
 #   npx wrangler secret put ADMIN_TOKEN
+
+# --- Cloud accounts + sync + owner console (Phase A) ---------------------
+# By default cloud tables live in the existing gallery D1 above (binding
+# DB; schema in migrations/0002_cloud.sql is additive and also applied
+# idempotently by the Worker on first cloud request). To split cloud data
+# into its own database later, create one and uncomment:
+#   npx wrangler d1 create tailorbook-cloud
+# [[d1_databases]]
+# binding = "CLOUD_DB"
+# database_name = "tailorbook-cloud"
+# database_id = "<id from the create command>"
+# When CLOUD_DB is bound the Worker prefers it automatically. Note: moving
+# to a fresh CLOUD_DB after accounts exist requires a data copy first.
+#
+# Secrets (dashboard: Workers & Pages -> tailorbook-studio -> Settings ->
+# Variables and Secrets -> Add -> type Secret, NOT plain text -> Deploy;
+# or `npx wrangler secret put <NAME>`). Full clicks: docs/cloud-setup.md
+#   AUTH_SECRET       required for accounts; >=32 random chars, never in chat/git
+#   GOOGLE_CLIENT_ID  Google sign-in audience(s), comma-separated
+#   RESEND_API_KEY    verification-code email sending
+# Plain vars (optional): EMAIL_FROM (verified-domain sender),
+# PBKDF2_ITERATIONS (default 600000). AUTH_TEST_MODE must NEVER be set in
+# production (it returns verification codes in API responses for tests).

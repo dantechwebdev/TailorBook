@@ -13,6 +13,7 @@ import {
   NotepadIcon, CheckIcon, SvgIcon,
 } from '../../components/common/Icons';
 import { ScreenHeader, OptionsMenu, OptionsSheet } from '../../components/common/OptionsMenu';
+import { showSuccessMoment } from '../../components/success/SuccessMoment';
 import { ScratchNote } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import RichEditor, { RichEditorHandle, EditorState } from './RichEditor';
@@ -250,6 +251,21 @@ const ScratchPadScreen: React.FC = () => {
         });
       } else {
         await Share.share({ message: `${name}\n\n${plain}` });
+      }
+      if (noteType === 'invoice') {
+        showSuccessMoment({
+          kind: 'invoice_sent',
+          seed: `${name}:${Date.now()}`,
+          context: {},
+          actions: [
+            {
+              label: 'Back to notes',
+              icon: 'document-text-outline',
+              primary: true,
+              onPress: () => {},
+            },
+          ],
+        });
       }
     } catch {
       Alert.alert('Could not make the PDF', 'Please try again in a moment.');

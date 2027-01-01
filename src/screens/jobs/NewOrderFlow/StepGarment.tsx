@@ -57,6 +57,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
   const { colors: Colors, shadow, isDark } = useTheme();
   const [style, setStyle] = useState(draft.style);
   const [fabric, setFabric] = useState(draft.fabric);
+  const [notes, setNotes] = useState(draft.notes);
 
   const isInitiallyCustom =
     draft.outfitType !== '' && !KNOWN_TYPES.includes(draft.outfitType as OutfitType);
@@ -226,7 +227,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
   };
 
   const handleNext = () => {
-    onChange({ style: style.trim(), fabric: fabric.trim() });
+    onChange({ style: style.trim(), fabric: fabric.trim(), notes: notes.trim() });
     onNext();
   };
 
@@ -331,6 +332,20 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
             placeholderTextColor={Colors.textTertiary}
             value={fabric}
             onChangeText={setFabric}
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Text style={styles.inputLabel}>Job notes</Text>
+          <TextInput
+          keyboardAppearance={isDark ? 'dark' : 'light'}
+          selectionColor={Colors.primary}
+            style={styles.input}
+            placeholder="Colour, special instructions, anything to remember..."
+            placeholderTextColor={Colors.textTertiary}
+            value={notes}
+            onChangeText={setNotes}
+            multiline
           />
         </View>
       </View>

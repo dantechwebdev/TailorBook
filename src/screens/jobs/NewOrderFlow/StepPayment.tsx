@@ -13,6 +13,8 @@ import { Typography, Spacing, Radius, ScreenLayout } from '../../../constants/th
 import { computeBalance } from '../../../utils/money';
 import { useTheme } from '../../../context/ThemeContext';
 import { OrderDraft } from './index';
+import { useStore } from '../../../context/store';
+import { suggestedPrices, medianPriceForGarment } from '../../../utils/garmentLogic';
 
 interface Props {
   draft: OrderDraft;
@@ -20,7 +22,6 @@ interface Props {
   onNext: () => void;
 }
 
-const QUICK_PRICES = [15000, 25000, 35000, 50000, 75000, 100000];
 const DEPOSIT_PCTS = [
   { label: '50%', pct: 0.5 },
   { label: '30%', pct: 0.3 },
@@ -34,9 +35,11 @@ function formatNaira(n: number): string {
 
 const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
   const { colors: Colors, shadow, isDark } = useTheme();
+  const { jobs } = useStore();
+  const quickPrices = suggestedPrices(jobs, draft.outfitType);
+  const garmentMedian = medianPriceForGarment(jobs, draft.outfitType);
   const [priceStr, setPriceStr] = useState(draft.price || '');
   const [depositStr, setDepositStr] = useState(draft.deposit || '');
-  const [notes, setNotes] = useState(draft.notes || '');
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
@@ -188,15 +191,6 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       fontWeight: Typography.extrabold,
     },
 
-    notesInput: {
-      minHeight: 80,
-      textAlignVertical: 'top',
-      paddingTop: Spacing.md,
-      fontSize: Typography.base,
-      color: Colors.textPrimary,
-      paddingVertical: Spacing.md,
-      flex: undefined,
-    },
 
     footer: { paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.md, paddingBottom: Spacing.lg },
     nextBtn: {
@@ -224,7 +218,6 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
     onChange({
       price: priceStr,
       deposit: depositStr,
-      notes: notes.trim(),
     });
     onNext();
   };
@@ -242,12 +235,16 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
       >
         <View style={styles.promptBlock}>
           <Text style={styles.question}>Set the price</Text>
-          <Text style={styles.subtitle}>How much does this order cost?</Text>
+          <Text style={styles.subtitle}>
+          {garmentMedian
+            ? `Your usual ${draft.outfitType} price is around ${formatNaira(garmentMedian)}`
+            : `How much does this ${draft.outfitType || 'job'} cost?`}
+        </Text>
         </View>
 
         {/* ─── Quick Price Chips ─── */}
         <View style={styles.chipsWrap}>
-          {QUICK_PRICES.map((p) => (
+          {quickPrices.map((p) => (
             <TouchableOpacity
               key={p}
               onPress={() => setPriceStr(String(p))}
@@ -355,22 +352,6 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
           </>
         )}
 
-        {/* ─── Notes ─── */}
-        <View style={styles.inputGroup}>
-          <Text style={styles.inputLabel}>Order notes (optional)</Text>
-          <TextInput
-          keyboardAppearance={isDark ? 'dark' : 'light'}
-          selectionColor={Colors.primary}
-            style={[styles.nairaInput, styles.notesInput]}
-            placeholder="Any special instructions, color, style notes..."
-            placeholderTextColor={Colors.textTertiary}
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            numberOfLines={3}
-          />
-        </View>
-
         {/* ─── Footer ─── */}
         <View style={styles.footer}>
           <TouchableOpacity
@@ -378,7 +359,7 @@ const StepPayment: React.FC<Props> = ({ draft, onChange, onNext }) => {
             disabled={!canProceed}
             style={[styles.nextBtn, !canProceed && styles.nextBtnDisabled]}
           >
-            <Text style={styles.nextBtnText}>Review order</Text>
+            <Text style={styles.nextBtnText}>Review job</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

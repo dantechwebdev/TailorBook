@@ -101,11 +101,10 @@ test('GET /health returns ok, service and model without auth', async () => {
   const res = await worker.fetch(request('/health'), makeEnv());
   assert.equal(res.status, 200);
   const json = await res.json();
-  assert.deepEqual(json, {
-    ok: true,
-    service: 'tailorbook-studio',
-    model: MODEL_ID,
-  });
+  assert.equal(json.ok, true);
+  assert.equal(json.service, 'tailorbook-studio');
+  assert.equal(json.model, MODEL_ID);
+  assert.equal(typeof json.cloud.dbBound, 'boolean'); // presence only, no secrets
   assert.equal(MODEL_ID, '@cf/black-forest-labs/flux-2-klein-4b');
 });
 
