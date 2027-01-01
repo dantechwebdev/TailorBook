@@ -25,19 +25,19 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will I get reminders about delivery dates?',
-    a: 'Yes. TailorBook alerts you to start and complete pending jobs, at the rhythm you choose in Account, then Notifications. Alerts stop when a job is ready or delivered. You can also set a different rhythm for one job from its options menu.',
+    a: 'Yes. When you set up a job, pick how often TailorBook should remind you about that job. Alerts stop when the job is ready or delivered. Change one job later from its options menu.',
   },
   {
     q: 'How often will TailorBook alert me?',
-    a: 'Every morning by default. In Account, then Notifications, pick your rhythm: twice a day, every few hours, every 30 minutes, or every few days. Near delivery day alerts step up on their own, so an urgent job nags more than a fresh one. Choose Off if you want no regular alerts.',
+    a: 'Each job has its own rhythm, chosen when you set it up — every 30 minutes for an urgent job, every morning for a relaxed one, or your own custom gap. Your usual rhythm in Account, then Notifications, is pre-filled for new jobs. Near delivery day alerts step up on their own.',
   },
   {
     q: 'What are quiet hours?',
     a: 'Hours when TailorBook stays silent, like 9pm to 7am, so reminders never wake you. Pick your quiet hours in Account, then Notifications, or choose None to hear alerts at any hour.',
   },
   {
-    q: 'What does "One alert for all pending jobs" do?',
-    a: 'On: one alert listing today\'s pending jobs in delivery order, so you can arrange your work. Off: one alert per job. Find the switch in Account, then Notifications.',
+    q: 'Why did one alert list several jobs?',
+    a: 'Jobs due an alert at the same time arrive together as one notification — "3 jobs need you". Expand it to see each job, in delivery order. Tap it to open your Alerts.',
   },
   {
     q: 'Reminders are late or not arriving. What do I check?',

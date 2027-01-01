@@ -25,6 +25,10 @@ import { Linking } from 'react-native';
 import { showSuccessMoment } from '../../../components/success/SuccessMoment';
 import { buildWhatsAppUrl } from '../../../utils/whatsapp';
 import { formatDeliveryDate } from '../../../utils/helpers';
+import {
+  ReminderFrequency,
+  parseReminderPrefs,
+} from '../../../utils/notifications/reminderLogic';
 
 // ─── Flow State ───────────────────────────────────────────────────────────────
 
@@ -51,6 +55,8 @@ export interface OrderDraft {
   notes: string;
   measurementId: string;
   draftMeasurement: DraftMeasurement | null;
+  /** Per-job alert rhythm, chosen at setup, pre-filled with the usual. */
+  reminderFrequency: ReminderFrequency;
 }
 
 const STEPS = ['Customer', 'Garment', 'Measurements', 'Photos', 'Delivery', 'Payment', 'Review'];
@@ -86,6 +92,12 @@ const NewOrderFlow: React.FC = () => {
     notes: '',
     measurementId: '',
     draftMeasurement: null,
+    reminderFrequency: (() => {
+      const prefs = parseReminderPrefs(settings as unknown as Record<string, unknown>);
+      return prefs.frequency === 'custom'
+        ? (`every_${prefs.intervalMinutes}m` as ReminderFrequency)
+        : prefs.frequency;
+    })(),
   }));
 
   const styles = useMemo(() => StyleSheet.create({

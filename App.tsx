@@ -84,11 +84,19 @@ const splashStyles = StyleSheet.create({
 // that brings a backgrounded app forward, and a tap that cold-starts the app
 // from fully closed (checked once via getLastNotificationResponse on mount,
 // since the live listener alone never fires for that last case).
-type NotificationTarget = { kind: 'job'; jobId: string } | { kind: 'note'; noteId: string };
+type NotificationTarget =
+  | { kind: 'job'; jobId: string }
+  | { kind: 'jobs' }
+  | { kind: 'note'; noteId: string };
 
 function navigateToTarget(navRef: ReturnType<typeof useNavigationContainerRef>, target: NotificationTarget) {
   if (!navRef.isReady()) return;
   const navigate = navRef.navigate as unknown as (name: string, params?: object) => void;
+  if (target.kind === 'jobs') {
+    // Grouped alert ("3 jobs need you") lands on Alerts.
+    navigate('MainTabs', { screen: 'NotificationsScreen' });
+    return;
+  }
   if (target.kind === 'note') {
     // Scratch Pad reminder tap lands on the notes dashboard.
     navigate('ScratchPadScreen');

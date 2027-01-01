@@ -22,6 +22,8 @@ const {
   parseReminderPrefs,
   parseJobReminderOverrides,
   alertIdentifier,
+  groupAlertSlots,
+  reminderFrequencyLabel,
 } = require('../test-dist/src/utils/notifications/reminderLogic.js');
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
@@ -222,4 +224,23 @@ test('interval alerts: per-job every-30m override tightens near delivery, stops 
     status: 'Ready', deliveryDate: local(2027, 1, 11), now: local(2027, 1, 10, 6),
     prefs, override: 'every_30m',
   }), []);
+});
+
+
+test('grouped alerts: same-window jobs share one alert, lone job stays direct', () => {
+  const at = (h, m) => ({ fireAt: local(2027, 1, 10, h, m) });
+  const groups = groupAlertSlots([at(8, 0), at(8, 0), at(8, 20), at(11, 0), at(17, 0)]);
+  assert.deepEqual(groups.map((g) => g.entries.length), [3, 1, 1]);
+  assert.equal(groups[0].fireAt.getTime(), local(2027, 1, 10, 8).getTime());
+  // Window edge: exactly 30 minutes later starts a new group.
+  assert.deepEqual(groupAlertSlots([at(8, 0), at(8, 30)]).map((g) => g.entries.length), [1, 1]);
+  assert.deepEqual(groupAlertSlots([]), []);
+});
+
+test('rhythm labels speak plainly, including custom gaps', () => {
+  assert.equal(reminderFrequencyLabel('every_30m'), 'Every 30 minutes');
+  assert.equal(reminderFrequencyLabel('daily_morning'), 'Every morning');
+  assert.equal(reminderFrequencyLabel('every_120m'), 'Every 2 hours');
+  assert.equal(reminderFrequencyLabel('every_2880m'), 'Every 2 days');
+  assert.equal(reminderFrequencyLabel('off'), 'Off');
 });

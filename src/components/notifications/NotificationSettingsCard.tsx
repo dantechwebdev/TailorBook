@@ -193,7 +193,7 @@ const NotificationSettingsCard: React.FC = () => {
 
       {enabled && (
         <>
-          <Text style={styles.sectionLabel}>How often?</Text>
+          <Text style={styles.sectionLabel}>Usual rhythm for new jobs</Text>
           <View style={styles.chipRow}>
             {REMINDER_FREQUENCY_OPTIONS.map((option) => {
               const selected = prefs.frequency === option.key;
@@ -213,29 +213,6 @@ const NotificationSettingsCard: React.FC = () => {
                 </TouchableOpacity>
               );
             })}
-            <TouchableOpacity
-              style={[styles.chip, prefs.frequency === 'custom' && prefs.intervalMinutes === 30 && styles.chipSelected]}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Every 30 minutes through the working day"
-              onPress={() => saveSettings({ reminderFrequency: 'custom', reminderIntervalMinutes: '30' })}
-            >
-              <Text style={[styles.chipText, prefs.frequency === 'custom' && prefs.intervalMinutes === 30 && styles.chipTextSelected]}>
-                Every 30 minutes
-              </Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.row}>
-            <Text style={[styles.rowLabel, { flex: 1, paddingRight: Spacing.md }]}>
-              One alert for all pending jobs
-            </Text>
-            <Switch
-              value={prefs.digest}
-              onValueChange={(value) => saveSettings({ reminderDigest: value ? '1' : '0' })}
-              accessibilityLabel="One alert for all pending jobs"
-              trackColor={{ false: Colors.switchTrackOff, true: Colors.primary }}
-              thumbColor={Colors.onPrimary}
-            />
           </View>
           <Text style={styles.sectionLabel}>Quiet hours</Text>
           <View style={styles.chipRow}>

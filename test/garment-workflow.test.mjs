@@ -43,12 +43,12 @@ test('delivery default scales with garment complexity', () => {
   assert.equal(defaultDeliveryDays('Senator'), 14);
 });
 
-test('Biceps on top wears only, right after Sleeve Length', () => {
+test('Round Sleeve on top wears only, right after Sleeve Length', () => {
   const theme = read('src/constants/theme.ts');
   const fields = theme.slice(theme.indexOf('MEASUREMENT_FIELDS'), theme.indexOf('TEMPLATE_LABELS'));
   for (const t of ['mens_senator', 'suit', 'womens_gown', 'shirt', 'kaftan', 'blouse']) {
     const block = fields.slice(fields.indexOf(`${t}:`), fields.indexOf('],', fields.indexOf(`${t}:`)));
-    assert.match(block, /sleeveLength[\s\S]*?'biceps', label: 'Biceps'/, t);
+    assert.match(block, /sleeveLength[\s\S]*?'biceps', label: 'Round Sleeve'/, t);
   }
   for (const t of ['agbada', 'trouser', 'skirt']) {
     const block = fields.slice(fields.indexOf(`${t}:`), fields.indexOf('],', fields.indexOf(`${t}:`)));
@@ -65,4 +65,11 @@ test('workflow: measurements before photos, no fake AI, job terminology', () => 
   const measurements = read('src/screens/jobs/NewOrderFlow/StepMeasurements.tsx');
   assert.match(measurements, /templateForGarment\(draft\.outfitType\)/);
   assert.doesNotMatch(measurements, /setInlineData\(\{\}\)/);
+});
+
+
+test('Round Sleeve label everywhere, saved-data key preserved', () => {
+  const theme = read('src/constants/theme.ts');
+  assert.doesNotMatch(theme, /label: 'Biceps'/);
+  assert.match(theme, /key: 'biceps', label: 'Round Sleeve'/);
 });

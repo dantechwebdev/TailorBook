@@ -15,6 +15,10 @@ import { DeliveryType } from '../../../types';
 import { OrderDraft } from './index';
 import { defaultDeliveryDays } from '../../../utils/garmentLogic';
 import { addDays, format, parse, isValid } from 'date-fns';
+import {
+  REMINDER_FREQUENCY_OPTIONS,
+  ReminderFrequency,
+} from '../../../utils/notifications/reminderLogic';
 
 interface Props {
   draft: OrderDraft;
@@ -224,6 +228,31 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
       marginTop: 6,
     },
 
+    chipRow: {
+      flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm,
+      paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.md,
+    },
+    chip: {
+      minHeight: 44, justifyContent: 'center',
+      paddingHorizontal: Spacing.md, borderRadius: Radius.full,
+      borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface,
+    },
+    chipSelected: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    chipText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textPrimary },
+    chipTextSelected: { color: Colors.onPrimary },
+    customRow: {
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm,
+      paddingHorizontal: ScreenLayout.gutter, marginBottom: Spacing.xl,
+    },
+    stepBtn: {
+      width: 44, height: 44, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center',
+      borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface,
+    },
+    stepBtnText: { fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.primary },
+    customValue: {
+      fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.textPrimary,
+      minWidth: 32, textAlign: 'center',
+    },
     footer: { paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.md, paddingBottom: Spacing.lg },
     nextBtn: {
       backgroundColor: Colors.primary,
@@ -269,6 +298,23 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
     if (customDateInput.trim() && !parseCustomDate(customDateInput)) {
       setCustomDateError('Enter date as DD/MM/YYYY e.g. 25/12/2025');
     }
+  };
+
+  // Per-job reminder rhythm: pre-filled with the tailor's usual choice,
+  // one tap to accept, changed only when this job is special.
+  const presetKeys = new Set(REMINDER_FREQUENCY_OPTIONS.map((o) => o.key));
+  const isCustom = !presetKeys.has(draft.reminderFrequency);
+  const customMinutes = (() => {
+    const match = /^every_(\d+)m$/.exec(draft.reminderFrequency);
+    return match ? Number(match[1]) : 120;
+  })();
+  const customUnit: 'minutes' | 'hours' | 'days' =
+    customMinutes % 1440 === 0 ? 'days' : customMinutes % 60 === 0 ? 'hours' : 'minutes';
+  const customValue =
+    customUnit === 'days' ? customMinutes / 1440 : customUnit === 'hours' ? customMinutes / 60 : customMinutes;
+  const setCustom = (value: number, unit: 'minutes' | 'hours' | 'days') => {
+    const minutes = Math.max(15, value * (unit === 'days' ? 1440 : unit === 'hours' ? 60 : 1));
+    onChange({ reminderFrequency: `every_${minutes}m` as ReminderFrequency });
   };
 
   const handleNext = () => {
@@ -397,6 +443,78 @@ const StepDelivery: React.FC<Props> = ({ draft, onChange, onNext }) => {
           <Text style={styles.inputHint}>
             City or address where item will be waybilled
           </Text>
+        </View>
+      )}
+
+      {/* ─── Remind me about this job ─── */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Remind me about this job</Text>
+      </View>
+      <View style={styles.chipRow}>
+        {REMINDER_FREQUENCY_OPTIONS.map((option) => {
+          const selected = draft.reminderFrequency === option.key;
+          return (
+            <TouchableOpacity
+              key={option.key}
+              onPress={() => onChange({ reminderFrequency: option.key })}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option.label}
+              style={[styles.chip, selected && styles.chipSelected]}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+        <TouchableOpacity
+          onPress={() => setCustom(customValue, customUnit)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isCustom }}
+          accessibilityLabel="Custom reminder gap"
+          style={[styles.chip, isCustom && styles.chipSelected]}
+        >
+          <Text style={[styles.chipText, isCustom && styles.chipTextSelected]}>Custom</Text>
+        </TouchableOpacity>
+      </View>
+      {isCustom && (
+        <View style={styles.customRow}>
+          <Text style={styles.inputLabel}>Every</Text>
+          <TouchableOpacity
+            style={styles.stepBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Less often"
+            onPress={() => setCustom(Math.max(1, customValue - 1), customUnit)}
+          >
+            <Text style={styles.stepBtnText}>−</Text>
+          </TouchableOpacity>
+          <Text style={styles.customValue}>{customValue}</Text>
+          <TouchableOpacity
+            style={styles.stepBtn}
+            accessibilityRole="button"
+            accessibilityLabel="More often"
+            onPress={() => setCustom(customValue + 1, customUnit)}
+          >
+            <Text style={styles.stepBtnText}>+</Text>
+          </TouchableOpacity>
+          {(['minutes', 'hours', 'days'] as const).map((unit) => (
+            <TouchableOpacity
+              key={unit}
+              onPress={() => setCustom(customValue, unit)}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityState={{ selected: customUnit === unit }}
+              accessibilityLabel={unit}
+              style={[styles.chip, customUnit === unit && styles.chipSelected]}
+            >
+              <Text style={[styles.chipText, customUnit === unit && styles.chipTextSelected]}>
+                {unit}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
       )}
 

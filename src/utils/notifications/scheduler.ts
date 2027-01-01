@@ -300,9 +300,11 @@ export async function openExactAlarmSettings(): Promise<void> {
 
 export type NotificationTarget =
   | { kind: 'job'; jobId: string }
+  | { kind: 'jobs' }
   | { kind: 'note'; noteId: string };
 
 function targetFromData(data: any): NotificationTarget | null {
+  if (data?.type === 'job_group') return { kind: 'jobs' };
   if (data?.jobId) return { kind: 'job', jobId: data.jobId as string };
   if (data?.noteId) return { kind: 'note', noteId: data.noteId as string };
   return null;

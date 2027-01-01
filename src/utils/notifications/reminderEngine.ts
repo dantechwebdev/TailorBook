@@ -10,6 +10,7 @@ import {
   ReminderPrefs,
   adjustReminderTime,
   alertIdentifier,
+  groupAlertSlots,
   computeReminderDate,
   overdueIdentifier,
   overduePrefix,
@@ -218,43 +219,37 @@ export async function reconcileReminders(
     }
   }
 
-  if (prefs.digest) {
-    // One combined alert per slot: today's pending jobs in delivery order,
-    // so the tailor can arrange the day's workflow at a glance.
-    const bySlot = new Map<number, DesiredEntry[]>();
-    for (const entry of desired) {
-      const key = entry.fireAt.getTime();
-      bySlot.set(key, [...(bySlot.get(key) ?? []), entry]);
-    }
-    const grouped: DesiredEntry[] = [];
-    for (const [time, entries] of bySlot) {
-      if (entries.length === 1) {
-        grouped.push(entries[0]);
+  // Grouped alerts, always: jobs alerting in the same window arrive as
+  // ONE notification the tailor expands to see each job. A lone job
+  // keeps its direct alert (tap opens that job); a group tap opens Alerts.
+  {
+    const frequencyAlerts = [...desired];
+    desired.length = 0;
+    for (const group of groupAlertSlots(frequencyAlerts)) {
+      if (group.entries.length === 1) {
+        desired.push(group.entries[0]);
         continue;
       }
-      const jobsInOrder = entries
+      const jobsInOrder = group.entries
         .map((e) => jobsById.get(String(e.content.data?.jobId)))
         .filter((j): j is Job => !!j)
         .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
-      const lines = jobsInOrder
-        .slice(0, 3)
-        .map(
-          (j) =>
-            `${getFirstName(j.customerName)}'s ${j.outfitType.toLowerCase()} (${j.status.toLowerCase()}, ${relativeDueText(j.deliveryDate)})`
-        );
-      const extra = jobsInOrder.length - lines.length;
-      grouped.push({
-        identifier: `digest:${new Date(time).toISOString()}`,
-        fireAt: new Date(time),
+      const lines = jobsInOrder.map((j) => {
+        const dueDay = parseDeliveryDate(j.deliveryDate).toLocaleDateString('en-NG', {
+          weekday: 'short',
+        });
+        return `${getFirstName(j.customerName)}'s ${j.outfitType} \u00b7 due ${dueDay} \u00b7 ${j.status}`;
+      });
+      desired.push({
+        identifier: `digest:${group.fireAt.toISOString()}`,
+        fireAt: group.fireAt,
         content: {
-          title: `${jobsInOrder.length} pending jobs — in delivery order`,
-          body: lines.join(' · ') + (extra > 0 ? ` · +${extra} more` : ''),
-          data: { type: 'job_digest' },
+          title: `${jobsInOrder.length} jobs need you`,
+          body: lines.join('\n'),
+          data: { type: 'job_group', jobIds: jobsInOrder.map((j) => j.id) },
         },
       });
     }
-    desired.length = 0;
-    desired.push(...grouped);
   }
 
   for (const reminder of reminders) {

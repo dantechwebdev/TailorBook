@@ -216,15 +216,30 @@ export type ReminderFrequency =
   | `every_${number}m`;
 
 export const REMINDER_FREQUENCY_OPTIONS: { key: ReminderFrequency; label: string; hint: string }[] = [
+  { key: 'every_30m', label: 'Every 30 minutes', hint: 'Through the working day — for very urgent jobs' },
+  { key: 'every_hour', label: 'Every hour', hint: 'Hourly through the working day — for urgent jobs' },
+  { key: 'every_3_hours', label: 'Every 3 hours', hint: 'Through the working day, until the job is complete' },
   { key: 'daily_morning', label: 'Every morning', hint: 'One alert each morning about pending jobs' },
   { key: 'twice_daily', label: 'Twice a day', hint: 'Morning and evening alerts' },
-  { key: 'every_3_hours', label: 'Every 3 hours', hint: 'Through the working day, until the job is complete' },
-  { key: 'every_hour', label: 'Every hour', hint: 'Hourly through the working day — for urgent jobs' },
   { key: 'every_2_days', label: 'Every 2 days', hint: 'A nudge every second morning' },
   { key: 'every_3_days', label: 'Every 3 days', hint: 'A nudge every third morning' },
   { key: 'weekly', label: 'Once a week', hint: 'One morning alert a week' },
   { key: 'off', label: 'Off', hint: 'No regular job alerts' },
 ];
+
+/** Plain label for any stored rhythm, including custom every_Xm values. */
+export function reminderFrequencyLabel(frequency: ReminderFrequency): string {
+  const known = REMINDER_FREQUENCY_OPTIONS.find((o) => o.key === frequency);
+  if (known) return known.label;
+  const match = /^every_(\d+)m$/.exec(frequency);
+  if (match) {
+    const minutes = Number(match[1]);
+    if (minutes % 1440 === 0) return `Every ${minutes / 1440} day${minutes === 1440 ? '' : 's'}`;
+    if (minutes % 60 === 0) return `Every ${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
+    return `Every ${minutes} minutes`;
+  }
+  return 'Every morning';
+}
 
 export interface ReminderPrefs {
   frequency: ReminderFrequency;
@@ -419,4 +434,37 @@ export function planJobAlerts(input: {
     }
   }
   return alerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+}
+
+// ─── Grouped alerts: one phone alert per time window ────────────────────────
+// Jobs whose alerts fall in the same window arrive together as ONE
+// notification ("3 jobs need you") the tailor expands to see each job,
+// instead of a burst of separate alerts. The group fires at the start of
+// its window; a lone job keeps its direct alert.
+
+export const GROUP_WINDOW_MINUTES = 30;
+
+export interface AlertGroup<T> {
+  fireAt: Date;
+  entries: T[];
+}
+
+export function groupAlertSlots<T extends { fireAt: Date }>(
+  entries: T[],
+  windowMinutes: number = GROUP_WINDOW_MINUTES
+): AlertGroup<T>[] {
+  const sorted = [...entries].sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+  const groups: AlertGroup<T>[] = [];
+  for (const entry of sorted) {
+    const current = groups[groups.length - 1];
+    if (
+      current &&
+      entry.fireAt.getTime() - current.fireAt.getTime() < windowMinutes * 60000
+    ) {
+      current.entries.push(entry);
+    } else {
+      groups.push({ fireAt: entry.fireAt, entries: [entry] });
+    }
+  }
+  return groups;
 }

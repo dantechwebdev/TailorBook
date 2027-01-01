@@ -15,6 +15,10 @@ import { useStore } from '../../../context/store';
 import { OrderDraft } from './index';
 import { Job } from '../../../types';
 import { format } from 'date-fns';
+import {
+  parseJobReminderOverrides,
+  reminderFrequencyLabel,
+} from '../../../utils/notifications/reminderLogic';
 
 interface Props {
   draft: OrderDraft;
@@ -33,7 +37,7 @@ function formatDate(iso: string): string {
 }
 
 const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
-  const { addCustomer, addJob, addMeasurement } = useStore();
+  const { addCustomer, addJob, addMeasurement, settings, saveSettings } = useStore();
   const { colors: Colors, shadow} = useTheme();
   const [isCreating, setIsCreating] = useState(false);
 
@@ -184,6 +188,15 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
         notes: draft.notes || undefined,
       });
 
+      // Per-job rhythm chosen at setup; saveSettings re-plans alerts.
+      const overrides = parseJobReminderOverrides(settings?.jobReminderOverrides);
+      await saveSettings({
+        jobReminderOverrides: JSON.stringify({
+          ...overrides,
+          [job.id]: draft.reminderFrequency,
+        }),
+      });
+
       onDone(job);
     } catch (err) {
       Alert.alert('Error', 'Failed to create job. Please try again.');
@@ -290,6 +303,10 @@ const StepReview: React.FC<Props> = ({ draft, onDone, onEditStep }) => {
           {draft.deliveryType === 'waybill' && draft.deliveryAddress ? (
             <ReviewRow label="Destination" value={draft.deliveryAddress} />
           ) : null}
+          <ReviewRow
+            label="Remind me"
+            value={reminderFrequencyLabel(draft.reminderFrequency)}
+          />
         </ReviewSection>
 
         <View style={styles.divider} />

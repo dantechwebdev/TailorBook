@@ -104,7 +104,8 @@ test('text sweep: explanations live in Help FAQ, not on workflow screens', () =>
   assert.doesNotMatch(card, /single alert listing today's jobs/);
   assert.doesNotMatch(card, /How often should TailorBook alert you/);
   // Short labels + status + a way into the FAQ instead.
-  assert.match(card, /How often\?/);
+  assert.match(card, /Usual rhythm for new jobs/);
+  assert.doesNotMatch(card, /One alert for all pending jobs/);
   assert.match(card, /Learn more/);
   assert.match(card, /navigate\('HelpScreen'\)/);
 
@@ -112,7 +113,7 @@ test('text sweep: explanations live in Help FAQ, not on workflow screens', () =>
   for (const topic of [
     /How often will TailorBook alert me\?/,
     /What are quiet hours\?/,
-    /One alert for all pending jobs/,
+    /Why did one alert list several jobs\?/,
     /What does a free account unlock\?/,
     /What is the safe copy online\?/,
   ]) {
