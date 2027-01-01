@@ -390,7 +390,7 @@ const JobRow: React.FC<{ job: Job; last: boolean; onPress: () => void; styles: a
       onPress={onPress}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityLabel={`${job.outfitType}, ${job.status}, due ${formatDeliveryDate(job.deliveryDate)}`}
+      accessibilityLabel={`${job.outfitType}, ${config.label}, due ${formatDeliveryDate(job.deliveryDate)}`}
       style={[
         styles.jobRow,
         !last && { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },

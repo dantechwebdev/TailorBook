@@ -372,17 +372,17 @@ export function getJobStatusConfig(colors: ColorPalette): JobStatusConfigMap {
     Cutting: {
       color: colors.cutting,
       bgColor: colors.cuttingLight,
-      label: 'Cutting',
+      label: 'Started',
     },
     Sewing: {
       color: colors.sewing,
       bgColor: colors.sewingLight,
-      label: 'Sewing',
+      label: 'Started',
     },
     Finishing: {
       color: colors.finishing,
       bgColor: colors.finishingLight,
-      label: 'Finishing',
+      label: 'Started',
     },
     Ready: {
       color: colors.ready,

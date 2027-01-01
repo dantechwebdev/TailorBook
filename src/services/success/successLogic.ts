@@ -137,7 +137,7 @@ export function successCopy(
           seed
         ),
         body: `The cloth is on the table and the pattern is marked. Measure twice, cut once — you've got this.`,
-        chip: `${garment} · Cutting`,
+        chip: `${garment} · Started`,
       };
     }
     case 'sewing_started': {
@@ -152,14 +152,14 @@ export function successCopy(
         body: delivery
           ? `Pieces are coming together. Delivery ${delivery} is well in sight.`
           : `Pieces are coming together, seam by seam.`,
-        chip: `${garment} · Sewing`,
+        chip: `${garment} · Started`,
       };
     }
     case 'finishing_started': {
       return {
-        title: `Almost there — finishing ${name}'s ${garment}`,
+        title: `Almost there — ${name}'s ${garment} is nearly ready`,
         body: `Buttons, hems and the final press. This is where good work becomes great work.`,
-        chip: `${garment} · Finishing`,
+        chip: `${garment} · Started`,
       };
     }
     case 'measurements_saved': {

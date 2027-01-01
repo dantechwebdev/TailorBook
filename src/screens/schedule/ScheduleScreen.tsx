@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, getJobStatusConfig, ScreenLayout } from '../../constants/theme';
+import { jobDisplayState } from '../../utils/jobModel';
 import { MenuIcon, ClockIcon } from '../../components/common/Icons';
 import { OptionsMenu } from '../../components/common/OptionsMenu';
 import { StatusBadge, EmptyState } from '../../components/common/UI';
@@ -154,7 +155,7 @@ const ScheduleScreen: React.FC = () => {
   }, [navigation]);
 
   const JobCard: React.FC<{ job: Job }> = useCallback(({ job }) => (
-    <TouchableOpacity onPress={() => goToJob(job.id)} activeOpacity={0.8} style={styles.jobCard} accessibilityRole="button" accessibilityLabel={`${job.customerName}'s ${job.outfitType}, ${job.status}`}>
+    <TouchableOpacity onPress={() => goToJob(job.id)} activeOpacity={0.8} style={styles.jobCard} accessibilityRole="button" accessibilityLabel={`${job.customerName}'s ${job.outfitType}, ${jobDisplayState(job.status)}`}>
       <View style={[styles.jobStatusBar, { backgroundColor: getJobStatusConfig(C)[job.status]?.color ?? C.primary }]} />
       <View style={styles.jobCardContent}>
         <View style={styles.jobCardTop}>

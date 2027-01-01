@@ -32,7 +32,7 @@ import {
 } from '../../utils/animations';
 import { businessInsightService } from '../../services/ai/BusinessInsightService';
 import { CountUpText } from '../../components/common/motion';
-import { pendingByDelivery, deliveryDayLabel, deliveryTimeLabel } from '../../utils/jobModel';
+import { pendingByDelivery, deliveryDayLabel, deliveryTimeLabel, jobDisplayState } from '../../utils/jobModel';
 
 const CARD_WIDTH = Dimensions.get('window').width * 0.68;
 const CARD_HEIGHT = CARD_WIDTH * 1.2;
@@ -488,7 +488,7 @@ const HomeScreen: React.FC = () => {
 
     if (dueToday.length > 0) {
       lines.push(`📅 *DUE TODAY (${dueToday.length}):*`);
-      dueToday.forEach((j) => lines.push(`• ${j.customerName}'s ${j.outfitType} [${j.status}]`));
+      dueToday.forEach((j) => lines.push(`• ${j.customerName}'s ${j.outfitType} [${jobDisplayState(j.status)}]`));
       lines.push('');
     }
 
@@ -925,7 +925,7 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
         activeOpacity={1}
         {...handlers}
         accessibilityRole="button"
-        accessibilityLabel={`${job.customerName}, ${job.outfitType}, ${job.status}`}
+        accessibilityLabel={`${job.customerName}, ${job.outfitType}, ${jobDisplayState(job.status)}`}
         style={styles.recentCard}
       >
         {/* ─── Photo / Fallback ─── */}
@@ -941,7 +941,7 @@ const RecentJobCard: React.FC<{ job: Job; onPress: () => void; styles: any; Colo
           )}
           {/* Status badge */}
           <View style={[styles.recentStatusBadge, { backgroundColor: cfg?.color || Colors.primary }]}>
-            <Text style={styles.recentStatusText}>{job.status}</Text>
+            <Text style={styles.recentStatusText}>{cfg?.label ?? jobDisplayState(job.status)}</Text>
           </View>
           {/* Photo count */}
           {photos.length > 1 && (

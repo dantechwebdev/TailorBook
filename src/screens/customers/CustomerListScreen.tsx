@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { useStore } from '../../context/store';
 import { Typography, Spacing, Radius, getJobStatusConfig, CardLayout, ScreenLayout } from '../../constants/theme';
+import { jobDisplayState } from '../../utils/jobModel';
 import { SearchIcon, CustomersIcon, ChevronRightIcon, MenuIcon } from '../../components/common/Icons';
 import { OptionsMenu, FloatingPrimary } from '../../components/common/OptionsMenu';
 import { Avatar, EmptyState } from '../../components/common/UI';
@@ -64,7 +65,7 @@ const CustomerListScreen: React.FC = () => {
             <View style={styles.jobPreview}>
               <View style={[styles.jobDot, { backgroundColor: statusConfig[mostUrgent.status]?.color ?? C.primary }]} />
               <Text style={styles.jobPreviewText} numberOfLines={1}>
-                {mostUrgent.outfitType} · {mostUrgent.status}
+                {mostUrgent.outfitType} · {jobDisplayState(mostUrgent.status)}
               </Text>
             </View>
           ) : jobs.length > 0 ? (

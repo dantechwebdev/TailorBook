@@ -110,3 +110,16 @@ test('Studio is called AI Studio everywhere user-visible', () => {
   const studio = readFileSync('src/screens/tailorstudio/TailorStudioScreen.tsx', 'utf8');
   assert.match(studio, /title="AI Studio"/);
 });
+
+test('no timeline stage labels user-visibly (Pending/Started/Ready/Delivered only)', () => {
+  const theme = readFileSync('src/constants/theme.ts', 'utf8');
+  for (const stage of ['Cutting', 'Sewing', 'Finishing']) {
+    assert.ok(!theme.includes(`label: '${stage}'`), `theme must not label a pill ${stage}`);
+  }
+  assert.ok(theme.includes("label: 'Started'"));
+  for (const file of uiFiles) {
+    const src = readFileSync(file, 'utf8');
+    assert.ok(!src.includes('>{job.status}<'), `${file} prints raw job.status`);
+    assert.ok(!src.includes('· {mostUrgent.status}'), `${file} prints raw status`);
+  }
+});
