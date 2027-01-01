@@ -1,6 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import {
   JOB_REMINDERS_CHANNEL_ID,
+  LEGACY_JOB_REMINDERS_CHANNEL_ID,
   TEST_IDENTIFIER_PREFIX,
   buildDateTrigger,
   isTailorBookIdentifier,
@@ -65,18 +66,26 @@ let channelReady: Promise<void> | null = null;
 export function ensureAndroidChannel(): Promise<void> {
   if (!Notifications || Platform.OS !== 'android') return Promise.resolve();
   if (!channelReady) {
-    channelReady = Notifications.setNotificationChannelAsync(JOB_REMINDERS_CHANNEL_ID, {
-      name: 'Job Reminders',
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
-      enableVibrate: true,
-      vibrationPattern: [0, 250, 250, 250],
-      enableLights: true,
-      lightColor: '#3470A2',
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      description: 'Reminders about upcoming and overdue jobs',
-    })
+    channelReady = (async () => {
+      // Retire the v1 channel: its importance may have been lowered by the
+      // phone or user and Android will never let the app raise it again.
+      try {
+        await Notifications.deleteNotificationChannelAsync(LEGACY_JOB_REMINDERS_CHANNEL_ID);
+      } catch {}
+      await Notifications.setNotificationChannelAsync(JOB_REMINDERS_CHANNEL_ID, {
+        name: 'Job alerts',
+        // MAX = heads-up alert with sound + vibration, like a message.
+        importance: Notifications.AndroidImportance.MAX,
+        sound: 'default',
+        enableVibrate: true,
+        vibrationPattern: [0, 300, 200, 300],
+        enableLights: true,
+        lightColor: '#F5A623',
+        showBadge: true,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        description: 'Alerts to start and complete pending jobs',
+      });
+    })()
       .then(() => undefined)
       .catch(() => {
         channelReady = null;
@@ -149,7 +158,7 @@ export async function scheduleAt(
         body: content.body,
         data: content.data ?? {},
         sound: 'default',
-        priority: Notifications.AndroidNotificationPriority.HIGH,
+        priority: Notifications.AndroidNotificationPriority.MAX,
         sticky: false,
         autoDismiss: true,
       },
@@ -238,7 +247,7 @@ export async function getNotificationStatus(): Promise<NotificationStatus> {
     ...permission,
     channelImportance,
     // AndroidImportance: NONE=2, MIN=3, LOW=4 (no sound/heads-up), DEFAULT=5, HIGH=6.
-    channelMuted: channelImportance != null && channelImportance <= 4,
+    channelMuted: channelImportance != null && channelImportance < 6,
     channelSound,
     scheduledCount: scheduled.filter((n) => isTailorBookIdentifier(n.identifier)).length,
     exactAlarmNote:

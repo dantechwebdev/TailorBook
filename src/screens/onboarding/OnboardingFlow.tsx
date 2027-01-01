@@ -121,7 +121,7 @@ const WELCOME_SLIDES: {
     craft: 'stitch',
     eyebrow: 'Welcome',
     title: 'Welcome to TailorBook',
-    body: 'Your workshop in your pocket — jobs, customers and measurements in one calm book.',
+    body: 'Your workshop, organised — jobs, customers and measurements in one calm book. Never forget a customer\'s job again.',
   },
   {
     key: 'welcome-studio',
@@ -136,8 +136,8 @@ const WELCOME_SLIDES: {
     hero: HERO.suit,
     craft: 'tape',
     eyebrow: 'Never lost',
-    title: 'Every measurement, every job, never lost.',
-    body: 'From first tape to final pickup, your whole shop is kept safe and clear.',
+    title: 'Never forget a customer\'s job again.',
+    body: 'TailorBook alerts you to start and complete every pending job — no more delivery-day surprises. Your workshop, organised.',
   },
 ];
 

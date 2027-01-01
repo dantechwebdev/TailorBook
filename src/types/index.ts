@@ -125,6 +125,15 @@ export interface TailorSettings {
   profilePhotoRemoteKey?: string;
   appearance?: string;
   notificationsEnabled?: string;
+  reminderFrequency?: string;
+  reminderMorningHour?: string;
+  reminderEveningHour?: string;
+  reminderQuietStart?: string;
+  reminderQuietEnd?: string;
+  /** JSON map jobId -> frequency override for that job only. */
+  jobReminderOverrides?: string;
+  reminderIntervalMinutes?: string;
+  reminderDigest?: string;
   // Cloud sync settings (stored as strings for SQLite key-value compatibility)
   syncEnabled?: string;       // '1' | '0'
   syncMode?: string;          // 'wifi_only' | 'wifi_and_data'

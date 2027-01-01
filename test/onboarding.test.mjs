@@ -14,9 +14,9 @@ const art = readFileSync(
 test('first run: welcome carousel, then local/account choice, then setup', () => {
   assert.match(flow, /type Stage = 'welcome' \| 'choice' \| 'setup' \| 'complete'/);
   assert.match(flow, /Welcome to TailorBook/);
-  assert.match(flow, /Your workshop in your pocket/);
+  assert.match(flow, /Your workshop, organised/);
   assert.match(flow, /Describe it\. See it\. Sew it\./);
-  assert.match(flow, /Every measurement, every job, never lost\./);
+  assert.match(flow, /Never forget a customer\\'s job again\./);
   assert.match(flow, /How do you want to start\?/);
   assert.match(flow, /Continue on this phone/);
   assert.match(flow, /Create free account/);

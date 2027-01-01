@@ -25,7 +25,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will I get reminders about delivery dates?',
-    a: 'Yes. TailorBook reminds you 7 days, 3 days and 1 day before delivery, on delivery day at 8:00 AM, then daily while a job is overdue. If reminders are not arriving, open Account, then Notifications: allow reminders, tap "Remind me exactly on time", and try a reminder to check.',
+    a: 'Yes. TailorBook alerts you about pending jobs at the rhythm you choose in Account, then Notifications — every morning by default, more often as delivery day gets close, and alerts stop when a job is ready or delivered. You can also set a different rhythm for one job from its options menu. If reminders are not arriving, open Account, then Notifications: allow reminders, tap "Remind me exactly on time", and try a reminder to check.',
   },
   {
     q: 'Can I reuse a customer\'s measurements?',

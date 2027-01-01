@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { Job, JobReminder, ScratchNote } from '../types';
 import { ALL_PRESETS, DEFAULT_REMINDER_HOUR } from './notifications/presets';
-import { DEFAULT_REMINDER_MINUTES } from './notifications/reminderLogic';
+import { DEFAULT_REMINDER_MINUTES, ReminderFrequency, ReminderPrefs } from './notifications/reminderLogic';
 import type {
   ScheduleReminderInput,
   ScheduleReminderResult,
@@ -135,12 +135,14 @@ export async function stopRecurringOverdue(jobId: string): Promise<void> {
 export async function reconcileReminders(
   jobs: Job[],
   reminders: JobReminder[],
-  scratchNotes: ScratchNote[] = []
+  scratchNotes: ScratchNote[] = [],
+  prefs?: ReminderPrefs,
+  overrides?: Record<string, ReminderFrequency>
 ): Promise<ReconcileReport> {
   if (isWeb) {
     return { scheduled: 0, alreadyScheduled: 0, orphansCancelled: 0, failed: 0, permissionDenied: false };
   }
-  return engine().reconcileReminders(jobs, reminders, scratchNotes);
+  return engine().reconcileReminders(jobs, reminders, scratchNotes, prefs, overrides);
 }
 
 export async function scheduleScratchReminder(

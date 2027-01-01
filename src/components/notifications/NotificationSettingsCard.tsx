@@ -22,6 +22,11 @@ import {
   requestNotificationPermissionState,
   sendTestNotification,
 } from '../../utils/notifications';
+import {
+  REMINDER_FREQUENCY_OPTIONS,
+  ReminderFrequency,
+  parseReminderPrefs,
+} from '../../utils/notifications/reminderLogic';
 
 /**
  * Reachable notification health check (Account screen): real permission
@@ -69,6 +74,19 @@ const NotificationSettingsCard: React.FC = () => {
           marginTop: Spacing.md,
         },
         rowLabel: { fontSize: Typography.sm, color: Colors.textPrimary, fontWeight: Typography.medium },
+        sectionLabel: {
+          fontSize: Typography.sm, color: Colors.textPrimary,
+          fontWeight: Typography.semibold, marginTop: Spacing.md, marginBottom: Spacing.sm,
+        },
+        chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+        chip: {
+          minHeight: 44, justifyContent: 'center',
+          paddingHorizontal: Spacing.md, borderRadius: Radius.full,
+          borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface,
+        },
+        chipSelected: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+        chipText: { fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textPrimary },
+        chipTextSelected: { color: Colors.onPrimary },
         btn: {
           flexDirection: 'row',
           alignItems: 'center',
@@ -142,6 +160,14 @@ const NotificationSettingsCard: React.FC = () => {
     }
   };
 
+  const prefs = parseReminderPrefs(settings as unknown as Record<string, unknown>);
+  const quietKey = `${prefs.quietStart}-${prefs.quietEnd}`;
+  const QUIET_OPTIONS = [
+    { key: '21-7', label: 'Quiet 9pm – 7am', start: 21, end: 7 },
+    { key: '22-6', label: 'Quiet 10pm – 6am', start: 22, end: 6 },
+    { key: '0-0', label: 'No quiet hours', start: 0, end: 0 },
+  ];
+
   const permissionText = !status
     ? 'Checking…'
     : status.status === 'unsupported'
@@ -155,14 +181,16 @@ const NotificationSettingsCard: React.FC = () => {
   return (
     <View>
       <Text style={styles.desc}>
-        Delivery reminders fire on this phone at 8:00 AM — 7 days, 3 days and 1 day
-        before delivery, on delivery day, then daily while a job is overdue.
+        Never forget a customer's job again. Alerts remind you to start and
+        complete people's pending jobs, at the rhythm you choose below — your
+        workshop, organised. They stop when a job is ready or delivered, and
+        come more often as delivery day gets close.
       </Text>
       <Text style={styles.statusLine}>{permissionText}</Text>
       {status?.channelMuted && (
         <Text style={styles.warn}>
           Reminders are set to silent on this phone, so they will not make a sound.
-          Open phone settings, then Notifications, then Job Reminders, and turn sound on.
+          Open phone settings, then Notifications, then Job alerts, and turn sound on.
         </Text>
       )}
       {status?.exactAlarmNote && enabled && (
@@ -173,6 +201,91 @@ const NotificationSettingsCard: React.FC = () => {
         <Text style={styles.rowLabel}>Job reminders</Text>
         <Switch value={enabled} onValueChange={toggleEnabled} accessibilityLabel="Toggle job reminders" trackColor={{ false: Colors.switchTrackOff, true: Colors.primary }} thumbColor={Colors.onPrimary} />
       </View>
+
+      {enabled && (
+        <>
+          <Text style={styles.sectionLabel}>How often should TailorBook alert you?</Text>
+          <View style={styles.chipRow}>
+            {REMINDER_FREQUENCY_OPTIONS.map((option) => {
+              const selected = prefs.frequency === option.key;
+              return (
+                <TouchableOpacity
+                  key={option.key}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${option.label}. ${option.hint}`}
+                  onPress={() => saveSettings({ reminderFrequency: option.key as ReminderFrequency })}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.desc}>
+            {REMINDER_FREQUENCY_OPTIONS.find((o) => o.key === prefs.frequency)?.hint}.
+            Near delivery day alerts step up on their own.
+          </Text>
+          <View style={styles.chipRow}>
+            <TouchableOpacity
+              style={[styles.chip, prefs.frequency === 'custom' && prefs.intervalMinutes === 30 && styles.chipSelected]}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Every 30 minutes through the working day"
+              onPress={() => saveSettings({ reminderFrequency: 'custom', reminderIntervalMinutes: '30' })}
+            >
+              <Text style={[styles.chipText, prefs.frequency === 'custom' && prefs.intervalMinutes === 30 && styles.chipTextSelected]}>
+                Every 30 minutes
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.row}>
+            <View style={{ flex: 1, paddingRight: Spacing.md }}>
+              <Text style={styles.rowLabel}>One alert for all pending jobs</Text>
+              <Text style={styles.desc}>
+                A single alert listing today's jobs in delivery order, so you can
+                arrange your work. Off means one alert per job.
+              </Text>
+            </View>
+            <Switch
+              value={prefs.digest}
+              onValueChange={(value) => saveSettings({ reminderDigest: value ? '1' : '0' })}
+              accessibilityLabel="One alert for all pending jobs"
+              trackColor={{ false: Colors.switchTrackOff, true: Colors.primary }}
+              thumbColor={Colors.onPrimary}
+            />
+          </View>
+          <Text style={styles.sectionLabel}>Quiet hours</Text>
+          <View style={styles.chipRow}>
+            {QUIET_OPTIONS.map((option) => {
+              const selected = quietKey === option.key;
+              return (
+                <TouchableOpacity
+                  key={option.key}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={option.label}
+                  onPress={() =>
+                    saveSettings({
+                      reminderQuietStart: String(option.start),
+                      reminderQuietEnd: String(option.end),
+                    })
+                  }
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </>
+      )}
 
       <TouchableOpacity
         style={styles.btn}

@@ -1,7 +1,11 @@
 // Pure reminder-scheduling logic. No React Native / expo imports, so every
 // rule here is unit-tested in Node (test/notifications.test.mjs).
 
-export const JOB_REMINDERS_CHANNEL_ID = 'job-reminders';
+// v2 channel: Android channel importance is immutable after creation, so a
+// channel an OEM/user once muted can never be raised again by the app.
+// A fresh channel id starts at full alert strength (heads-up + sound).
+export const JOB_REMINDERS_CHANNEL_ID = 'job-alerts-v2';
+export const LEGACY_JOB_REMINDERS_CHANNEL_ID = 'job-reminders';
 export const DEFAULT_REMINDER_HOUR = 8;
 export const OVERDUE_REMINDER_HOUR = 9;
 export const RECURRING_OVERDUE_WINDOW_DAYS = 14;
@@ -19,7 +23,7 @@ export const TEST_IDENTIFIER_PREFIX = 'test:';
 
 /** Identifiers TailorBook owns in the OS schedule (safe to orphan-cancel). */
 export function isTailorBookIdentifier(identifier: string): boolean {
-  return identifier.startsWith('job:') || identifier.startsWith('scratch:');
+  return identifier.startsWith('job:') || identifier.startsWith('scratch:') || identifier.startsWith('digest:');
 }
 
 /**
@@ -189,4 +193,230 @@ export function planReconcile(
 /** expo-notifications 0.28 (SDK 51) date trigger shape. */
 export function buildDateTrigger(date: Date): { date: Date; channelId: string } {
   return { date, channelId: JOB_REMINDERS_CHANNEL_ID };
+}
+
+
+// ─── Frequency alerts: remind to START and COMPLETE pending jobs ────────────
+// Reginald's model: notifications are not for completed jobs. They nudge the
+// tailor about people's pending jobs, at a frequency the tailor sets, until
+// the job is complete (Ready/Delivered stops them), escalating as delivery
+// approaches and while overdue.
+
+export type ReminderFrequency =
+  | 'daily_morning'
+  | 'twice_daily'
+  | 'every_3_hours'
+  | 'every_hour'
+  | 'custom'
+  | 'every_2_days'
+  | 'every_3_days'
+  | 'weekly'
+  | 'off'
+  // Per-job custom interval, e.g. 'every_30m', 'every_120m'.
+  | `every_${number}m`;
+
+export const REMINDER_FREQUENCY_OPTIONS: { key: ReminderFrequency; label: string; hint: string }[] = [
+  { key: 'daily_morning', label: 'Every morning', hint: 'One alert each morning about pending jobs' },
+  { key: 'twice_daily', label: 'Twice a day', hint: 'Morning and evening alerts' },
+  { key: 'every_3_hours', label: 'Every 3 hours', hint: 'Through the working day, until the job is complete' },
+  { key: 'every_hour', label: 'Every hour', hint: 'Hourly through the working day — for urgent jobs' },
+  { key: 'every_2_days', label: 'Every 2 days', hint: 'A nudge every second morning' },
+  { key: 'every_3_days', label: 'Every 3 days', hint: 'A nudge every third morning' },
+  { key: 'weekly', label: 'Once a week', hint: 'One morning alert a week' },
+  { key: 'off', label: 'Off', hint: 'No regular job alerts' },
+];
+
+export interface ReminderPrefs {
+  frequency: ReminderFrequency;
+  /** For frequency='custom': minutes between alerts. */
+  intervalMinutes: number;
+  /** One combined alert listing pending jobs in delivery order. */
+  digest: boolean;
+  morningHour: number;
+  eveningHour: number;
+  /** Quiet hours start/end (24h). Equal values = no quiet hours. */
+  quietStart: number;
+  quietEnd: number;
+}
+
+export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
+  frequency: 'daily_morning',
+  intervalMinutes: 180,
+  digest: false,
+  morningHour: 8,
+  eveningHour: 17,
+  quietStart: 21,
+  quietEnd: 7,
+};
+
+const FREQUENCIES = new Set<string>([
+  ...REMINDER_FREQUENCY_OPTIONS.map((o) => o.key),
+  'custom',
+]);
+
+export function isReminderFrequency(value: unknown): value is ReminderFrequency {
+  return (
+    typeof value === 'string' &&
+    (FREQUENCIES.has(value) || /^every_\d+m$/.test(value))
+  );
+}
+
+/** Minutes between alerts for interval frequencies; null for day cadences. */
+export function intervalMinutesFor(
+  frequency: ReminderFrequency,
+  prefs: ReminderPrefs
+): number | null {
+  if (frequency === 'every_hour') return 60;
+  if (frequency === 'every_3_hours') return 180;
+  if (frequency === 'custom') return Math.max(15, prefs.intervalMinutes || 180);
+  const match = /^every_(\d+)m$/.exec(frequency);
+  if (match) return Math.max(15, Number(match[1]));
+  return null;
+}
+
+export function parseReminderPrefs(settings: Record<string, unknown> | null | undefined): ReminderPrefs {
+  const s = settings ?? {};
+  const freq = s.reminderFrequency as ReminderFrequency;
+  const hour = (v: unknown, fallback: number) => {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 0 && n <= 23 ? n : fallback;
+  };
+  return {
+    frequency: isReminderFrequency(freq) ? freq : DEFAULT_REMINDER_PREFS.frequency,
+    intervalMinutes: Math.max(15, Number(s.reminderIntervalMinutes) || DEFAULT_REMINDER_PREFS.intervalMinutes),
+    digest: s.reminderDigest === '1' || s.reminderDigest === true,
+    morningHour: hour(s.reminderMorningHour, DEFAULT_REMINDER_PREFS.morningHour),
+    eveningHour: hour(s.reminderEveningHour, DEFAULT_REMINDER_PREFS.eveningHour),
+    quietStart: hour(s.reminderQuietStart, DEFAULT_REMINDER_PREFS.quietStart),
+    quietEnd: hour(s.reminderQuietEnd, DEFAULT_REMINDER_PREFS.quietEnd),
+  };
+}
+
+/** Per-job frequency overrides, stored as one JSON settings value. */
+export function parseJobReminderOverrides(
+  raw: unknown
+): Record<string, ReminderFrequency> {
+  if (typeof raw !== 'string' || !raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, ReminderFrequency> = {};
+    for (const [jobId, freq] of Object.entries(parsed)) {
+      if (isReminderFrequency(freq)) out[jobId] = freq;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export type JobAlertKind = 'start' | 'complete' | 'overdue';
+
+export interface PlannedJobAlert {
+  fireAt: Date;
+  kind: JobAlertKind;
+}
+
+export const alertIdentifier = (jobId: string, fireAt: Date) =>
+  `job:${jobId}:alert:${fireAt.getFullYear()}-${String(fireAt.getMonth() + 1).padStart(2, '0')}-${String(fireAt.getDate()).padStart(2, '0')}-${String(fireAt.getHours()).padStart(2, '0')}`;
+
+/** Move a fire time out of quiet hours to the quiet-end hour. */
+export function applyQuietHours(date: Date, prefs: ReminderPrefs): Date {
+  const { quietStart, quietEnd } = prefs;
+  if (quietStart === quietEnd) return date;
+  const h = date.getHours();
+  const inQuiet =
+    quietStart > quietEnd ? h >= quietStart || h < quietEnd : h >= quietStart && h < quietEnd;
+  if (!inQuiet) return date;
+  const d = new Date(date);
+  if (quietStart > quietEnd && h >= quietStart) d.setDate(d.getDate() + 1);
+  d.setHours(quietEnd, 0, 0, 0);
+  return d;
+}
+
+const CADENCE_DAYS: Partial<Record<ReminderFrequency, number>> = {
+  daily_morning: 1,
+  twice_daily: 1,
+  every_2_days: 2,
+  every_3_days: 3,
+  weekly: 7,
+};
+
+export const ALERT_HORIZON_DAYS = 21;
+export const ALERT_MAX_PER_JOB = 40;
+
+/**
+ * Plan frequency alerts for one job. Pending/Cutting = start alerts,
+ * Sewing/Finishing = complete alerts, Ready/Delivered = none (complete).
+ * Escalation near delivery overrides a lazy cadence: within 3 days at
+ * least daily, delivery eve/day and overdue morning + evening.
+ */
+export function planJobAlerts(input: {
+  status: string;
+  deliveryDate: Date;
+  now: Date;
+  prefs: ReminderPrefs;
+  override?: ReminderFrequency;
+}): PlannedJobAlert[] {
+  const { status, deliveryDate, now, prefs } = input;
+  if (status === 'Ready' || status === 'Delivered') return [];
+  const frequency = input.override ?? prefs.frequency;
+  if (frequency === 'off') return [];
+
+  const kind: JobAlertKind =
+    status === 'Pending' || status === 'Cutting' ? 'start' : 'complete';
+  const deliveryDay = atHour(deliveryDate, 0);
+  const interval = intervalMinutesFor(frequency, prefs);
+  if (interval !== null) {
+    // Every X minutes/hours through the working day until complete.
+    // Near delivery the interval tightens (never looser than hourly on
+    // delivery eve/day or while overdue).
+    const alerts: PlannedJobAlert[] = [];
+    const seen = new Set<number>();
+    for (let offset = 0; offset <= ALERT_HORIZON_DAYS; offset++) {
+      const day = atHour(now, 0);
+      day.setDate(day.getDate() + offset);
+      const daysUntil = Math.round((deliveryDay.getTime() - day.getTime()) / 86400000);
+      const step = daysUntil <= 1 ? Math.min(interval, 60) : interval;
+      const start = atHour(day, prefs.morningHour);
+      const endHour = prefs.quietStart === prefs.quietEnd ? 21 : prefs.quietStart;
+      const end = atHour(day, endHour);
+      for (let t = start.getTime(); t < end.getTime(); t += step * 60000) {
+        const fireAt = applyQuietHours(new Date(t), prefs);
+        if (fireAt.getTime() <= now.getTime() || seen.has(fireAt.getTime())) continue;
+        seen.add(fireAt.getTime());
+        alerts.push({ fireAt, kind: daysUntil < 0 ? 'overdue' : kind });
+        if (alerts.length >= ALERT_MAX_PER_JOB) return alerts;
+      }
+    }
+    return alerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+  }
+  const alerts: PlannedJobAlert[] = [];
+  const seen = new Set<number>();
+
+  for (let offset = 0; offset <= ALERT_HORIZON_DAYS; offset++) {
+    const day = atHour(now, 0);
+    day.setDate(day.getDate() + offset);
+    const daysUntil = Math.round((deliveryDay.getTime() - day.getTime()) / 86400000);
+    const overdue = daysUntil < 0;
+    // Escalation decides the minimum rhythm for this day.
+    const escalatedDaily = daysUntil <= 3;
+    const escalatedTwice = daysUntil <= 1;
+    const onCadence = offset % (CADENCE_DAYS[frequency] ?? 1) === 0;
+    if (!onCadence && !escalatedDaily) continue;
+    const hours =
+      frequency === 'twice_daily' || escalatedTwice
+        ? [prefs.morningHour, prefs.eveningHour]
+        : [prefs.morningHour];
+    for (const hour of hours) {
+      const slot = atHour(day, hour);
+      const fireAt = applyQuietHours(slot, prefs);
+      if (fireAt.getTime() <= now.getTime()) continue;
+      if (seen.has(fireAt.getTime())) continue;
+      seen.add(fireAt.getTime());
+      alerts.push({ fireAt, kind: overdue ? 'overdue' : kind });
+      if (alerts.length >= ALERT_MAX_PER_JOB) return alerts;
+    }
+  }
+  return alerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
 }

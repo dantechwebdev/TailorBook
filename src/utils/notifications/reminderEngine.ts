@@ -5,11 +5,16 @@ import { getFirstName } from '../helpers';
 import { ALL_PRESETS, DEFAULT_REMINDER_HOUR } from './presets';
 import {
   DEFAULT_REMINDER_MINUTES,
+  DEFAULT_REMINDER_PREFS,
+  ReminderFrequency,
+  ReminderPrefs,
   adjustReminderTime,
+  alertIdentifier,
   computeReminderDate,
   overdueIdentifier,
   overduePrefix,
   parseDeliveryDate,
+  planJobAlerts,
   planOverdueDates,
   planReconcile,
   reminderIdentifier,
@@ -34,6 +39,37 @@ function jobReminderContent(job: Job, label: string) {
     title: `${name}'s ${job.outfitType}`,
     body,
     data: { jobId: job.id, type: 'job_reminder' },
+  };
+}
+
+function jobAlertContent(job: Job, kind: 'start' | 'complete' | 'overdue') {
+  const name = getFirstName(job.customerName);
+  const due = relativeDueText(job.deliveryDate);
+  const garment = job.outfitType.toLowerCase();
+  if (kind === 'overdue') {
+    return {
+      title: `Finish ${name}'s ${garment} — overdue`,
+      body: `${name}'s ${garment} ${due} and is still ${job.status.toLowerCase()}. Time to complete it.`,
+      data: { jobId: job.id, type: 'job_alert' },
+    };
+  }
+  if (kind === 'start') {
+    const dueDay = parseDeliveryDate(job.deliveryDate).toLocaleDateString('en-NG', {
+      weekday: 'short',
+    });
+    return {
+      title: `${name}'s ${garment} — due ${dueDay}, not started yet`,
+      body:
+        job.status === 'Pending'
+          ? `Start today? ${name} will come for it ${due.replace('is ', '')}. Don't let it surprise you.`
+          : `Cutting is next. ${name}'s ${garment} ${due}.`,
+      data: { jobId: job.id, type: 'job_alert' },
+    };
+  }
+  return {
+    title: `Complete ${name}'s ${garment}`,
+    body: `${name}'s ${garment} ${due} — it's ${job.status.toLowerCase()}, keep it moving to ready.`,
+    data: { jobId: job.id, type: 'job_alert' },
   };
 }
 
@@ -156,24 +192,81 @@ interface DesiredEntry {
 export async function reconcileReminders(
   jobs: Job[],
   reminders: JobReminder[],
-  scratchNotes: ScratchNote[] = []
+  scratchNotes: ScratchNote[] = [],
+  prefs: ReminderPrefs = DEFAULT_REMINDER_PREFS,
+  overrides: Record<string, ReminderFrequency> = {}
 ): Promise<ReconcileReport> {
   const now = new Date();
   const jobsById = new Map(jobs.map((j) => [j.id, j]));
   const desired: DesiredEntry[] = [];
 
+  // Frequency alerts: pending jobs only, tailor-set rhythm, escalating
+  // near delivery, stopping the moment a job is Ready/Delivered.
+  for (const job of jobs) {
+    for (const alert of planJobAlerts({
+      status: job.status,
+      deliveryDate: parseDeliveryDate(job.deliveryDate),
+      now,
+      prefs,
+      override: overrides[job.id],
+    })) {
+      desired.push({
+        identifier: alertIdentifier(job.id, alert.fireAt),
+        fireAt: alert.fireAt,
+        content: jobAlertContent(job, alert.kind),
+      });
+    }
+  }
+
+  if (prefs.digest) {
+    // One combined alert per slot: today's pending jobs in delivery order,
+    // so the tailor can arrange the day's workflow at a glance.
+    const bySlot = new Map<number, DesiredEntry[]>();
+    for (const entry of desired) {
+      const key = entry.fireAt.getTime();
+      bySlot.set(key, [...(bySlot.get(key) ?? []), entry]);
+    }
+    const grouped: DesiredEntry[] = [];
+    for (const [time, entries] of bySlot) {
+      if (entries.length === 1) {
+        grouped.push(entries[0]);
+        continue;
+      }
+      const jobsInOrder = entries
+        .map((e) => jobsById.get(String(e.content.data?.jobId)))
+        .filter((j): j is Job => !!j)
+        .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
+      const lines = jobsInOrder
+        .slice(0, 3)
+        .map(
+          (j) =>
+            `${getFirstName(j.customerName)}'s ${j.outfitType.toLowerCase()} (${j.status.toLowerCase()}, ${relativeDueText(j.deliveryDate)})`
+        );
+      const extra = jobsInOrder.length - lines.length;
+      grouped.push({
+        identifier: `digest:${new Date(time).toISOString()}`,
+        fireAt: new Date(time),
+        content: {
+          title: `${jobsInOrder.length} pending jobs — in delivery order`,
+          body: lines.join(' · ') + (extra > 0 ? ` · +${extra} more` : ''),
+          data: { type: 'job_digest' },
+        },
+      });
+    }
+    desired.length = 0;
+    desired.push(...grouped);
+  }
+
   for (const reminder of reminders) {
     const job = jobsById.get(reminder.jobId);
-    if (!job || job.status === 'Delivered') continue;
-    if (reminder.isRecurringOverdue) {
-      if (job.status === 'Ready') continue;
-      planOverdueDates(parseDeliveryDate(job.deliveryDate), now).forEach((date, i) => {
-        desired.push({
-          identifier: overdueIdentifier(job.id, i),
-          fireAt: date,
-          content: overdueContent(job),
-        });
-      });
+    if (!job || job.status === 'Delivered' || job.status === 'Ready') continue;
+    // Old fixed defaults + daily-overdue rows are superseded by frequency
+    // alerts; custom reminders the tailor added themselves still fire.
+    if (reminder.isRecurringOverdue) continue;
+    if (
+      reminder.minutesBeforeDelivery !== undefined &&
+      DEFAULT_REMINDER_MINUTES.includes(reminder.minutesBeforeDelivery)
+    ) {
       continue;
     }
     const wanted = new Date(reminder.scheduledAt);

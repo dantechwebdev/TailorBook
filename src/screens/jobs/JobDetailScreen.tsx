@@ -46,6 +46,12 @@ import {
   WhatsAppMessageType,
 } from '../../utils/whatsapp';
 import { REMINDER_PRESETS, computeReminderDate } from '../../utils/notifications/presets';
+import {
+  REMINDER_FREQUENCY_OPTIONS,
+  ReminderFrequency,
+  parseJobReminderOverrides,
+  parseReminderPrefs,
+} from '../../utils/notifications/reminderLogic';
 import { useAIContext } from '../../services/ai/context/ContextEngine';
 import { showSuccessMoment } from '../../components/success/SuccessMoment';
 
@@ -125,7 +131,7 @@ const JobDetailScreen: React.FC = () => {
     getJob, getCustomer, updateJobStatus, deleteJob,
     getMeasurementsByCustomer, settings,
     addJobReminder, removeJobReminder, getJobReminders,
-    hasRecurringOverdueReminder, setRecurringOverdueReminder,
+    hasRecurringOverdueReminder, setRecurringOverdueReminder, saveSettings,
   } = useStore();
 
   const job = getJob(jobId);
@@ -161,13 +167,15 @@ const JobDetailScreen: React.FC = () => {
 
   // ─── Core state
   const [showStatusPicker, setShowStatusPicker] = useState(false);
+  const [showAlertFrequency, setShowAlertFrequency] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [waPreview, setWaPreview] = useState<WaPreview | null>(null);
 
   // ─── Reminder state
   const [showAddReminder, setShowAddReminder] = useState(false);
-  const [reminderMode, setReminderMode] = useState<'before_delivery' | 'specific_date'>('before_delivery');
+  const [reminderMode, setReminderMode] = useState<'regular' | 'one'>('regular');
+  const [specificDayOffset, setSpecificDayOffset] = useState(1);
   const [reminderDaysBefore, setReminderDaysBefore] = useState(3);
   const [reminderRepeatEvery, setReminderRepeatEvery] = useState(0);
   const [specificDate, setSpecificDate] = useState('');
@@ -213,26 +221,18 @@ const JobDetailScreen: React.FC = () => {
   // ─── Computed reminder preview date
   const computedReminderDate = useMemo<Date | null>(() => {
     if (!job) return null;
-    if (reminderMode === 'before_delivery') {
-      try {
-        const d = subDays(parseISO(job.deliveryDate), reminderDaysBefore);
-        d.setHours(8, 0, 0, 0);
-        return d;
-      } catch { return null; }
-    } else {
-      if (!specificDate) return null;
-      try {
-        const d = parseISO(specificDate);
-        if (isNaN(d.getTime())) return null;
-        d.setHours(specificHour, 0, 0, 0);
-        return d;
-      } catch { return null; }
+    if (reminderMode === 'one') {
+      const d = new Date();
+      d.setDate(d.getDate() + specificDayOffset);
+      d.setHours(specificHour, 0, 0, 0);
+      return d;
     }
-  }, [reminderMode, reminderDaysBefore, specificDate, specificHour, job]);
+    return null;
+  }, [reminderMode, specificDayOffset, specificHour, job]);
 
   // ─── Repeat-generated dates (preview)
   const repeatGeneratedDates = useMemo<Date[]>(() => {
-    if (!job || reminderMode !== 'before_delivery' || reminderRepeatEvery === 0) return [];
+    if (!job || reminderRepeatEvery === 0) return [];
     try {
       const deliveryDate = parseISO(job.deliveryDate);
       const dates: Date[] = [];
@@ -398,7 +398,7 @@ const JobDetailScreen: React.FC = () => {
     if (addingReminder) return;
     setAddingReminder(true);
     try {
-      if (reminderMode === 'before_delivery') {
+      if (reminderMode === 'one' && selectedPresetKey !== 'chosen-day') {
         const date = computeReminderDate(parseISO(job.deliveryDate), selectedPreset.minutesBefore);
         if (!isAfter(date, new Date())) {
           Alert.alert('Date has passed', 'This reminder date is already in the past. Choose a shorter time before delivery.');
@@ -409,20 +409,13 @@ const JobDetailScreen: React.FC = () => {
         if (result && result.status !== 'scheduled') {
           Alert.alert('Reminder saved, but not scheduled', reminderStatusMessage(result.status));
         }
-      } else {
-        // Specific date
-        if (!specificDate) {
-          Alert.alert('No date', 'Please enter a date in YYYY-MM-DD format.');
-          return;
-        }
-        const date = parseISO(specificDate);
-        if (isNaN(date.getTime())) {
-          Alert.alert('Invalid date', 'Please enter a valid date like 2025-07-15.');
-          return;
-        }
+      } else if (reminderMode === 'one') {
+        // Chosen day + time, picked with plain chips — no typed dates.
+        const date = new Date();
+        date.setDate(date.getDate() + specificDayOffset);
         date.setHours(specificHour, 0, 0, 0);
         if (!isAfter(date, new Date())) {
-          Alert.alert('Date has passed', 'Please choose a future date and time.');
+          Alert.alert('That time has passed', 'Choose a later day or time.');
           return;
         }
         const result = await addJobReminder(job.id, date, reminderLabel);
@@ -438,7 +431,7 @@ const JobDetailScreen: React.FC = () => {
       setReminderRepeatEvery(0);
       setSpecificDate('');
       setSpecificHour(8);
-      setReminderMode('before_delivery');
+      setReminderMode('regular');
       setSelectedPresetKey(REMINDER_PRESETS[REMINDER_PRESETS.length - 4]?.key ?? REMINDER_PRESETS[0].key);
     } finally {
       setAddingReminder(false);
@@ -467,6 +460,7 @@ const JobDetailScreen: React.FC = () => {
           { label: 'AI Studio', hint: `Make design samples for this ${job.outfitType.toLowerCase()}`, icon: 'sparkles-outline', onPress: () => navigation.navigate('TailorStudioScreen', { jobId, customerId: job.customerId }) },
           { label: 'Job summary', icon: 'document-text-outline', onPress: () => setShowSummary(true) },
           { label: 'Add a reminder', icon: 'notifications-outline', onPress: () => setShowAddReminder(true) },
+          { label: 'Alert frequency for this job', hint: 'How often TailorBook nudges you about this job', icon: 'time-outline', onPress: () => setShowAlertFrequency(true) },
           { label: 'WhatsApp: order confirmation', icon: 'logo-whatsapp', onPress: () => handleWhatsApp('job_created') },
           { label: job.deliveryType === 'waybill' ? 'WhatsApp: ready to dispatch' : 'WhatsApp: ready for pickup', icon: 'logo-whatsapp', onPress: () => handleWhatsApp(primaryWaType) },
           ...(job.balance > 0 ? [{ label: 'WhatsApp: payment reminder', hint: `Balance ${formatNaira(job.balance)}`, icon: 'logo-whatsapp', onPress: () => handleWhatsApp('payment_reminder') }] : []),
@@ -673,13 +667,19 @@ const JobDetailScreen: React.FC = () => {
         {/* ─── Reminders ─── */}
         <CollapsibleSection
           title="Reminders"
-          subtitle={customReminders.length > 0 ? `${customReminders.length} set for this job` : 'None set yet'}
+          subtitle={
+            job.status === 'Ready' || job.status === 'Delivered'
+              ? 'Alerts stopped — job complete'
+              : customReminders.length > 0
+                ? `${customReminders.length} set for this job`
+                : 'Regular alerts until complete'
+          }
           icon="notifications-outline"
           style={styles.section}
         >
           <View>
             {/* Custom reminders */}
-            {customReminders.map((r, idx) => {
+            {(job.status === 'Ready' || job.status === 'Delivered' ? [] : customReminders).map((r, idx) => {
               const date = new Date(r.scheduledAt);
               const isPast = isBefore(date, new Date());
               return (
@@ -811,31 +811,80 @@ const JobDetailScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, styles.reminderSheet]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Add Reminder</Text>
+            <Text style={styles.modalTitle}>Never forget this job</Text>
 
-            {/* Mode selector */}
+            {/* Mode selector: regular alerts until complete, or one reminder */}
             <View style={styles.modeTabRow}>
               <TouchableOpacity
-                onPress={() => setReminderMode('before_delivery')}
-                style={[styles.modeTab, reminderMode === 'before_delivery' && styles.modeTabActive]}
+                onPress={() => setReminderMode('regular')}
+                style={[styles.modeTab, reminderMode === 'regular' && styles.modeTabActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: reminderMode === 'regular' }}
               >
-                <Text style={[styles.modeTabText, reminderMode === 'before_delivery' && styles.modeTabTextActive]}>
-                  Before delivery
+                <Text style={[styles.modeTabText, reminderMode === 'regular' && styles.modeTabTextActive]}>
+                  Alert me regularly
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setReminderMode('specific_date')}
-                style={[styles.modeTab, reminderMode === 'specific_date' && styles.modeTabActive]}
+                onPress={() => setReminderMode('one')}
+                style={[styles.modeTab, reminderMode === 'one' && styles.modeTabActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: reminderMode === 'one' }}
               >
-                <Text style={[styles.modeTabText, reminderMode === 'specific_date' && styles.modeTabTextActive]}>
-                  Specific date
+                <Text style={[styles.modeTabText, reminderMode === 'one' && styles.modeTabTextActive]}>
+                  One reminder
                 </Text>
               </TouchableOpacity>
             </View>
 
-            {reminderMode === 'before_delivery' ? (
+            {reminderMode === 'regular' ? (
               <>
-                <Text style={styles.reminderSubTitle}>Remind me</Text>
+                <Text style={styles.reminderSubTitle}>
+                  Keep alerting me about this job until it is complete — so it never
+                  surprises me on delivery day.
+                </Text>
+                <View style={styles.chipRow}>
+                  {[
+                    { label: 'Every 30 minutes', freq: 'every_30m' as ReminderFrequency },
+                    { label: 'Every hour', freq: 'every_hour' as ReminderFrequency },
+                    { label: 'Every 2 hours', freq: 'every_120m' as ReminderFrequency },
+                    { label: 'Every 3 hours', freq: 'every_3_hours' as ReminderFrequency },
+                    { label: 'Twice a day', freq: 'twice_daily' as ReminderFrequency },
+                    { label: 'Every morning', freq: 'daily_morning' as ReminderFrequency },
+                    { label: 'Every 2 days', freq: 'every_2_days' as ReminderFrequency },
+                    { label: 'Off for this job', freq: 'off' as ReminderFrequency },
+                  ].map((option) => {
+                    const overrides = parseJobReminderOverrides(settings?.jobReminderOverrides);
+                    const selected = overrides[jobId] === option.freq;
+                    return (
+                      <TouchableOpacity
+                        key={option.label}
+                        style={[styles.chip, selected && styles.chipActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={option.label}
+                        onPress={async () => {
+                          await saveSettings({
+                            jobReminderOverrides: JSON.stringify({ ...overrides, [jobId]: option.freq }),
+                          });
+                          setShowAddReminder(false);
+                        }}
+                      >
+                        <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                          {option.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <Text style={styles.reminderSubTitle}>
+                  Alerts come through the working day, respect quiet hours, step up
+                  near delivery, and stop when the job is ready or delivered.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.reminderSubTitle}>Before delivery</Text>
                 <View style={styles.chipRow}>
                   {REMINDER_PRESETS.map((preset) => (
                     <TouchableOpacity
@@ -848,44 +897,59 @@ const JobDetailScreen: React.FC = () => {
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={styles.reminderSubTitle}>Date (YYYY-MM-DD)</Text>
-                <TextInput
-          keyboardAppearance={isDark ? 'dark' : 'light'}
-          selectionColor={Colors.primary}
-                  style={styles.reminderInput}
-                  value={specificDate}
-                  onChangeText={setSpecificDate}
-                  placeholder="e.g. 2025-07-15"
-                  placeholderTextColor={Colors.textTertiary}
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                />
-
-                <Text style={styles.reminderSubTitle}>Time</Text>
-                <View style={styles.chipRow}>
-                  {[6, 7, 8, 9, 10, 12].map((h) => (
-                    <TouchableOpacity
-                      key={h}
-                      onPress={() => setSpecificHour(h)}
-                      style={[styles.chip, specificHour === h && styles.chipActive]}
-                    >
-                      <Text style={[styles.chipText, specificHour === h && styles.chipTextActive]}>
-                        {h < 12 ? `${h}am` : '12pm'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                {computedReminderDate && (
-                  <View style={styles.reminderPreviewBox}>
-                    <Text style={styles.reminderPreviewText}>
-                      Will remind on: {format(computedReminderDate, 'EEE d MMM yyyy')} at {format(computedReminderDate, 'h:mm a')}
+                  <TouchableOpacity
+                    style={[styles.chip, selectedPresetKey === 'chosen-day' && styles.chipActive]}
+                    onPress={() => setSelectedPresetKey('chosen-day')}
+                  >
+                    <Text style={[styles.chipText, selectedPresetKey === 'chosen-day' && styles.chipTextActive]}>
+                      On a day I choose
                     </Text>
-                  </View>
+                  </TouchableOpacity>
+                </View>
+                {selectedPresetKey === 'chosen-day' && (
+                  <>
+                    <Text style={styles.reminderSubTitle}>Which day?</Text>
+                    <View style={styles.chipRow}>
+                      {[
+                        { label: 'Today', offset: 0 },
+                        { label: 'Tomorrow', offset: 1 },
+                        { label: 'In 2 days', offset: 2 },
+                        { label: 'In 3 days', offset: 3 },
+                        { label: 'In 1 week', offset: 7 },
+                      ].map((option) => (
+                        <TouchableOpacity
+                          key={option.label}
+                          onPress={() => setSpecificDayOffset(option.offset)}
+                          style={[styles.chip, specificDayOffset === option.offset && styles.chipActive]}
+                        >
+                          <Text style={[styles.chipText, specificDayOffset === option.offset && styles.chipTextActive]}>
+                            {option.label}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Text style={styles.reminderSubTitle}>What time?</Text>
+                    <View style={styles.chipRow}>
+                      {[6, 7, 8, 9, 10, 12, 15, 17].map((h) => (
+                        <TouchableOpacity
+                          key={h}
+                          onPress={() => setSpecificHour(h)}
+                          style={[styles.chip, specificHour === h && styles.chipActive]}
+                        >
+                          <Text style={[styles.chipText, specificHour === h && styles.chipTextActive]}>
+                            {h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    {computedReminderDate && (
+                      <View style={styles.reminderPreviewBox}>
+                        <Text style={styles.reminderPreviewText}>
+                          Will remind on: {format(computedReminderDate, 'EEE d MMM')} at {format(computedReminderDate, 'h:mm a')}
+                        </Text>
+                      </View>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -902,6 +966,7 @@ const JobDetailScreen: React.FC = () => {
               maxLength={60}
             />
 
+            {reminderMode === 'one' && (
             <TouchableOpacity
               onPress={handleSaveReminder}
               disabled={addingReminder}
@@ -912,10 +977,68 @@ const JobDetailScreen: React.FC = () => {
                 {addingReminder ? 'Saving…' : 'Add Reminder'}
               </Text>
             </TouchableOpacity>
+            )}
 
             <TouchableOpacity onPress={() => setShowAddReminder(false)} style={styles.cancelPreviewBtn}>
               <Text style={styles.cancelPreviewText}>Cancel</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+
+      {/* ─── Alert frequency for this job ─── */}
+      <Modal visible={showAlertFrequency} transparent animationType="slide" presentationStyle="overFullScreen" onRequestClose={() => setShowAlertFrequency(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Alerts for this job</Text>
+            <Text style={{ color: Colors.textSecondary, marginBottom: Spacing.md, lineHeight: 20 }}>
+              How often should TailorBook alert you to start and complete this job?
+              Alerts stop when it is ready or delivered.
+            </Text>
+            {(() => {
+              const overrides = parseJobReminderOverrides(settings?.jobReminderOverrides);
+              const current = overrides[jobId];
+              const usual = parseReminderPrefs(settings as unknown as Record<string, unknown>).frequency;
+              const choose = async (freq: ReminderFrequency | null) => {
+                const next = { ...overrides };
+                if (freq) next[jobId] = freq; else delete next[jobId];
+                await saveSettings({ jobReminderOverrides: JSON.stringify(next) });
+                setShowAlertFrequency(false);
+              };
+              const row = (label: string, hint: string, selected: boolean, onPress: () => void) => (
+                <TouchableOpacity
+                  key={label}
+                  onPress={onPress}
+                  style={[styles.statusOption, selected && { backgroundColor: Colors.primaryFaint }]}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${label}. ${hint}`}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.statusOptionText, selected && { color: Colors.primary, fontWeight: Typography.bold }]}>{label}</Text>
+                    <Text style={{ color: Colors.textSecondary, fontSize: Typography.sm }}>{hint}</Text>
+                  </View>
+                  {selected && <CheckIcon size={16} color={Colors.primary} />}
+                </TouchableOpacity>
+              );
+              return (
+                <>
+                  {row(
+                    'Use my usual rhythm',
+                    REMINDER_FREQUENCY_OPTIONS.find((o) => o.key === usual)?.label ?? 'Every morning',
+                    !current,
+                    () => choose(null)
+                  )}
+                  {REMINDER_FREQUENCY_OPTIONS.map((option) =>
+                    row(option.label, option.hint, current === option.key, () => choose(option.key))
+                  )}
+                </>
+              );
+            })()}
+            <Button label="Cancel" onPress={() => setShowAlertFrequency(false)} variant="ghost" style={{ marginTop: Spacing.md }} />
           </View>
         </View>
       </Modal>

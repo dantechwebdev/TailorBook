@@ -16,6 +16,12 @@ const {
   scratchIdentifier,
   isTailorBookIdentifier,
   DEFAULT_REMINDER_MINUTES,
+  DEFAULT_REMINDER_PREFS,
+  planJobAlerts,
+  applyQuietHours,
+  parseReminderPrefs,
+  parseJobReminderOverrides,
+  alertIdentifier,
 } = require('../test-dist/src/utils/notifications/reminderLogic.js');
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
@@ -129,8 +135,91 @@ test('reconcile: stale OS time reschedules; unknown trigger time is trusted', ()
 
 test('trigger shape matches expo-notifications 0.28 and identifiers are owned', () => {
   const date = local(2027, 1, 20, 8);
-  assert.deepEqual(buildDateTrigger(date), { date, channelId: 'job-reminders' });
+  assert.deepEqual(buildDateTrigger(date), { date, channelId: 'job-alerts-v2' });
   assert.ok(isTailorBookIdentifier(reminderIdentifier('j', 'r')));
   assert.ok(isTailorBookIdentifier(scratchIdentifier('n')));
   assert.ok(!isTailorBookIdentifier('test:1'));
+});
+
+
+const prefs = { ...DEFAULT_REMINDER_PREFS };
+
+test('frequency alerts: pending job daily morning start alerts', () => {
+  const alerts = planJobAlerts({
+    status: 'Pending', deliveryDate: local(2027, 1, 20), now: local(2027, 1, 10, 6), prefs,
+  });
+  assert.ok(alerts.length >= 10);
+  assert.equal(alerts[0].fireAt.getTime(), local(2027, 1, 10, 8).getTime());
+  assert.ok(alerts.every((a) => a.kind === 'start' || a.kind === 'overdue'));
+  assert.ok(alerts.every((a) => a.fireAt.getHours() === 8 || a.fireAt.getHours() === 17));
+});
+
+test('frequency alerts: sewing = complete, ready/delivered = none, off = none', () => {
+  const base = { deliveryDate: local(2027, 1, 20), now: local(2027, 1, 10, 6), prefs };
+  assert.ok(planJobAlerts({ ...base, status: 'Sewing' }).every((a) => a.kind !== 'start'));
+  assert.deepEqual(planJobAlerts({ ...base, status: 'Ready' }), []);
+  assert.deepEqual(planJobAlerts({ ...base, status: 'Delivered' }), []);
+  assert.deepEqual(planJobAlerts({ ...base, status: 'Pending', override: 'off' }), []);
+});
+
+test('frequency alerts: every-3-days cadence, twice-daily slots, override wins', () => {
+  const base = { status: 'Pending', deliveryDate: local(2027, 2, 20), now: local(2027, 1, 10, 6) };
+  const lazy = planJobAlerts({ ...base, prefs: { ...prefs, frequency: 'every_3_days' } });
+  const days = lazy.map((a) => a.fireAt.getDate());
+  assert.deepEqual(days.slice(0, 4), [10, 13, 16, 19]);
+  const twice = planJobAlerts({ ...base, prefs, override: 'twice_daily' });
+  assert.equal(twice[0].fireAt.getHours(), 8);
+  assert.equal(twice[1].fireAt.getHours(), 17);
+});
+
+test('frequency alerts: escalation near delivery and overdue', () => {
+  // Weekly cadence still steps up to daily within 3 days, twice on eve/day.
+  const alerts = planJobAlerts({
+    status: 'Cutting', deliveryDate: local(2027, 1, 13), now: local(2027, 1, 10, 6),
+    prefs: { ...prefs, frequency: 'weekly' },
+  });
+  const byDay = {};
+  for (const a of alerts) byDay[a.fireAt.getDate()] = (byDay[a.fireAt.getDate()] ?? 0) + 1;
+  assert.equal(byDay[11], 1);
+  assert.equal(byDay[12], 2);
+  assert.equal(byDay[13], 2);
+  const overdue = planJobAlerts({
+    status: 'Sewing', deliveryDate: local(2027, 1, 9), now: local(2027, 1, 10, 6), prefs,
+  });
+  assert.ok(overdue.length > 0 && overdue.every((a) => a.kind === 'overdue'));
+});
+
+test('quiet hours move alerts to morning; prefs/overrides parse safely', () => {
+  assert.equal(applyQuietHours(local(2027, 1, 10, 22), prefs).getTime(), local(2027, 1, 11, 7).getTime());
+  assert.equal(applyQuietHours(local(2027, 1, 10, 5), prefs).getTime(), local(2027, 1, 10, 7).getTime());
+  assert.equal(applyQuietHours(local(2027, 1, 10, 8), prefs).getTime(), local(2027, 1, 10, 8).getTime());
+  assert.equal(parseReminderPrefs({ reminderFrequency: 'bogus' }).frequency, 'daily_morning');
+  assert.equal(parseReminderPrefs({ reminderFrequency: 'weekly' }).frequency, 'weekly');
+  assert.deepEqual(parseJobReminderOverrides('{"j1":"twice_daily","j2":"nope"}'), { j1: 'twice_daily' });
+  assert.deepEqual(parseJobReminderOverrides('not json'), {});
+  assert.match(alertIdentifier('j1', local(2027, 1, 10, 8)), /^job:j1:alert:2027-01-10-08$/);
+});
+
+
+test('interval alerts: every 3 hours through working day, quiet hours respected', () => {
+  const alerts = planJobAlerts({
+    status: 'Pending', deliveryDate: local(2027, 1, 20), now: local(2027, 1, 10, 6),
+    prefs: { ...prefs, frequency: 'every_3_hours' },
+  });
+  const today = alerts.filter((a) => a.fireAt.getDate() === 10).map((a) => a.fireAt.getHours());
+  assert.deepEqual(today, [8, 11, 14, 17, 20]);
+  assert.ok(alerts.every((a) => a.fireAt.getHours() < 21 && a.fireAt.getHours() >= 7));
+});
+
+test('interval alerts: per-job every-30m override tightens near delivery, stops when ready', () => {
+  const alerts = planJobAlerts({
+    status: 'Pending', deliveryDate: local(2027, 1, 11), now: local(2027, 1, 10, 6),
+    prefs, override: 'every_30m',
+  });
+  assert.ok(alerts.length > 10);
+  assert.equal(alerts[1].fireAt.getTime() - alerts[0].fireAt.getTime(), 30 * 60000);
+  assert.deepEqual(planJobAlerts({
+    status: 'Ready', deliveryDate: local(2027, 1, 11), now: local(2027, 1, 10, 6),
+    prefs, override: 'every_30m',
+  }), []);
 });
