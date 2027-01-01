@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { useStore } from '../../context/store';
 import { useTheme } from '../../context/ThemeContext';
@@ -34,6 +35,7 @@ import {
  * and a 10-second test notification so firing can be verified on-device.
  */
 const NotificationSettingsCard: React.FC = () => {
+  const navigation = useNavigation<any>();
   const { colors: Colors } = useTheme();
   const { settings, saveSettings, reconcileNotifications } = useStore();
   const [status, setStatus] = useState<NotificationStatus | null>(null);
@@ -59,7 +61,6 @@ const NotificationSettingsCard: React.FC = () => {
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        desc: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, lineHeight: 20 },
         statusLine: {
           fontSize: Typography.sm,
           color: Colors.textPrimary,
@@ -163,9 +164,9 @@ const NotificationSettingsCard: React.FC = () => {
   const prefs = parseReminderPrefs(settings as unknown as Record<string, unknown>);
   const quietKey = `${prefs.quietStart}-${prefs.quietEnd}`;
   const QUIET_OPTIONS = [
-    { key: '21-7', label: 'Quiet 9pm – 7am', start: 21, end: 7 },
-    { key: '22-6', label: 'Quiet 10pm – 6am', start: 22, end: 6 },
-    { key: '0-0', label: 'No quiet hours', start: 0, end: 0 },
+    { key: '21-7', label: '9pm – 7am', start: 21, end: 7 },
+    { key: '22-6', label: '10pm – 6am', start: 22, end: 6 },
+    { key: '0-0', label: 'None', start: 0, end: 0 },
   ];
 
   const permissionText = !status
@@ -173,28 +174,16 @@ const NotificationSettingsCard: React.FC = () => {
     : status.status === 'unsupported'
       ? 'Reminders work in the phone app.'
       : status.granted
-        ? `Reminders are allowed · ${status.scheduledCount} reminder${status.scheduledCount === 1 ? '' : 's'} set on this phone`
+        ? `Allowed · ${status.scheduledCount} set on this phone`
         : status.canAskAgain
-          ? 'Reminders are not allowed yet — tap "Try a reminder" and allow them.'
-          : 'Reminders are blocked in phone settings, so they cannot reach you.';
+          ? 'Not allowed yet — tap "Try a reminder".'
+          : 'Blocked in phone settings.';
 
   return (
     <View>
-      <Text style={styles.desc}>
-        Never forget a customer's job again. Alerts remind you to start and
-        complete people's pending jobs, at the rhythm you choose below — your
-        workshop, organised. They stop when a job is ready or delivered, and
-        come more often as delivery day gets close.
-      </Text>
       <Text style={styles.statusLine}>{permissionText}</Text>
       {status?.channelMuted && (
-        <Text style={styles.warn}>
-          Reminders are set to silent on this phone, so they will not make a sound.
-          Open phone settings, then Notifications, then Job alerts, and turn sound on.
-        </Text>
-      )}
-      {status?.exactAlarmNote && enabled && (
-        <Text style={styles.desc}>{status.exactAlarmNote}</Text>
+        <Text style={styles.warn}>Silent on this phone — turn sound on in phone settings.</Text>
       )}
 
       <View style={styles.row}>
@@ -204,7 +193,7 @@ const NotificationSettingsCard: React.FC = () => {
 
       {enabled && (
         <>
-          <Text style={styles.sectionLabel}>How often should TailorBook alert you?</Text>
+          <Text style={styles.sectionLabel}>How often?</Text>
           <View style={styles.chipRow}>
             {REMINDER_FREQUENCY_OPTIONS.map((option) => {
               const selected = prefs.frequency === option.key;
@@ -224,12 +213,6 @@ const NotificationSettingsCard: React.FC = () => {
                 </TouchableOpacity>
               );
             })}
-          </View>
-          <Text style={styles.desc}>
-            {REMINDER_FREQUENCY_OPTIONS.find((o) => o.key === prefs.frequency)?.hint}.
-            Near delivery day alerts step up on their own.
-          </Text>
-          <View style={styles.chipRow}>
             <TouchableOpacity
               style={[styles.chip, prefs.frequency === 'custom' && prefs.intervalMinutes === 30 && styles.chipSelected]}
               activeOpacity={0.85}
@@ -243,13 +226,9 @@ const NotificationSettingsCard: React.FC = () => {
             </TouchableOpacity>
           </View>
           <View style={styles.row}>
-            <View style={{ flex: 1, paddingRight: Spacing.md }}>
-              <Text style={styles.rowLabel}>One alert for all pending jobs</Text>
-              <Text style={styles.desc}>
-                A single alert listing today's jobs in delivery order, so you can
-                arrange your work. Off means one alert per job.
-              </Text>
-            </View>
+            <Text style={[styles.rowLabel, { flex: 1, paddingRight: Spacing.md }]}>
+              One alert for all pending jobs
+            </Text>
             <Switch
               value={prefs.digest}
               onValueChange={(value) => saveSettings({ reminderDigest: value ? '1' : '0' })}
@@ -335,6 +314,17 @@ const NotificationSettingsCard: React.FC = () => {
         ) : (
           <Text style={[styles.btnText, styles.btnTextSecondary]}>Check my reminders</Text>
         )}
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.btn, styles.btnSecondary]}
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('HelpScreen')}
+        accessibilityRole="button"
+        accessibilityLabel="Learn more about reminders in Help"
+      >
+        <SvgIcon name="help-circle-outline" size={20} color={Colors.textSecondary} />
+        <Text style={[styles.btnText, styles.btnTextSecondary]}>Learn more</Text>
       </TouchableOpacity>
     </View>
   );

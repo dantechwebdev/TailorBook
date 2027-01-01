@@ -25,7 +25,23 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will I get reminders about delivery dates?',
-    a: 'Yes. TailorBook alerts you about pending jobs at the rhythm you choose in Account, then Notifications — every morning by default, more often as delivery day gets close, and alerts stop when a job is ready or delivered. You can also set a different rhythm for one job from its options menu. If reminders are not arriving, open Account, then Notifications: allow reminders, tap "Remind me exactly on time", and try a reminder to check.',
+    a: 'Yes. TailorBook alerts you to start and complete pending jobs, at the rhythm you choose in Account, then Notifications. Alerts stop when a job is ready or delivered. You can also set a different rhythm for one job from its options menu.',
+  },
+  {
+    q: 'How often will TailorBook alert me?',
+    a: 'Every morning by default. In Account, then Notifications, pick your rhythm: twice a day, every few hours, every 30 minutes, or every few days. Near delivery day alerts step up on their own, so an urgent job nags more than a fresh one. Choose Off if you want no regular alerts.',
+  },
+  {
+    q: 'What are quiet hours?',
+    a: 'Hours when TailorBook stays silent, like 9pm to 7am, so reminders never wake you. Pick your quiet hours in Account, then Notifications, or choose None to hear alerts at any hour.',
+  },
+  {
+    q: 'What does "One alert for all pending jobs" do?',
+    a: 'On: one alert listing today\'s pending jobs in delivery order, so you can arrange your work. Off: one alert per job. Find the switch in Account, then Notifications.',
+  },
+  {
+    q: 'Reminders are late or not arriving. What do I check?',
+    a: 'Open Account, then Notifications. Reminders must be allowed, and the status line says how many are set on this phone. Tap "Remind me exactly on time" and allow it, or your phone may deliver reminders late. If they arrive silently, turn sound on for Job alerts in phone settings. Tap "Try a reminder in 10 seconds" to check firing, and "Check my reminders" to set anything missing again.',
   },
   {
     q: 'Can I reuse a customer\'s measurements?',
@@ -48,8 +64,20 @@ const FAQ_ITEMS = [
     a: 'Install TailorBook on the new phone, finish the welcome setup, then go to Account, then "Your records", tap "Bring back my records" and pick your saved file. Your full record book comes back.',
   },
   {
+    q: 'What does a free account unlock?',
+    a: 'A safe copy of your records online, using TailorBook on another phone, sharing with your staff, and more AI Studio samples. The locked rows in Account show each one. Everything on this phone stays free while we test, account or not — no card needed.',
+  },
+  {
+    q: 'What is the safe copy online?',
+    a: 'With an account, TailorBook keeps a copy of your records online and saves changes by itself when you have internet. If this phone is lost, sign in on a new phone and your shop comes back. Account shows whether you are saved online or waiting.',
+  },
+  {
+    q: 'Safe copy online, or my own saved copy file?',
+    a: 'Both protect you, differently. The safe copy online (with an account) updates by itself. Your own saved copy file (Account, then "Your records") is one file you keep wherever you like, and it works with no account. Keeping both is safest.',
+  },
+  {
     q: 'Can multiple tailors use one phone?',
-    a: 'TailorBook keeps one record book per phone, with no accounts. Everyone using the phone sees the same records.',
+    a: 'Yes — everyone using this phone sees the same record book. To share your shop with staff on their own phones, create a free account; sharing is one of the things an account unlocks.',
   },
 ];
 
@@ -119,7 +147,7 @@ const HelpScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenHeader
         title="Help"
-        subtitle="Answers to the questions tailors ask most."
+        subtitle="Answers in plain words."
         onBack={() => navigation.navigate('MainTabs')}
         backLabel="Back to home"
         menuActions={[

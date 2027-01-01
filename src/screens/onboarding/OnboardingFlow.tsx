@@ -121,7 +121,7 @@ const WELCOME_SLIDES: {
     craft: 'stitch',
     eyebrow: 'Welcome',
     title: 'Welcome to TailorBook',
-    body: 'Your workshop, organised — jobs, customers and measurements in one calm book. Never forget a customer\'s job again.',
+    body: 'Your workshop, organised.',
   },
   {
     key: 'welcome-studio',
@@ -129,7 +129,7 @@ const WELCOME_SLIDES: {
     craft: 'studio',
     eyebrow: 'AI Studio',
     title: 'Describe it. See it. Sew it.',
-    body: 'Turn your words into outfit designs and share them on WhatsApp.',
+    body: 'Words in. Outfit designs out.',
   },
   {
     key: 'welcome-tape',
@@ -137,7 +137,7 @@ const WELCOME_SLIDES: {
     craft: 'tape',
     eyebrow: 'Never lost',
     title: 'Never forget a customer\'s job again.',
-    body: 'TailorBook alerts you to start and complete every pending job — no more delivery-day surprises. Your workshop, organised.',
+    body: 'Job alerts, right on time.',
   },
 ];
 
@@ -149,43 +149,43 @@ const SETUP_COPY: Record<
     hero: HERO.senatorFine,
     craft: 'nameplate',
     title: 'What name should customers see?',
-    body: 'This is the name on your invoices, receipts and job cards.',
+    body: 'For your invoices and receipts.',
   },
   shop: {
     hero: HERO.agbadaFine,
     craft: 'signboard',
     title: 'What is your shop called?',
-    body: 'The signboard name customers know you by. You can skip this.',
+    body: 'Your signboard name. Skippable.',
   },
   phone: {
     hero: HERO.evening,
     craft: 'chat',
     title: 'Where can customers reach you?',
-    body: 'Your WhatsApp number, so sharing designs and receipts is one tap.',
+    body: 'Your WhatsApp number.',
   },
   photo: {
     hero: HERO.gown,
     craft: 'swatches',
     title: 'Show your shop\u2019s face',
-    body: 'A photo of your shop or your best work. It appears on your receipts.',
+    body: 'For your receipts.',
   },
   currency: {
     hero: HERO.patternSuit,
     craft: 'coins',
     title: 'How do you price your work?',
-    body: 'Pick the money you charge in for prices and balances.',
+    body: 'The money you charge in.',
   },
   garments: {
     hero: HERO.agbada,
     craft: 'rail',
     title: 'What do you sew?',
-    body: 'Pick your usual cloth. The first one you pick leads new jobs.',
+    body: 'First pick leads new jobs.',
   },
   workdays: {
     hero: HERO.senatorGold,
     craft: 'calendar',
     title: 'When is your shop open?',
-    body: 'Your working days guide your delivery reminders.',
+    body: 'Guides your reminders.',
   },
 };
 
@@ -916,7 +916,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
         craft="stitch"
         eyebrow="Your choice"
         title="How do you want to start?"
-        body="Either way, your shop works fully. Choose what suits you today."
+        body="Pick one to start."
         progressNow={4}
         progressLabel="Choose how to start"
         onBack={goBack}
@@ -931,7 +931,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           {choiceCard(
             'shield-checkmark-outline',
             'Create free account',
-            'A safe copy online, so a lost phone never loses your shop. Unlock more as TailorBook grows. No card needed.',
+            'A safe copy online. No card needed.',
             () => {
               setAuthMode('create');
               setAuthVisible(true);
@@ -948,8 +948,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
             true
           )}
           <Text style={styles.reassure}>
-            You can create an account later anytime from Account — nothing is lost by starting
-            here.
+            You can create an account later anytime from Account.
             {!googleSignInReady()
               ? ' Google sign-in is not ready yet; email works now.'
               : ''}
@@ -1152,8 +1151,8 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           ))}
           <Text style={[styles.reassure, { marginVertical: Spacing.base }]}>
             {accountEmail
-              ? `Your safe copy online is on for ${accountEmail}. A lost phone will never lose your shop.`
-              : 'Your records stay on this phone, free while testing. You can create an account anytime from Account.'}
+              ? `Safe copy online is on for ${accountEmail}.`
+              : 'Your records stay on this phone, free while testing.'}
           </Text>
           {primaryButton(saving ? 'Opening…' : 'Open my shop', handleFinish, saving)}
         </ScrollView>

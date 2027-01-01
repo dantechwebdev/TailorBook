@@ -95,3 +95,31 @@ test('studio is a chat, not a brief form (concept approved 2026-12-31)', () => {
   assert.match(sheet, /PanResponder/, 'sheets swipe to dismiss');
   assert.match(sheet, /onRequestClose=\{onClose\}/, 'sheets dismiss on back');
 });
+
+test('text sweep: explanations live in Help FAQ, not on workflow screens', () => {
+  const card = read('src/components/notifications/NotificationSettingsCard.tsx');
+  // No capability paragraph, hint line, or digest explanation on the card.
+  assert.doesNotMatch(card, /Never forget a customer's job again\. Alerts remind/);
+  assert.doesNotMatch(card, /Near delivery day alerts step up/);
+  assert.doesNotMatch(card, /single alert listing today's jobs/);
+  assert.doesNotMatch(card, /How often should TailorBook alert you/);
+  // Short labels + status + a way into the FAQ instead.
+  assert.match(card, /How often\?/);
+  assert.match(card, /Learn more/);
+  assert.match(card, /navigate\('HelpScreen'\)/);
+
+  const help = read('src/screens/settings/HelpScreen.tsx');
+  for (const topic of [
+    /How often will TailorBook alert me\?/,
+    /What are quiet hours\?/,
+    /One alert for all pending jobs/,
+    /What does a free account unlock\?/,
+    /What is the safe copy online\?/,
+  ]) {
+    assert.match(help, topic);
+  }
+
+  const account = read('src/components/account/AccountSection.tsx');
+  assert.doesNotMatch(account, /FREE_WHILE_TESTING|freeChip/);
+  assert.doesNotMatch(account, /Everything here is free while we test, and your records live/);
+});

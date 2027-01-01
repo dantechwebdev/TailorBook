@@ -313,11 +313,9 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
           <Text style={styles.title}>
             {mode === 'create' ? 'Create your free account' : 'Welcome back'}
           </Text>
-          <Text style={styles.body}>
-            {mode === 'create'
-              ? 'Keep a safe copy of your records online and unlock more. Free while we are testing — no card needed.'
-              : 'Sign in to see your safe copy online and everything your account unlocks.'}
-          </Text>
+          {mode === 'create' && (
+            <Text style={styles.body}>Free while testing — no card needed.</Text>
+          )}
 
           <TouchableOpacity
             style={[styles.googleBtn, !googleReady && styles.googleBtnOff]}
@@ -339,7 +337,7 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
           </TouchableOpacity>
           {!googleReady && (
             <Text style={styles.googleNote}>
-              Google sign-in is not ready yet. Email below works now.
+              Google is not ready yet — email works.
             </Text>
           )}
 
@@ -452,10 +450,7 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
       ) : (
         <FadeSlideIn key="code" index={0} distance={8}>
           <Text style={styles.title}>Check your email</Text>
-          <Text style={styles.body}>
-            We sent a 6-number code to {email.trim()}. Type it here to finish
-            creating your account.
-          </Text>
+          <Text style={styles.body}>We sent a 6-number code to {email.trim()}.</Text>
 
           <View style={{ height: Spacing.lg }} />
           {notice && !error && (

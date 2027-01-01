@@ -26,8 +26,6 @@ import {
 import {
   DEFAULT_FLAGS,
   FeatureFlags,
-  pilotMessage,
-  plainCapMessage,
 } from '../../services/flags/flagsLogic';
 import { fetchFlags } from '../../services/flags/flagsService';
 
@@ -53,28 +51,20 @@ const LOCKED_ROWS: LockedRow[] = [
     key: 'another-phone',
     icon: 'phone-portrait-outline',
     title: 'Use on another phone',
-    signedInDetail: 'On with your account',
+    signedInDetail: '',
   },
   {
     key: 'staff',
     icon: 'people-outline',
     title: 'Share with your staff',
-    signedInDetail: 'On with your account',
+    signedInDetail: '',
   },
   {
     key: 'samples',
     icon: 'sparkles-outline',
     title: 'More AI Studio samples',
-    signedInDetail: 'On with your account',
+    signedInDetail: '',
   },
-];
-
-const FREE_WHILE_TESTING = [
-  'Jobs and customers',
-  'Measurements and reminders',
-  'Scratch Pad notes',
-  'AI Studio free samples',
-  'Your own saved copy file',
 ];
 
 export const AccountSection: React.FC = () => {
@@ -311,19 +301,6 @@ export const AccountSection: React.FC = () => {
           lineHeight: 18,
         },
         rowDivider: { height: 1, backgroundColor: Colors.borderLight, marginLeft: 60 },
-        freeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-        freeChip: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          backgroundColor: Colors.surface,
-          borderWidth: 1,
-          borderColor: Colors.borderLight,
-          borderRadius: Radius.full,
-          paddingHorizontal: Spacing.md,
-          paddingVertical: 8,
-        },
-        freeText: { fontSize: Typography.sm, color: Colors.textPrimary },
         messageBox: {
           flexDirection: 'row',
           gap: Spacing.sm,
@@ -382,14 +359,8 @@ export const AccountSection: React.FC = () => {
           <View style={styles.chip}>
             <Text style={styles.chipText}>FREE WHILE TESTING</Text>
           </View>
-          <Text style={styles.testingTitle}>
-            {'You\'re testing TailorBook on this phone'}
-          </Text>
-          <Text style={styles.testingBody}>
-            Everything here is free while we test, and your records live on
-            this phone. Create a free account to keep a safe copy online and
-            unlock more.
-          </Text>
+          <Text style={styles.testingTitle}>Testing on this phone</Text>
+          <Text style={styles.testingBody}>Free while testing. Records stay here.</Text>
           <PressableScale
             style={styles.createBtn}
             onPress={() => openSheet('create')}
@@ -455,12 +426,6 @@ export const AccountSection: React.FC = () => {
               </Text>
             </View>
           )}
-          {pilotMessage(flags) && (
-            <Text style={styles.statusDetail}>{pilotMessage(flags)}</Text>
-          )}
-          {plainCapMessage(flags) && (
-            <Text style={styles.statusDetail}>{plainCapMessage(flags)}</Text>
-          )}
 
           <View style={styles.accountActions}>
             {pending > 0 && (
@@ -506,13 +471,10 @@ export const AccountSection: React.FC = () => {
         {signedIn ? 'Your account unlocks' : 'Unlock with an account'}
       </Text>
       {LOCKED_ROWS.map((row, index) => {
-        const detail = !signedIn
-          ? 'Unlock with a free account'
-          : row.key === 'safe-copy'
-            ? `${status.label} — ${status.detail}`
-            : row.key === 'samples' && flags.studioDailyCap
-              ? `Up to ${flags.studioDailyCap} samples a day on your account`
-              : row.signedInDetail;
+        const detail =
+          signedIn && row.key === 'samples' && flags.studioDailyCap
+            ? `Up to ${flags.studioDailyCap} a day`
+            : row.signedInDetail;
         return (
           <FadeSlideIn key={row.key} index={index + 1}>
             <PressableScale
@@ -521,14 +483,14 @@ export const AccountSection: React.FC = () => {
                 if (!signedIn) openSheet('create');
                 else if (row.key === 'safe-copy') void drain();
               }}
-              accessibilityLabel={`${row.title}. ${detail}`}
+              accessibilityLabel={signedIn ? row.title : `${row.title}. Unlock with a free account`}
             >
               <View style={styles.rowIcon}>
                 <SvgIcon name={row.icon} size={22} color={Colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>{row.title}</Text>
-                <Text style={styles.rowDetail}>{detail}</Text>
+                {!!detail && <Text style={styles.rowDetail}>{detail}</Text>}
               </View>
               <SvgIcon
                 name={signedIn ? 'checkmark-circle' : 'lock-closed-outline'}
@@ -540,16 +502,6 @@ export const AccountSection: React.FC = () => {
           </FadeSlideIn>
         );
       })}
-
-      <Text style={styles.sectionTitle}>Free while testing</Text>
-      <View style={styles.freeWrap}>
-        {FREE_WHILE_TESTING.map((item) => (
-          <View key={item} style={styles.freeChip}>
-            <SvgIcon name="checkmark" size={14} color={Colors.ready} />
-            <Text style={styles.freeText}>{item}</Text>
-          </View>
-        ))}
-      </View>
 
       <AuthSheet
         visible={sheetVisible}

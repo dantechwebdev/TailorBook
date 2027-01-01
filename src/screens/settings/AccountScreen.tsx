@@ -27,6 +27,7 @@ import { persistPhoto } from '../../utils/photoStorage';
 import NotificationSettingsCard from '../../components/notifications/NotificationSettingsCard';
 import { AccountSection } from '../../components/account/AccountSection';
 import { AppearanceSelector } from '../../components/common/AppearanceSelector';
+import Constants from 'expo-constants';
 import { ActivityIndicator } from 'react-native';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -322,8 +323,7 @@ const AccountScreen: React.FC = () => {
           icon="color-palette-outline"
           style={styles.section}
         >
-          <Text style={styles.planDesc}>Light, dark, or follow your phone. Applies everywhere, immediately.</Text>
-          <View style={{ marginTop: Spacing.md, marginBottom: Spacing.sm }}>
+          <View style={{ marginBottom: Spacing.sm }}>
             <AppearanceSelector />
           </View>
           <SettingRow label="Currency" subtitle={`${settings?.currency || '₦'} — tap to change`} styles={styles} Colors={Colors} onPress={() => setShowCurrencyPicker(true)} />
@@ -331,7 +331,7 @@ const AccountScreen: React.FC = () => {
 
         <CollapsibleSection
           title="Notifications"
-          subtitle="Delivery reminders on this phone"
+          subtitle="Job reminders"
           icon="notifications-outline"
           style={styles.section}
         >
@@ -346,9 +346,7 @@ const AccountScreen: React.FC = () => {
           style={styles.section}
         >
           <Text style={styles.planDesc}>
-            {lastBackupAt
-              ? 'Your records live on this phone. Keep your saved copy somewhere safe, and save a fresh one after busy days.'
-              : 'Your records live only on this phone. Save one file with all your customers, jobs, measurements and photos, and keep it somewhere safe.'}
+            {lastBackupAt ? 'Keep your saved copy somewhere safe.' : 'One file with everything — keep it somewhere safe.'}
           </Text>
           <TouchableOpacity style={[styles.upgradeBtn, { marginTop: Spacing.lg }]} activeOpacity={0.85} onPress={doExport} disabled={backupBusy !== null} accessibilityRole="button" accessibilityLabel="Save a copy of my records">
             {backupBusy === 'export'
@@ -360,7 +358,7 @@ const AccountScreen: React.FC = () => {
 
         <CollapsibleSection
           title="Help and privacy"
-          subtitle="Answers, and where your records live"
+          subtitle="Answers in plain words"
           icon="help-circle-outline"
           style={styles.section}
         >
@@ -368,7 +366,7 @@ const AccountScreen: React.FC = () => {
           <SettingRow label="Privacy" subtitle="Where your records live" styles={styles} Colors={Colors} onPress={() => navigation.navigate('PrivacyScreen')} />
         </CollapsibleSection>
 
-        <Text style={styles.versionText}>TailorBook v1.0.5 · Made for African tailors and designers</Text>
+        <Text style={styles.versionText}>TailorBook v{Constants.expoConfig?.version ?? ''} · Made for African tailors</Text>
         <View style={{ height: Spacing.xxxl }} />
       </ScrollView>
 
