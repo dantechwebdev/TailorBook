@@ -404,3 +404,11 @@ test('studio option row swipes freely: no negative margin, nested scroll, paper-
   assert.match(src, /optionPill: \{[^}]*flexShrink: 0/);
   assert.match(src, /name="paper-plane-outline" size=\{20\}/);
 });
+
+test('studio composer input has no inner border/outline rectangle', () => {
+  const src = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
+  assert.match(src, /underlineColorAndroid="transparent"/);
+  assert.match(src, /input: \{[^}]*borderWidth: 0/);
+  assert.match(src, /outlineStyle: 'none'/);
+  assert.match(src, /inputBar: \{[^}]*borderWidth: 1, borderColor: colors\.border/);
+});

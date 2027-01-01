@@ -16,6 +16,7 @@ import Constants from 'expo-constants';
 import { AccountSession } from '../../services/account/accountLogic';
 import { loadSession, signOut } from '../../services/account/accountService';
 import { fetchFlags } from '../../services/flags/flagsService';
+import { OptionsSheet } from './OptionsMenu';
 
 const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
   const { navigation, state } = props;
@@ -26,6 +27,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
   // Real session from SecureStore — never a fake signed-in state.
   const [session, setSession] = useState<AccountSession | null>(null);
   const [pilot, setPilot] = useState(false);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const refreshSession = useCallback(async () => {
     setSession(await loadSession().catch(() => null));
     fetchFlags().then((f) => setPilot(!!f.pilotCohort)).catch(() => {});
@@ -60,7 +62,7 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
       {/* ─── Header: profile = account context ─── */}
       <TouchableOpacity
         style={styles.header}
-        onPress={() => navigation.navigate('AccountScreen')}
+        onPress={() => setProfileSheetOpen(true)}
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityLabel={session ? `Account, signed in as ${session.user.email}` : 'Account, on this phone only. Log in or create account'}
@@ -90,29 +92,6 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
         </View>
         <SvgIcon name="chevron-forward" size={18} color={C.drawerTextMuted} />
       </TouchableOpacity>
-      <View style={styles.accountActions}>
-        {session ? (
-          <TouchableOpacity
-            style={styles.accountAction}
-            accessibilityRole="button" accessibilityLabel="Log out"
-            onPress={async () => { await signOut(); setSession(null); }}
-          >
-            <Text style={styles.accountActionText}>Log out</Text>
-          </TouchableOpacity>
-        ) : (
-          <>
-            <TouchableOpacity style={styles.accountAction} accessibilityRole="button" accessibilityLabel="Log in"
-              onPress={() => navigation.navigate('AccountScreen', { authMode: 'signIn' })}>
-              <Text style={styles.accountActionText}>Log in</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.accountAction} accessibilityRole="button" accessibilityLabel="Create account"
-              onPress={() => navigation.navigate('AccountScreen', { authMode: 'create' })}>
-              <Text style={styles.accountActionText}>Create account</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
-
       {/* ─── Nav Items ─── */}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.navList}>
         {navItems.map(({ key, label, Icon }) => {
@@ -134,6 +113,23 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
           );
         })}
       </ScrollView>
+
+      <OptionsSheet
+        visible={profileSheetOpen}
+        onClose={() => setProfileSheetOpen(false)}
+        title={shopName}
+        actions={session ? [
+          { label: 'Account', hint: session.user.email, icon: 'person-circle-outline',
+            onPress: () => navigation.navigate('AccountScreen') },
+          { label: 'Log out', icon: 'lock-closed-outline', destructive: true,
+            onPress: async () => { await signOut(); setSession(null); } },
+        ] : [
+          { label: 'Log in', hint: 'Already have an account', icon: 'person-outline',
+            onPress: () => navigation.navigate('AccountScreen', { authMode: 'signIn' }) },
+          { label: 'Create account', hint: 'A safe copy online. No card needed.', icon: 'person-add-outline',
+            onPress: () => navigation.navigate('AccountScreen', { authMode: 'create' }) },
+        ]}
+      />
 
       {/* ─── Footer ─── */}
       <View style={styles.footer}>
@@ -175,9 +171,6 @@ function makeStyles(C: any) {
     shopName: { color: C.drawerText, fontSize: Typography.md, fontWeight: Typography.bold },
     shopRole: { color: C.drawerTextMuted, fontSize: Typography.sm, marginTop: 2 },
     accountState: { color: C.drawerTextMuted, fontSize: Typography.xs, marginTop: 2 },
-    accountActions: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: ScreenLayout.gutter, paddingBottom: Spacing.md },
-    accountAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: Radius.full, backgroundColor: C.drawerActive },
-    accountActionText: { color: C.drawerText, fontSize: Typography.sm, fontWeight: Typography.semibold },
     attentionText: { color: C.drawerAttention, fontSize: Typography.xs, fontWeight: Typography.semibold, marginTop: 2 },
     navList: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
     navItem: {

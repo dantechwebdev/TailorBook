@@ -1252,6 +1252,7 @@ const TailorStudioScreen: React.FC = () => {
               multiline
               maxLength={500}
               returnKeyType="send"
+              underlineColorAndroid="transparent"
               onSubmitEditing={() => sendTailorText(input)}
               accessibilityLabel="Describe the design"
             />
@@ -1618,6 +1619,11 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     input: {
       flex: 1, fontSize: Typography.base, color: colors.textPrimary,
       minHeight: TouchTarget.minimum, maxHeight: 110, paddingVertical: Spacing.sm,
+      // No inner rectangle: the composer pill carries the only border.
+      // outline* kills the web focus outline; borderWidth 0 + transparent
+      // underlineColorAndroid (on the TextInput) cover Android.
+      borderWidth: 0,
+      ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as any) : null),
     },
     sendBtn: {
       width: TouchTarget.minimum, height: TouchTarget.minimum, borderRadius: Radius.full,

@@ -134,3 +134,15 @@ test('new-job pill never covers expanded job actions', () => {
   assert.match(jobs, /\{ label: 'New job', icon: 'add-outline'/);
   assert.match(jobs, /Adjust delivery/);
 });
+
+test('drawer profile tap opens options sheet, no login pills', () => {
+  const drawer = readFileSync('src/components/common/DrawerContent.tsx', 'utf8');
+  assert.doesNotMatch(drawer, /accountAction/);
+  assert.match(drawer, /onPress=\{\(\) => setProfileSheetOpen\(true\)\}/);
+  assert.match(drawer, /<OptionsSheet[\s\S]*visible=\{profileSheetOpen\}/);
+  assert.match(drawer, /label: 'Log in'[\s\S]*authMode: 'signIn'/);
+  assert.match(drawer, /label: 'Create account'[\s\S]*authMode: 'create'/);
+  assert.match(drawer, /label: 'Account'/);
+  assert.match(drawer, /label: 'Log out'[\s\S]*destructive: true/);
+  assert.match(drawer, /chevron-forward/);
+});
