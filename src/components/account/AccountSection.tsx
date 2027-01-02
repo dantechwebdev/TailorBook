@@ -51,13 +51,13 @@ const LOCKED_ROWS: LockedRow[] = [
     key: 'another-phone',
     icon: 'phone-portrait-outline',
     title: 'Use on another phone',
-    signedInDetail: '',
+    signedInDetail: 'Being prepared — coming soon',
   },
   {
     key: 'staff',
     icon: 'people-outline',
     title: 'Share with your staff',
-    signedInDetail: '',
+    signedInDetail: 'Being prepared — coming soon',
   },
   {
     key: 'samples',
@@ -472,6 +472,7 @@ export const AccountSection: React.FC<{ initialAuthMode?: AuthMode }> = ({ initi
         {signedIn ? 'Your account unlocks' : 'Unlock with an account'}
       </Text>
       {LOCKED_ROWS.map((row, index) => {
+        const comingSoon = row.key === 'another-phone' || row.key === 'staff';
         const detail =
           signedIn && row.key === 'samples' && flags.studioDailyCap
             ? `Up to ${flags.studioDailyCap} a day`
@@ -494,9 +495,9 @@ export const AccountSection: React.FC<{ initialAuthMode?: AuthMode }> = ({ initi
                 {!!detail && <Text style={styles.rowDetail}>{detail}</Text>}
               </View>
               <SvgIcon
-                name={signedIn ? 'checkmark-circle' : 'lock-closed-outline'}
+                name={signedIn && !comingSoon ? 'checkmark-circle' : 'lock-closed-outline'}
                 size={20}
-                color={signedIn ? Colors.ready : Colors.textTertiary}
+                color={signedIn && !comingSoon ? Colors.ready : Colors.textTertiary}
               />
             </PressableScale>
             {index < LOCKED_ROWS.length - 1 && <View style={styles.rowDivider} />}

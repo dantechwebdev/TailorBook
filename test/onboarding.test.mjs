@@ -52,7 +52,8 @@ test('choice is honest, no dark patterns, account later reassured', () => {
   assert.match(flow, /No card needed/);
   assert.match(flow, /You can create an account later anytime from Account/);
   assert.match(flow, /Skip introduction/);
-  assert.match(flow, /Google sign-in is not ready yet; email works now/);
+  assert.match(flow, /Sign in with Google when you are ready/);
+  assert.doesNotMatch(flow, /email works now/);
   assert.doesNotMatch(flow, /countdown|limited time|only today|hurry/i);
 });
 

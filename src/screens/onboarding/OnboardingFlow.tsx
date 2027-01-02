@@ -950,7 +950,7 @@ const OnboardingFlow: React.FC<Props> = ({ onComplete }) => {
           <Text style={styles.reassure}>
             You can create an account later anytime from Account.
             {!googleSignInReady()
-              ? ' Google sign-in is not ready yet; email works now.'
+              ? ' Sign in with Google when you are ready.'
               : ''}
           </Text>
         </ScrollView>
