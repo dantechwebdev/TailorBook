@@ -70,7 +70,7 @@ never enters shell history/chat/git).
 | Secret | Required for | Value |
 |---|---|---|
 | `AUTH_SECRET` | All account/sync routes (signs access tokens) | ≥32 random characters you generate, e.g. `openssl rand -base64 48`. Never paste it in chat. Rotating it signs everyone out and invalidates pending codes. |
-| `GOOGLE_CLIENT_ID` | Google sign-in | The **Web** OAuth client ID from §4 (comma-separate if you also list the Android client ID). |
+| `GOOGLE_CLIENT_ID` | Google sign-in | `574148193606-shjgkc9suhnmfr168adasuni0if75dej.apps.googleusercontent.com,574148193606-05gfvqiklp8dthr3fhir56u8bm64bjb1.apps.googleusercontent.com` (Web,Android — see §4). Client IDs are not secrets, but keep the value in a Secret entry anyway. |
 | `RESEND_API_KEY` | Verification-code emails | API key from §3. |
 
 Optional plain variables: `EMAIL_FROM` (e.g. `TailorBook <hello@yourdomain>`,
@@ -113,35 +113,46 @@ email is configured. Codes are 6 digits, hashed at rest, 10-minute expiry,
 5 attempts, rate-limited per email/IP. The code is never returned by the
 API (except local `AUTH_TEST_MODE`) and never logged.
 
-## 4. Google sign-in (OAuth clients)
+## 4. Google sign-in (OAuth clients) — created 2027-01-02
 
-Google sign-in needs no verification code of ours — Google already verified
-the email. The app sends a Google ID token; the Worker verifies its RS256
-signature against Google's JWKS plus issuer/audience/expiry.
+Native Google sign-in (`@react-native-google-signin/google-signin`) in
+the app; no browser redirect, no client secret anywhere. The app is
+configured with the **Web** client ID (`EXPO_PUBLIC_GOOGLE_CLIENT_ID`,
+set in `eas.json` build profiles, documented in `.env.example`), so
+the ID token's audience is the Web client. The Worker verifies its
+RS256 signature against Google's JWKS plus issuer/audience/expiry.
 
-In **Google Cloud Console** (console.cloud.google.com):
+Clients (IDs are not secrets):
 
-1. Create/select a project (e.g. `TailorBook`).
-2. **APIs & Services → OAuth consent screen** → User type **External** →
-   app name `TailorBook`, your support email, developer contact email →
-   Save. (While the app is in "Testing", only listed test users can sign
-   in; publish the consent screen before public launch.)
-3. **APIs & Services → Credentials → Create Credentials → OAuth client ID**
-   → Application type **Web application** → name `TailorBook Web` →
-   Create. Copy its **Client ID** — this is the ID-token audience: save it
-   as Worker secret `GOOGLE_CLIENT_ID` (§2), and the app must request ID
-   tokens for this same web client ID (`serverClientId` in the app).
-   The web client *secret* is not needed by the Worker.
-4. Again **Create Credentials → OAuth client ID** → Application type
-   **Android** → name `TailorBook Android` → Package name
-   `com.tailorbook.app` → SHA-1 certificate fingerprint: for the Play
-   build, copy it from **Play Console → your app → Test and release →
-   Setup → App signing → App signing key certificate → SHA-1**; for local
-   debug builds, the debug keystore SHA-1 (`keytool -list -v -keystore
-   ~/.android/debug.keystore -alias androiddebugkey`, password `android`).
-   You may need one Android client per signing key (debug + Play).
-5. Until `GOOGLE_CLIENT_ID` is set, `POST /v1/auth/google` returns an
-   honest `503 setup_required`; email+password keeps working.
+- **Web** (`TailorBook Web`):
+  `574148193606-shjgkc9suhnmfr168adasuni0if75dej.apps.googleusercontent.com`
+- **Android** (`TailorBook Android`, package `com.tailorbook.app`,
+  EAS keystore SHA-1
+  `17:84:02:31:FA:00:F8:41:FB:DD:89:79:A4:CF:96:3C:EB:CB:84:E1`):
+  `574148193606-05gfvqiklp8dthr3fhir56u8bm64bjb1.apps.googleusercontent.com`
+
+**Remaining owner step:** set the Worker secret `GOOGLE_CLIENT_ID`
+(§2) to the comma-separated value in the §2 table (Web first, then
+Android), then redeploy/restart the Worker so it takes effect. Until
+then `POST /v1/auth/google` returns an honest `503 setup_required`
+and `/health` reports `googleConfigured: false`.
+
+Notes:
+
+- While the OAuth consent screen is in "Testing", only listed test
+  users can sign in. Publish it before public launch.
+- Play Store builds are signed with the Play app-signing key, whose
+  SHA-1 differs from the EAS keystore. At launch, create a second
+  Android OAuth client with the Play SHA-1 (Play Console → Setup →
+  App signing) and append its ID to `GOOGLE_CLIENT_ID`.
+- iOS: no iOS OAuth client yet. `app.json` carries a placeholder
+  `iosUrlScheme` (reversed Web client ID) because the config plugin
+  requires one; Android is unaffected. Before any iOS build, create
+  an iOS OAuth client for bundle ID `com.tailorbook.app`, replace
+  `iosUrlScheme` with its reversed ID, and pass `iosClientId` in
+  `GoogleSignin.configure`.
+- Native module: sign-in only works in a development/EAS build, not
+  Expo Go, and cannot be added by OTA update.
 
 ## 5. Owner console
 

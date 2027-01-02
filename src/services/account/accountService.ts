@@ -16,8 +16,7 @@
 
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import * as AuthSession from 'expo-auth-session';
-import * as WebBrowser from 'expo-web-browser';
+import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
 import { STUDIO_SERVICE_URL } from '../studio/studioConfig';
 import {
   AccountSession,
@@ -39,14 +38,15 @@ import {
   saveSettings,
 } from '../../utils/database';
 
-WebBrowser.maybeCompleteAuthSession();
-
 const SESSION_KEY = 'tailorbook.account.session';
 
 /**
- * Google sign-in needs the app's Google client id, set at build time:
- *   EXPO_PUBLIC_GOOGLE_CLIENT_ID=<web client id from Google Cloud>
- * Until it is set, the Google button says so plainly and email works.
+ * Native Google sign-in. The app is configured with the Web client ID
+ * (EXPO_PUBLIC_GOOGLE_CLIENT_ID, set in eas.json build profiles and
+ * documented in .env.example) so the ID token's audience is the Web
+ * client, which the Worker verifies. The Android OAuth client
+ * (package + signing SHA-1) authorizes this app to request it.
+ * Client IDs are not secrets; no client secret is used anywhere.
  */
 export function googleClientId(): string {
   return (process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? '').trim();
@@ -95,6 +95,15 @@ export async function loadSession(): Promise<AccountSession | null> {
 
 export async function signOut(): Promise<void> {
   await storeSession(null);
+  if (Platform.OS !== 'web') {
+    try {
+      configureGoogleSignIn();
+      await GoogleSignin.signOut();
+    } catch {
+      // Already signed out of Google, or Play Services unavailable.
+      // The TailorBook session above is what matters.
+    }
+  }
 }
 
 // ─── HTTP ─────────────────────────────────────────────────────────────────────
@@ -205,33 +214,41 @@ export async function login(email: string, password: string): Promise<LoginOutco
 
 // ─── Google ───────────────────────────────────────────────────────────────────
 
+let googleConfigured = false;
+
+function configureGoogleSignIn(): void {
+  if (googleConfigured) return;
+  GoogleSignin.configure({ webClientId: googleClientId() });
+  googleConfigured = true;
+}
+
 export async function signInWithGoogle(): Promise<AccountSession> {
-  const clientId = googleClientId();
-  if (!clientId) {
+  if (!googleClientId() || Platform.OS === 'web') {
     throw new Error('Google sign-in is not ready yet. Your records stay safe on this phone.');
   }
-  let idToken: string | undefined;
+  let idToken: string | null;
   try {
-    const discovery = await AuthSession.fetchDiscoveryAsync('https://accounts.google.com');
-    const redirectUri = AuthSession.makeRedirectUri({ scheme: 'tailorbook' });
-    const request = new AuthSession.AuthRequest({
-      clientId,
-      scopes: ['openid', 'email', 'profile'],
-      responseType: AuthSession.ResponseType.IdToken,
-      redirectUri,
-      usePKCE: false,
-    });
-    const result = await request.promptAsync(discovery);
-    if (result.type !== 'success') {
+    configureGoogleSignIn();
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const response = await GoogleSignin.signIn();
+    if (response.type === 'cancelled') {
       throw new Error(
-        result.type === 'cancel' || result.type === 'dismiss'
-          ? 'Google sign-in was cancelled. Nothing changed — your records are safe on this phone.'
-          : 'Google sign-in did not finish. Try again in a few minutes.'
+        'Google sign-in was cancelled. Nothing changed — your records are safe on this phone.'
       );
     }
-    idToken = result.params.id_token;
+    idToken = response.data.idToken;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Google sign-in')) throw error;
+    if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
+      throw new Error(
+        'Google sign-in was cancelled. Nothing changed — your records are safe on this phone.'
+      );
+    }
+    if (isErrorWithCode(error) && error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      throw new Error(
+        'Google sign-in needs Google Play services on this phone. Your records stay safe on this phone.'
+      );
+    }
     throw new Error('Google sign-in did not finish. Try again in a few minutes.');
   }
   if (!idToken) {

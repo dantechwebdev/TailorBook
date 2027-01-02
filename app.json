@@ -72,7 +72,12 @@
       ],
       "expo-sqlite",
       "expo-status-bar",
-      "expo-web-browser"
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.574148193606-shjgkc9suhnmfr168adasuni0if75dej"
+        }
+      ]
     ],
     "extra": {
       "eas": {
