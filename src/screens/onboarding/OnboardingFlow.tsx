@@ -253,7 +253,7 @@ const HeroScreen: React.FC<HeroScreenProps> = ({
       StyleSheet.create({
         root: { flex: 1, backgroundColor: Colors.brand },
         hero: { flex: 1, minHeight: 288, overflow: 'hidden' },
-        heroImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+        heroImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
         topBar: {
           position: 'absolute',
           top: 0,

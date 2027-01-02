@@ -6,13 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#4B3FA0"
-    },
     "web": {
-      "bundler": "webpack",
+      "bundler": "metro",
       "output": "single"
     },
     "android": {
@@ -63,7 +58,21 @@
           "photosPermission": "TailorBook needs access to your photos to add outfit samples.",
           "savePhotosPermission": "TailorBook saves AI design samples to your photo gallery."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#4B3FA0"
+        }
+      ],
+      "expo-sqlite",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

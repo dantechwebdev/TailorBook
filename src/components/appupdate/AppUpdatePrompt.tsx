@@ -173,7 +173,7 @@ export const AppUpdatePrompt: React.FC<AppUpdatePromptProps> = ({ allowOptional 
           marginRight: -Spacing.sm,
         },
         blockingWrap: {
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: Colors.background,
           alignItems: 'center',
           justifyContent: 'center',

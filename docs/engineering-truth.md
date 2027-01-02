@@ -8,7 +8,7 @@ as claiming they are live. Last updated 1 January 2027.*
 
 | Frontier | What | Where | State |
 |---|---|---|---|
-| Product | Android app (Expo SDK 51, RN 0.74.5) | this repo, `src/` | v1.0.7 / versionCode 8; APK via EAS preview profile |
+| Product | Android app (Expo SDK 58, RN 0.88, target API 36) | this repo, `src/` | v1.0.7 / versionCode 8; APK via EAS preview profile |
 | Cloud service | Accounts, sync drain, AI Studio gateway, gallery feed, flags, app-update, audit | `worker/` on Cloudflare Workers | Deployed at `https://tailorbook-studio.draymond754.workers.dev` |
 | Owner console | Admin-only CMS at `/admin` | `worker/src/consolePage.js` + `console.js` | Live; same admin token as gallery |
 

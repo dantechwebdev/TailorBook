@@ -32,14 +32,13 @@ app, on purpose — no dead ends): cloud account/sync, TailorStudio AI,
 Pro subscription/payments. The `server/` folder is an AI gateway skeleton
 for a future version; the offline app does not use it.
 
-Known limits: Expo SDK 51 (a Play Store release needs an SDK upgrade
-first), single record book per phone, no app PIN lock yet.
+Known limits: single record book per phone, no app PIN lock yet.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Framework | React Native (Expo SDK 51) |
+| Framework | React Native (Expo SDK 58, target API 36) |
 | Language | TypeScript |
 | State | Zustand |
 | Database | expo-sqlite (on-device SQLite) |
@@ -49,9 +48,8 @@ first), single record book per phone, no app PIN lock yet.
 
 ## Develop
 
-Prerequisites: Node.js 20+, npm. (Expo Go from the store no longer opens
-SDK 51 projects — use a development/preview build on a real device, or
-the web preview for UI work.)
+Prerequisites: Node.js 22+, npm. (Use a development/preview build on a
+real device, or the web preview for UI work.)
 
 ```bash
 npm ci               # clean install from the public npm registry

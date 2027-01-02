@@ -1,6 +1,15 @@
 import React, { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView, type WebViewProps } from 'react-native-webview';
+
+// react-native-webview v14 types omit the imperative ref; declare the one
+// method this editor uses.
+interface WebViewHandle {
+  injectJavaScript: (js: string) => void;
+}
+const EditorWebView = WebView as React.ComponentType<
+  WebViewProps & { ref?: React.Ref<WebViewHandle> }
+>;
 import { useTheme } from '../../context/ThemeContext';
 import { sanitizeHtml } from '../../services/scratch/richText';
 
@@ -28,7 +37,7 @@ interface Props {
 // no editor library, works offline, formatting is real (bold text looks bold
 // while typing). The app owns saving, reminders and sharing.
 const RichEditor = forwardRef<RichEditorHandle, Props>(({ initialHtml, onChange, onState }, ref) => {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebViewHandle>(null);
   const { colors, isDark } = useTheme();
 
   const page = useMemo(() => {
@@ -132,7 +141,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(({ initialHtml, onChange,
   };
 
   return (
-    <WebView
+    <EditorWebView
       ref={webRef}
       source={{ html: page }}
       onMessage={(e) => handleMessage(e.nativeEvent.data)}

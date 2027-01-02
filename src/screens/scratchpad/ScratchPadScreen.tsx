@@ -484,7 +484,7 @@ const ScratchPadScreen: React.FC = () => {
     toolLetter: { fontSize: 17, color: Colors.textPrimary },
     toolLetterActive: { color: Colors.primary },
     // ── Sheets ──
-    overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: Colors.overlay },
+    overlay: { ...StyleSheet.absoluteFill, backgroundColor: Colors.overlay },
     sheetWrap: { position: 'absolute', bottom: 0, left: 0, right: 0 },
     sheet: {
       backgroundColor: Colors.surfaceElevated, borderTopLeftRadius: Radius.xxl,

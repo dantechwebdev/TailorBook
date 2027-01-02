@@ -44,7 +44,7 @@ export function useDebounce<T extends (...args: any[]) => void>(
   fn: T,
   delay: number
 ): T {
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   return useCallback(
     (...args: Parameters<T>) => {

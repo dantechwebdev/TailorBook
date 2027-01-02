@@ -27,6 +27,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -46,7 +47,7 @@ const SignInScreen: React.FC = () => {
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const styles = React.useMemo(() => createStyles(Colors, shadow), [Colors, shadow]);
 
   const validate = (): boolean => {

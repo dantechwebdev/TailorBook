@@ -40,6 +40,7 @@ import {
   Dimensions,
   ActivityIndicator,
   Image,
+  type ScrollViewInstance,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
@@ -107,7 +108,7 @@ const FloatingAssistant: React.FC<FloatingAssistantProps> = memo(({ screen, cont
   const [quickActions, setQuickActions] = useState<{ toolName: string; label: string }[]>([]);
   const hintOpacity = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   // ── Restore saved position ────────────────────────────────────────────
   useEffect(() => {

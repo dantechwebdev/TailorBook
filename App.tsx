@@ -37,7 +37,7 @@ const SplashView: React.FC<{ onReady: () => void }> = ({ onReady }) => {
   // theme shade on every cold start. Matches native splash bg (#4B3FA0).
   return (
     <View style={splashStyles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#4B3FA0" translucent={false} />
+      <StatusBar barStyle="light-content" />
       <View style={splashStyles.logoWrap}>
         <Logo size={52} variant="white" />
       </View>
@@ -201,8 +201,6 @@ function AppContent() {
   const statusBar = (
     <StatusBar
       barStyle={isDark ? 'light-content' : 'dark-content'}
-      backgroundColor={colors.background}
-      translucent={false}
     />
   );
 

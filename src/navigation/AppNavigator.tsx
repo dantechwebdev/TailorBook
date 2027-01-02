@@ -349,7 +349,6 @@ const AppNavigator: React.FC = () => {
       drawerType: 'slide',
       drawerStyle: { width: 280, backgroundColor: C.drawerBg },
       overlayColor: C.overlay,
-      sceneContainerStyle: { backgroundColor: C.background },
       swipeEdgeWidth: 40,
     }}
   >

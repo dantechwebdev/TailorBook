@@ -19,6 +19,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Image,
   Alert, KeyboardAvoidingView, Platform,
+  type ScrollViewInstance,
+  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -169,8 +171,8 @@ const TailorStudioScreen: React.FC = () => {
   const allowLeaveRef = useRef(false);
   const savedChatRef = useRef(entryMode === 'job');
   savedChatRef.current = savedChat;
-  const scrollRef = useRef<ScrollView>(null);
-  const inputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const loadedThreadRef = useRef<string | null>(null);
 
   const scrollToEnd = useCallback(() => {

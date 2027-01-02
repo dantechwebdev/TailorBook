@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  type TextInputInstance,
 } from 'react-native';
 import {
   AgbadaIcon,
@@ -65,7 +66,7 @@ const StepGarment: React.FC<Props> = ({ draft, onChange, onNext }) => {
   const [isCustom, setIsCustom] = useState(isInitiallyCustom);
   const [customTypeText, setCustomTypeText] = useState(isInitiallyCustom ? draft.outfitType : '');
 
-  const customInputRef = useRef<TextInput>(null);
+  const customInputRef = useRef<TextInputInstance>(null);
 
   const styles = useMemo(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
