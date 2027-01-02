@@ -16,6 +16,15 @@ and set app-update config. It never reads or shows a tailor's customer
 records, jobs or measurements — there is no endpoint that returns record
 payloads to the console.
 
+**Pilot decision (2027-01-02): Google-only sign-in, zero spend.**
+`GOOGLE_ONLY_PILOT = "true"` is set in `wrangler.toml`, so the Worker
+refuses email/password routes server-side and the app offers only
+"Continue with Google". For the pilot you therefore need only §2's
+`AUTH_SECRET` (already set) and §4's Google OAuth clients — skip §3
+(Resend) and any verified domain until revenue justifies them. Premium
+is activated manually in the owner console after bank transfer. To
+re-enable email accounts later, remove the var, redeploy, and do §3.
+
 Everything degrades honestly until configured: cloud routes return
 `503 setup_required` with plain instructions naming the missing piece;
 register still stores the pending account if email sending is not set up;

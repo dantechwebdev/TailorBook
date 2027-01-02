@@ -66,13 +66,15 @@ tailors' customer records.
 
 ## 4. Cloud service truth
 
-- Auth: Google OAuth (ID-token JWKS verify) or email+password (PBKDF2 600k),
-  emailed 6-digit verification, JWT 1h + rotating refresh with reuse
-  revocation, account deletion, export. **Accounts switch on only after owner
-  setup**: Worker secrets `AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
-  `RESEND_API_KEY` (exact clicks: `worker/docs/cloud-setup.md`). Until then
-  register returns honest 503 setup-required. No SMS verification (decision:
-  cost + SIM-swap; email/Google sufficient).
+- Auth: **pilot is Google-only** (zero-spend decision 2027-01-02):
+  Google OAuth (ID-token JWKS verify), JWT 1h + rotating refresh with reuse
+  revocation, account deletion, export. `GOOGLE_ONLY_PILOT=true` in
+  `wrangler.toml` refuses email/password routes server-side; the app
+  offers only "Continue with Google". Email+password code (PBKDF2 600k,
+  emailed 6-digit verification) remains for a later phase. Pilot setup
+  needs only `AUTH_SECRET` (set) + `GOOGLE_CLIENT_ID` — no Resend key,
+  no verified domain (exact clicks: `worker/docs/cloud-setup.md`).
+  No SMS verification (decision: cost + SIM-swap).
 - Sync: push/pull last-write-wins + record history in D1; outbox drains on
   sign-in. **No cloud pull restore to a second phone yet** — another-phone /
   staff locks must stay honest until pull ships. Photo binary sync pending R2.

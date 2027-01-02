@@ -17,6 +17,9 @@ id = "dc26652f1a3e4db3b237e0a5b269730e"
 # Pilot caps (per UTC day). PILOT_TOKENS is a secret, not a var:
 #   npx wrangler secret put PILOT_TOKENS
 [vars]
+# Zero-spend pilot: Google sign-in only. Email/password routes are
+# refused server-side; no Resend key or verified domain needed.
+GOOGLE_ONLY_PILOT = "true"
 GLOBAL_DAILY_CAP = "80"
 PER_TAILOR_DAILY_CAP = "24"
 

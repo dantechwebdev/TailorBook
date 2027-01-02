@@ -22,6 +22,10 @@
 //   env.AUTH_TEST_MODE  'true' ONLY for local tests: register/resend
 //                       responses include devVerificationCode and no email
 //                       is sent. Never set in production.
+//   env.GOOGLE_ONLY_PILOT 'true' for the zero-spend pilot: email/password
+//                       routes (register/verify/resend/login) are refused
+//                       server-side; Google sign-in is the only door. No
+//                       Resend key or verified domain is needed.
 //
 // Password hashing: Argon2/bcrypt are unavailable in Workers (no native
 // modules, WebCrypto has no memory-hard KDF), so PBKDF2-HMAC-SHA256 via
@@ -1556,6 +1560,19 @@ const CLOUD_PATHS = new Set(
   [...CLOUD_ROUTES.keys()].map((key) => key.split(' ')[1]),
 );
 
+const EMAIL_AUTH_PATHS = new Set([
+  '/v1/auth/register',
+  '/v1/auth/verify',
+  '/v1/auth/resend-verification',
+  '/v1/auth/login',
+]);
+
+/** Zero-spend pilot: Google is the only sign-in door. */
+export function googleOnlyPilot(env) {
+  const v = String(env?.GOOGLE_ONLY_PILOT || '').trim().toLowerCase();
+  return v === 'true' || v === '1' || v === 'yes';
+}
+
 export function isCloudPath(pathname) {
   return CLOUD_PATHS.has(pathname);
 }
@@ -1571,6 +1588,13 @@ export async function handleCloud(request, env, now = new Date(), deps = {}) {
       .join(', ');
     throw new CloudError(
       405, 'method_not_allowed', `Use ${allowed} for ${pathname}.`,
+    );
+  }
+  if (googleOnlyPilot(env) && EMAIL_AUTH_PATHS.has(pathname)) {
+    throw new CloudError(
+      403,
+      'google_only_pilot',
+      'Sign in with Google to keep a safe copy online.',
     );
   }
   return handler(request, env, now, deps);

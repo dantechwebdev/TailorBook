@@ -706,3 +706,17 @@ test('cloud routes wired through worker.fetch; Studio routes untouched', async (
   const credits = await worker.fetch(req('/v1/credits', { token: 'test-token' }), env);
   assert.equal(credits.status, 200);
 });
+
+
+test('google-only pilot refuses email auth routes, google route stays open', async () => {
+  const env = makeEnv({ GOOGLE_ONLY_PILOT: 'true' });
+  for (const path of ['/v1/auth/register', '/v1/auth/login', '/v1/auth/verify', '/v1/auth/resend-verification']) {
+    const r = await call(env, path, { method: 'POST', body: { email: 'a@b.co', password: 'correct horse battery', code: '123456' } });
+    assert.equal(r.status, 403, path);
+    assert.equal(r.payload.error, 'google_only_pilot', path);
+  }
+  // Google route is not blocked by the pilot guard (it 503s only because
+  // GOOGLE_CLIENT_ID is unset in this env, which is the setup step).
+  const g = await call(env, '/v1/auth/google', { method: 'POST', body: { idToken: 'x' } });
+  assert.notEqual(g.payload.error, 'google_only_pilot');
+});
