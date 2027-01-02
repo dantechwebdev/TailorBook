@@ -22,6 +22,7 @@ const ContactPickerButton: React.FC<Props> = ({ onSelect, label = 'From Contacts
       backgroundColor: Colors.primaryFaint,
       paddingHorizontal: Spacing.md,
       paddingVertical: Spacing.sm + 2,
+      minHeight: 44,
       borderRadius: Radius.full,
       alignSelf: 'flex-start',
       borderWidth: 1,
@@ -56,7 +57,7 @@ const ContactPickerButton: React.FC<Props> = ({ onSelect, label = 'From Contacts
   };
 
   return (
-    <TouchableOpacity onPress={handlePress} style={styles.btn} activeOpacity={0.8}>
+    <TouchableOpacity onPress={handlePress} style={styles.btn} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={label}>
       <SvgIcon name="person-outline" size={14} color={Colors.primary} />
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>

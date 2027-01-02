@@ -372,7 +372,7 @@ const AccountScreen: React.FC = () => {
       </ScrollView>
 
       {/* ─── Currency Picker Modal ─── */}
-      <Modal visible={showCurrencyPicker} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={showCurrencyPicker} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowCurrencyPicker(false)}>
         <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setShowCurrencyPicker(false)} accessibilityRole="button" accessibilityLabel="Cancel" style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -407,7 +407,7 @@ const AccountScreen: React.FC = () => {
       </Modal>
 
       {/* ─── Edit Profile Modal ─── */}
-      <Modal visible={editingProfile} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={editingProfile} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditingProfile(false)}>
         <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setEditingProfile(false)} accessibilityRole="button" accessibilityLabel="Cancel editing profile" style={{ minHeight: 44, justifyContent: 'center' }}>

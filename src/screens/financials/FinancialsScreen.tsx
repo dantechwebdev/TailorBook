@@ -394,7 +394,7 @@ const FinancialsScreen: React.FC = () => {
             value={stats.avgJobValue}
             sub="per job"
             bg={Colors.accentLight}
-            color={Colors.accent}
+            color={Colors.pending}
             styles={styles}
           />
         </View>

@@ -255,7 +255,7 @@ function makeStyles(C: any) {
     themeLabel: { color: C.drawerText, fontSize: Typography.base, fontWeight: Typography.semibold, marginBottom: Spacing.sm },
     footer: { paddingHorizontal: ScreenLayout.gutter, paddingTop: Spacing.lg, paddingBottom: 32 },
     footerText: { color: C.drawerTextMuted, fontSize: Typography.xs, fontWeight: Typography.medium },
-    footerSub: { color: C.drawerMutedFaint, fontSize: 10, marginTop: 2 },
+    footerSub: { color: C.drawerMutedFaint, fontSize: 11, marginTop: 2 },
   });
 }
 

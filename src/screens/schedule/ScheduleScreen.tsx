@@ -107,7 +107,7 @@ const WeekStrip: React.FC<{
               style={[styles.dayCell, isSelected && styles.dayCellSelected, isToday && !isSelected && styles.dayCellToday]}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={`${format(day, 'EEEE d MMMM')}${jobsOnDay.length ? `, ${jobsOnDay.length} due` : ''}`}
+              accessibilityLabel={`${format(day, 'EEEE d MMMM')}${jobsOnDay.length ? `, ${jobsOnDay.length} due${hasOverdue ? ', including overdue' : ''}` : ''}`}
               accessibilityState={{ selected: isSelected }}
             >
               <Text style={[styles.dayLabel, isSelected && styles.dayLabelSelected, isToday && !isSelected && { color: C.primary }]}>
@@ -208,6 +208,7 @@ const ScheduleScreen: React.FC = () => {
               icon={<ClockIcon size={32} color={C.primary} />}
               title={`Nothing due on ${format(selectedDay!, 'EEEE d MMMM')}`}
               subtitle="Tap All above to see the full schedule."
+              action={{ label: 'Show all days', onPress: () => setSelectedDay(null) }}
             />
           }
           renderItem={({ item }) => <JobCard job={item} />}
@@ -261,7 +262,7 @@ function makeStyles(C: any, shadow: any) {
     },
     dayCellSelected: { backgroundColor: C.primary },
     dayCellToday: { backgroundColor: C.primaryFaint },
-    dayLabel: { fontSize: 9, fontWeight: Typography.bold, color: C.textTertiary, letterSpacing: 0.5 },
+    dayLabel: { fontSize: 11, fontWeight: Typography.bold, color: C.textTertiary, letterSpacing: 0.5 },
     dayLabelSelected: { color: C.onPrimary },
     dayNum: { fontSize: Typography.base, fontWeight: Typography.semibold, color: C.textPrimary, marginTop: 2 },
     dayNumSelected: { color: C.onPrimary, fontWeight: Typography.bold },

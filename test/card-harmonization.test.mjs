@@ -29,7 +29,7 @@ test('sample actions live in options sheet, collage pills touch-sized', () => {
   const studio = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.doesNotMatch(studio, /actionGrid|actionBtn/);
   assert.match(studio, /OptionsSheet/);
-  assert.match(studio, /optionPill: \{[^}]*minHeight: 36/);
+  assert.match(studio, /optionPill: \{[^}]*minHeight: 44/);
 });
 
 test('list cards reserve optional rows so heights stay equal', () => {

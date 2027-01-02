@@ -22,22 +22,23 @@ export const LightColors = {
   accent: '#F5A623',
   accentLight: '#FFF3DC',
 
-  // Semantic Status Colors
-  overdue: '#E8443A',
+  // Semantic Status Colors — text-on-light variants darkened to WCAG AA
+  // (>=4.5:1 on their *Light surfaces; accent gold stays for fills/icons).
+  overdue: '#C62828',
   overdueLight: '#FFF0EF',
-  dueSoon: '#F5A623',
+  dueSoon: '#9A6200',
   dueSoonLight: '#FFF8EC',
-  ready: '#34A853',
+  ready: '#1E7E34',
   readyLight: '#EBF8EF',
-  cutting: '#1A73E8',
+  cutting: '#1565C0',
   cuttingLight: '#E8F2FF',
   sewing: '#9C27B0',
   sewingLight: '#F5E9FF',
-  finishing: '#FF7043',
+  finishing: '#B64A1B',
   finishingLight: '#FFF1EE',
-  delivered: '#78909C',
+  delivered: '#546E7A',
   deliveredLight: '#F2F5F6',
-  pending: '#F5A623',
+  pending: '#9A6200',
   pendingLight: '#FFF8EC',
 
   // Neutrals
@@ -52,7 +53,7 @@ export const LightColors = {
   // Text
   textPrimary: '#1C1830',
   textSecondary: '#554E68',
-  textTertiary: '#7E7694',
+  textTertiary: '#6B6484',
   textInverse: '#FFFFFF',
   textLink: '#4B3FA0',
 
@@ -70,7 +71,7 @@ export const LightColors = {
   overlay: 'rgba(10,8,30,0.45)',
   inputBackground: '#FFFFFF',
   switchTrackOff: '#D8DCE8',
-  whatsapp: '#25D366',
+  whatsapp: '#0E7A3E',
   whatsappSurface: '#E8FFF1',
   whatsappSurfaceAlt: '#F0FFF7',
   whatsappBorder: 'rgba(37,211,102,0.25)',
@@ -141,7 +142,7 @@ export const DarkColors = {
   overlay: 'rgba(0,0,0,0.62)',
   inputBackground: '#221F3A',
   switchTrackOff: '#3A3568',
-  whatsapp: '#25D366',
+  whatsapp: '#0E7A3E',
   whatsappSurface: '#123321',
   whatsappSurfaceAlt: '#0F2A1C',
   whatsappBorder: 'rgba(37,211,102,0.25)',
@@ -158,7 +159,7 @@ export type AppearanceMode = 'system' | 'light' | 'dark';
 
 export const Typography = {
   // Font sizes
-  xs: 11,
+  xs: 12,
   sm: 13,
   base: 15,
   md: 16,
@@ -579,17 +580,18 @@ export const KEY_MEASUREMENT_FIELDS: Record<string, string[]> = {
 
 // ─── Avatar Colors ─────────────────────────────────────────────────────────────
 
+// Darkened so white initials pass WCAG AA (>=4.5:1) on every swatch.
 export const AVATAR_COLORS = [
   '#4B3FA0',
-  '#E8443A',
-  '#34A853',
-  '#F5A623',
-  '#1A73E8',
+  '#C62828',
+  '#1E7E34',
+  '#9A6200',
+  '#1565C0',
   '#9C27B0',
-  '#FF7043',
-  '#00897B',
+  '#B64A1B',
+  '#00695C',
   '#546E7A',
-  '#8D6E63',
+  '#6D4C41',
 ];
 
 // ─── Note ink colours (Scratch Pad writing colours, readable both themes) ───

@@ -257,7 +257,7 @@ const TabBar: React.FC<any> = ({ state, descriptors, navigation }) => {
               style={StyleSheet.absoluteFill}
               onPress={onPress}
               accessibilityRole="tab"
-              accessibilityLabel={tab.label}
+              accessibilityLabel={hasNotifBadge ? `${tab.label}, ${unreadNotificationCount} unread` : tab.label}
               accessibilityState={{ selected: isFocused }}
             />
           </View>
@@ -310,7 +310,7 @@ const tabStyles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: Typography.bold,
   },
 });

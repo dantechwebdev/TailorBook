@@ -43,7 +43,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(({ initialHtml, onChange,
   const page = useMemo(() => {
     const body = sanitizeHtml(initialHtml);
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html,body{margin:0;padding:0;background:${colors.surface};}
   #ed{min-height:52vh;padding:18px 18px 60px;outline:none;
@@ -56,7 +56,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(({ initialHtml, onChange,
   #ed ul,#ed ol{padding-left:26px;margin:6px 0;}
   #ed p{margin:0 0 10px;}
 </style></head><body>
-<div id="ed" contenteditable="true" autocapitalize="sentences">${body}</div>
+<div id="ed" contenteditable="true" autocapitalize="sentences" role="textbox" aria-multiline="true" aria-label="Note editor">${body}</div>
 <script>
   var ed=document.getElementById('ed');
   function post(o){var s=JSON.stringify(o);

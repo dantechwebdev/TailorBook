@@ -176,7 +176,7 @@ const HomeScreen: React.FC = () => {
       paddingHorizontal: 4,
       borderWidth: 2, borderColor: Colors.background,
     },
-    badgeText: { color: Colors.onPrimary, fontSize: 10, fontWeight: Typography.bold },
+    badgeText: { color: Colors.onPrimary, fontSize: 11, fontWeight: Typography.bold },
     scroll: { paddingBottom: Spacing.xxl },
 
     greetingBlock: {

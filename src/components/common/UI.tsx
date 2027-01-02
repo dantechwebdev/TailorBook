@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -326,6 +326,7 @@ export const InputField: React.FC<InputProps> = ({
   autoCapitalize = 'words',
 }) => {
   const { colors: Colors, isDark } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={[{ marginBottom: Spacing.md }, style]}>
       {label && (
@@ -346,8 +347,11 @@ export const InputField: React.FC<InputProps> = ({
           alignItems: multiline ? 'flex-start' : 'center',
           backgroundColor: Colors.inputBackground,
           borderRadius: Radius.lg,
-          borderWidth: error ? 1.5 : 0,
-          borderColor: Colors.overdue,
+          // Visible boundary always (WCAG non-text contrast / affordance);
+          // focus ring in primary, error in overdue — never color alone,
+          // the error text below names the problem.
+          borderWidth: error || focused ? 1.5 : 1,
+          borderColor: error ? Colors.overdue : focused ? Colors.primary : Colors.border,
           paddingHorizontal: Spacing.md,
           paddingVertical: multiline ? Spacing.md : 0,
           minHeight: multiline ? 90 : 52,
@@ -367,6 +371,9 @@ export const InputField: React.FC<InputProps> = ({
           numberOfLines={multiline ? numberOfLines : undefined}
           maxLength={maxLength}
           autoCapitalize={autoCapitalize}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          returnKeyType={multiline ? 'default' : 'done'}
           style={{
             flex: 1,
             fontSize: Typography.base,
@@ -377,7 +384,7 @@ export const InputField: React.FC<InputProps> = ({
         />
       </View>
       {error && (
-        <Text style={{ fontSize: Typography.xs, color: Colors.overdue, marginTop: 4 }}>{error}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ fontSize: Typography.xs, color: Colors.overdue, marginTop: 4 }}>{error}</Text>
       )}
     </View>
   );

@@ -436,7 +436,7 @@ const ScratchPadScreen: React.FC = () => {
     reminderChip: {
       flexDirection: 'row', alignItems: 'center', gap: 5,
       backgroundColor: Colors.primaryFaint, borderRadius: Radius.full,
-      paddingHorizontal: Spacing.sm, paddingVertical: 5, minHeight: 32,
+      paddingHorizontal: Spacing.md, paddingVertical: 5, minHeight: 44,
     },
     reminderChipText: { fontSize: Typography.xs, color: Colors.primary, fontWeight: Typography.semibold },
     checkBtn: {
@@ -991,6 +991,16 @@ const ScratchPadScreen: React.FC = () => {
                 ? 'Try another word, or start a quick scratch above.'
                 : 'Tap Quick scratch and write it like you would on paper — measurements, fabric ideas, anything.'}
             </Text>
+            {query ? (
+              <TouchableOpacity
+                onPress={() => setQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.lg }}
+              >
+                <Text style={{ color: Colors.primary, fontWeight: Typography.bold, fontSize: Typography.base }}>Clear search</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 

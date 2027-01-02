@@ -127,14 +127,14 @@ const JobListScreen: React.FC = () => {
         <TouchableOpacity
           onPress={() => setExpandedId(expanded ? null : item.id)}
           activeOpacity={0.8} accessibilityRole="button" accessibilityState={{ expanded }}
-          accessibilityLabel={`${item.customerName}'s ${item.outfitType}, delivery ${deliveryDayLabel(item.deliveryDate)} ${deliveryTimeLabel(item.deliveryDate)}`}
+          accessibilityLabel={`${item.customerName}'s ${item.outfitType}, delivery ${deliveryDayLabel(item.deliveryDate)} ${deliveryTimeLabel(item.deliveryDate)}${overdue ? ', overdue' : ''}`}
           style={styles.cardTop}
         >
           <Avatar name={item.customerName} size={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.jobName} numberOfLines={1}>{item.customerName}'s {item.outfitType}</Text>
             <Text style={[styles.meta, overdue && styles.overdue]} numberOfLines={1}>
-              Registered {registered} · Due {deliveryDayLabel(item.deliveryDate).replace(' · overdue','')} {deliveryTimeLabel(item.deliveryDate).split(' · ').pop()}
+              Registered {registered} · Due {deliveryDayLabel(item.deliveryDate)} {deliveryTimeLabel(item.deliveryDate).split(' · ').pop()}
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
               {item.deliveryType === 'waybill' ? 'Waybill' : 'Pickup'} · {state}
@@ -232,7 +232,7 @@ const JobListScreen: React.FC = () => {
           <EmptyState icon={<JobsIcon size={32} color={Colors.primary} />}
             title={search ? 'No jobs found' : filter === 'Pending' ? 'No pending jobs' : `No ${filter.toLowerCase()} jobs`}
             subtitle={search ? 'Try a different search.' : 'New jobs land here, in delivery order.'}
-            action={!search && filter === 'Pending' ? { label: 'New job', onPress: () => navigation.navigate('NewOrderFlow', {}) } : undefined} />
+            action={search ? { label: 'Clear search', onPress: () => setSearch('') } : filter !== 'Pending' && filter !== 'All' ? { label: 'Show all jobs', onPress: () => setFilter('All') } : { label: 'New job', onPress: () => navigation.navigate('NewOrderFlow', {}) }} />
         } />
       {/* Hidden while a job is expanded: the floating pill would sit on
           top of the Adjust delivery chips. New job stays in the header

@@ -1642,7 +1642,7 @@ const createStyles = (colors: ColorPalette, shadow: ShadowTokens) =>
     },
     optionPill: {
       flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
-      minHeight: 36, flexShrink: 0, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.full,
+      minHeight: 44, flexShrink: 0, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.full,
       backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, ...shadow.sm,
     },
     optionPillSelected: { backgroundColor: colors.primary, borderColor: colors.primary },

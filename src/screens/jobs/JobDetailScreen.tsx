@@ -310,7 +310,7 @@ const JobDetailScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
             <BackIcon size={22} color={Colors.textPrimary} />
           </TouchableOpacity>
         </View>
@@ -708,7 +708,7 @@ const JobDetailScreen: React.FC = () => {
                   <TouchableOpacity
                     onPress={() => shareJobImage(image)}
                     activeOpacity={0.85}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.galleryShareBtn}
                     accessibilityRole="button"
                     accessibilityLabel={`Share ${JOB_IMAGE_LABELS[image.category] ?? 'design'} picture with ${getFirstName(job.customerName)}`}
@@ -1167,7 +1167,7 @@ const JobDetailScreen: React.FC = () => {
       </Modal>
 
       {/* ─── Summary Sheet ─── */}
-      <Modal visible={showSummary} transparent animationType="slide" presentationStyle="overFullScreen">
+      <Modal visible={showSummary} transparent animationType="slide" presentationStyle="overFullScreen" onRequestClose={() => setShowSummary(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, styles.summarySheet]}>
             <View style={styles.modalHandle} />
@@ -1284,7 +1284,7 @@ const createStyles = (Colors: ColorPalette, isDark: boolean, shadow: ShadowToken
   reminderLabel: { fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.textPrimary },
   reminderDate: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
   reminderAutoTag: { backgroundColor: Colors.borderLight, paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.full },
-  reminderAutoText: { fontSize: 10, color: Colors.textTertiary, fontWeight: Typography.medium },
+  reminderAutoText: { fontSize: 11, color: Colors.textTertiary, fontWeight: Typography.medium },
   addReminderBtn: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48, paddingVertical: Spacing.sm },
   addReminderText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semibold },
   overdueToggleRow: {

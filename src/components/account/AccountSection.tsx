@@ -209,7 +209,7 @@ export const AccountSection: React.FC<{ initialAuthMode?: AuthMode }> = ({ initi
           marginTop: Spacing.lg,
         },
         createText: {
-          color: Colors.primaryDark,
+          color: Colors.textLink,
           fontSize: Typography.base,
           fontWeight: Typography.bold,
         },

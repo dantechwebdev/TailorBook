@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useEffect, useState, useRef } from 'react';
-import { StatusBar, View, Text, StyleSheet, AppState } from 'react-native';
+import { StatusBar, View, Text, StyleSheet, AppState, Pressable } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -117,6 +117,8 @@ function AppContent() {
   const { colors, isDark } = useTheme();
   const [showSplash, setShowSplash] = useState(true);
   const [appReady, setAppReady] = useState(false);
+  const [bootError, setBootError] = useState(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
   const navigationRef = useNavigationContainerRef();
   // A notification can be tapped before NavigationContainer finishes mounting
   // (cold start). Queue the target jobId and flush it once nav is ready,
@@ -134,15 +136,16 @@ function AppContent() {
         const coldStartTarget = await getLastNotificationResponse();
         if (coldStartTarget) pendingTargetRef.current = coldStartTarget;
       } catch (e) {
-        // Boot errors are non-fatal — log for debugging in development
+        // Never fake an empty book: surface the failure with a retry.
         if (__DEV__) console.warn('Boot error:', e);
+        setBootError(true);
       } finally {
         setAppReady(true);
         SplashScreen.hideAsync();
       }
     };
     boot();
-  }, []);
+  }, [bootAttempt]);
 
   // Ask for notification permission only once onboarding is done (a cold
   // boot prompt before the tailor knows the app gets reflexively denied,
@@ -196,6 +199,28 @@ function AppContent() {
   // (or vice versa) while SQLite settings load.
   if (showSplash || !appReady) {
     return <SplashView onReady={() => setShowSplash(false)} />;
+  }
+
+  if (bootError) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.md }}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <Text accessibilityRole="header" style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.textPrimary, textAlign: 'center' }}>
+          Your book could not open
+        </Text>
+        <Text style={{ fontSize: Typography.base, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 }}>
+          Something went wrong reading your records on this phone. Your data is still here — try again.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Try again"
+          onPress={() => { setBootError(false); setAppReady(false); setBootAttempt((n) => n + 1); }}
+          style={{ backgroundColor: colors.primary, borderRadius: 16, minHeight: 56, paddingHorizontal: Spacing.xl, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm }}
+        >
+          <Text style={{ color: colors.onPrimary, fontSize: Typography.md, fontWeight: Typography.bold }}>Try again</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   const statusBar = (

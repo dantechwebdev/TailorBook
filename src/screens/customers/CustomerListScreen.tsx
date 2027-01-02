@@ -137,7 +137,7 @@ const CustomerListScreen: React.FC = () => {
                 ? `No match for "${search}". Try a phone number instead.`
                 : 'Every job starts with a customer. Add your first one to get going.'
             }
-            action={!search ? { label: 'Add customer', onPress: () => navigation.navigate('CustomerCreate') } : undefined}
+            action={search ? { label: 'Clear search', onPress: () => setSearch('') } : { label: 'Add customer', onPress: () => navigation.navigate('CustomerCreate') }}
           />
         }
       />

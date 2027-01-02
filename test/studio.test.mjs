@@ -376,7 +376,7 @@ test('studio chips ride above keyboard and join draft while typing', () => {
   const src = read('src/screens/tailorstudio/TailorStudioScreen.tsx');
   assert.match(src, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
   assert.match(src, /keyboardShouldPersistTaps="handled"/);
-  assert.match(src, /optionPill: \{[^}]*minHeight: 36/);
+  assert.match(src, /optionPill: \{[^}]*minHeight: 44/);
   assert.match(src, /hitSlop=\{\{ top: 6, bottom: 6/);
   assert.match(src, /if \(input\.trim\(\)\) \{[\s\S]*setInput/);
 });

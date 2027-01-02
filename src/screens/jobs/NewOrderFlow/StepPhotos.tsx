@@ -237,7 +237,9 @@ const StepPhotos: React.FC<Props> = ({ draft, onChange, onNext }) => {
               <TouchableOpacity
                 style={styles.removeBtn}
                 onPress={() => removePhoto(index)}
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove photo ${index + 1}`}
               >
                 <SvgIcon name="close" size={14} color={Colors.onPrimary} />
               </TouchableOpacity>
