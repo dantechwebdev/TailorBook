@@ -34,7 +34,7 @@ import {
   DeviceAuthError, authenticateDevice, clientIpFromRequest, registerDevice,
 } from './deviceAuth.js';
 import {
-  CloudError, cloudDb, handleCloud, incrementCounter, isCloudPath,
+  CloudError, cloudDb, googleOnlyPilot, handleCloud, incrementCounter, isCloudPath,
   linkDeviceToAccount, listFlags, optionalAccountId,
 } from './cloud.js';
 
@@ -787,6 +787,7 @@ export function handleHealth(env = {}) {
         && env.AUTH_SECRET.length >= 32,
       googleConfigured: Boolean(env?.GOOGLE_CLIENT_ID),
       emailConfigured: Boolean(env?.RESEND_API_KEY),
+      googleOnlyPilot: googleOnlyPilot(env),
     },
   });
 }

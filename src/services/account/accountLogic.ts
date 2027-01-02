@@ -151,7 +151,7 @@ export function plainAuthError(
   if (status === 401 || status === 403) {
     if (context === 'signIn') return 'That email or password is not right. Check both and try again.';
     if (context === 'code') return 'That code is not right, or it has expired. Check your email, or ask for a new code.';
-    if (context === 'google') return 'Google sign-in did not finish. Try again, or use email below.';
+    if (context === 'google') return 'Google sign-in did not finish. Try again in a few minutes.';
     return 'Please sign in again to continue.';
   }
   if (status === 404 && context === 'signIn') {
@@ -177,7 +177,7 @@ export function plainAuthError(
     case 'code':
       return 'That code did not work. Check your email, or ask for a new code.';
     case 'google':
-      return 'Google sign-in did not finish. Try again, or use email below.';
+      return 'Google sign-in did not finish. Try again in a few minutes.';
     case 'delete':
       return 'We could not delete your account just now. Try again in a few minutes.';
     case 'save':

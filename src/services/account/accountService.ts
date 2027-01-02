@@ -208,7 +208,7 @@ export async function login(email: string, password: string): Promise<LoginOutco
 export async function signInWithGoogle(): Promise<AccountSession> {
   const clientId = googleClientId();
   if (!clientId) {
-    throw new Error('Google sign-in is not ready yet. Use email below — it takes a minute.');
+    throw new Error('Google sign-in is not ready yet. Your records stay safe on this phone.');
   }
   let idToken: string | undefined;
   try {
@@ -226,16 +226,16 @@ export async function signInWithGoogle(): Promise<AccountSession> {
       throw new Error(
         result.type === 'cancel' || result.type === 'dismiss'
           ? 'Google sign-in was cancelled. Nothing changed — your records are safe on this phone.'
-          : 'Google sign-in did not finish. Try again, or use email below.'
+          : 'Google sign-in did not finish. Try again in a few minutes.'
       );
     }
     idToken = result.params.id_token;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Google sign-in')) throw error;
-    throw new Error('Google sign-in did not finish. Try again, or use email below.');
+    throw new Error('Google sign-in did not finish. Try again in a few minutes.');
   }
   if (!idToken) {
-    throw new Error('Google sign-in did not finish. Try again, or use email below.');
+    throw new Error('Google sign-in did not finish. Try again in a few minutes.');
   }
   const reply = await call('/v1/auth/google', {
     method: 'POST',
